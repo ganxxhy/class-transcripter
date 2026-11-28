@@ -1,5 +1,9 @@
 """Experimental recording bridge. UI calls are serialized to protect motor state."""
 import threading
+import subprocess
+import sys
+from pathlib import Path
+from device_choices import DEVICE_CHOICES
 from recording_session import RecordingSession
 from nucleo.config import cargar, guardar
 from nucleo.motor import microfonos
@@ -83,3 +87,34 @@ class RecordingBridge:
             if self._session.motor.activo:
                 self._session.motor.parar()
             return not self._session.motor.transcribiendo()
+
+    def open_hub(self, section="hoy"):
+        if section not in ("hoy", "calendario"):
+            raise ValueError("Sección no válida.")
+        subprocess.Popen([sys.executable, str(Path(__file__).with_name("app.py")), "--hub", section])
+
+    def recent_logs(self):
+        return list(self._session.logs)
+
+    def settings(self):
+        settings = cargar()["ajustes"]
+        return {"model": settings.get("modelo_whisper", "auto"),
+                "device": settings.get("dispositivo", "auto"),
+                "save_audio": bool(settings.get("guardar_audio")),
+                "devices": list(DEVICE_CHOICES)}
+
+    def save_settings(self, model, device, save_audio):
+        with self._lock:
+            if self._session.motor.activo or self._session.motor.transcribiendo():
+                raise RuntimeError("Espera a que termine la grabación.")
+            if model not in ("auto", "small", "medium", "large-v3-turbo", "large-v3"):
+                raise ValueError("Modelo no válido.")
+            if device not in {key for key, label in DEVICE_CHOICES} or not isinstance(save_audio, bool):
+                raise ValueError("Ajustes no válidos.")
+            config = cargar()
+            settings = config["ajustes"]
+            restart = settings.get("modelo_whisper", "auto") != model or settings.get("dispositivo", "auto") != device
+            settings.update(modelo_whisper=model, dispositivo=device, guardar_audio=save_audio)
+            guardar(config)
+            self._session.cfg = config
+            return {"restart": restart}
