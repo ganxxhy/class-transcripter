@@ -13,6 +13,14 @@ from version import VERSION
 from nucleo.motor import microfonos
 
 
+def app_command(*args):
+    """Launch another Estudio window from source or a packaged executable."""
+    command = [sys.executable]
+    if not getattr(sys, "frozen", False):
+        command.append(str(Path(__file__).with_name("app.py")))
+    return command + list(args)
+
+
 class RecordingBridge:
     def __init__(self, session):
         self._session = session
@@ -95,7 +103,7 @@ class RecordingBridge:
     def open_hub(self, section="hoy"):
         if section not in ("hoy", "calendario"):
             raise ValueError("Sección no válida.")
-        subprocess.Popen([sys.executable, str(Path(__file__).with_name("app.py")), "--hub", section])
+        subprocess.Popen(app_command("--hub", section))
 
     def recent_logs(self):
         return list(self._session.logs)
@@ -130,7 +138,7 @@ class RecordingBridge:
             if self._session.motor.activo or self._session.motor.transcribiendo():
                 raise RuntimeError("Espera a que termine la grabación.")
             flag = "--resumenes" if section == "summaries" else "--editar-horario"
-            subprocess.run([sys.executable, str(Path(__file__).with_name("app.py")), "--asistente", flag], check=True)
+            subprocess.run(app_command("--asistente", flag), check=True)
             self._session.cfg = cargar()
             self._session.motor.cfg = self._session.cfg
             if resumen_en_pc(self._session.cfg):
@@ -142,7 +150,7 @@ class RecordingBridge:
         info = actualizacion.buscar(forzar=True)
         actualizacion.revisar_panel(info)
         if info and actualizacion.es_mas_nueva(info["version"]):
-            subprocess.Popen([sys.executable, str(Path(__file__).with_name("app.py")), "--buscar-actualizacion", "--forzar"])
+            subprocess.Popen(app_command("--buscar-actualizacion", "--forzar"))
             return "Actualización disponible."
         if info is None:
             return actualizacion.ultimo_error or "No he podido comprobar las actualizaciones."
