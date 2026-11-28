@@ -75,6 +75,14 @@ def run_recording_window(auto_start=False):
     html = (Path(__file__).resolve().parents[1] / "prototypes" / "recording-window.html").read_text(encoding="utf-8")
     from design_tokens import apply_web_palette
     html = apply_web_palette(html)
+    html = html.replace("Programación avanzada</h2>", "Sin clase activa</h2>")
+    html = html.replace("Clase de ejemplo · 16:00 – 18:00", "Transcripción de clases")
+    html = html.replace("Micrófono integrado (ejemplo)", "Buscando entradas…")
+    html = html.replace("Nivel simulado", "Nivel del micrófono")
+    html = html.replace("La transcripción aparecerá aquí al iniciar la simulación.", "La transcripción aparecerá aquí al iniciar la grabación.")
+    html = html.replace("Prototipo visual · No graba audio ni modifica tus datos.", "Estudio · Grabación local")
+    html = html.replace("<title>Estudio · Prototipo</title>", "<title>Estudio</title>")
+    html = html.replace("<script>\nconst byId", "<script>window.ESTUDIO_RECORDING_LOCAL=true;</script><script>\nconst byId")
     window = webview.create_window("Estudio (experimental)", html=html, js_api=bridge,
                                    width=540, height=720, min_size=(460, 520), confirm_close=False)
     lifecycle = WindowLifecycle(window, bridge, session)

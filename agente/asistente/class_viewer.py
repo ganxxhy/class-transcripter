@@ -66,8 +66,6 @@ def panel_html(section='hoy'):
     marker = '<script>\nconst LOCAL'
     if marker not in html:
         raise RuntimeError('No se encuentra el punto de entrada del panel web.')
-    from design_tokens import apply_web_palette
-    html = apply_web_palette(html)
     return html.replace(marker, '<script>window.ESTUDIO_LOCAL = true; window.ESTUDIO_SECTION = ' + repr(section) + ';</script>\n' + marker, 1)
 
 
