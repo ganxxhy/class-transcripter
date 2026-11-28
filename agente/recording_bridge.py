@@ -5,7 +5,11 @@ import sys
 from pathlib import Path
 from device_choices import DEVICE_CHOICES
 from recording_session import RecordingSession
-from nucleo.config import cargar, guardar
+from nucleo.config import cargar, guardar, resumen_en_pc
+from nucleo import resumen
+from bootstrap import acceleration_status, install_openvino_pack
+from acceleration_advice import acceleration_advice, install_done_text
+from version import VERSION
 from nucleo.motor import microfonos
 
 
@@ -118,3 +122,41 @@ class RecordingBridge:
             guardar(config)
             self._session.cfg = config
             return {"restart": restart}
+
+    def configure(self, section):
+        with self._lock:
+            if section not in ("summaries", "schedule"):
+                raise ValueError("Sección no válida.")
+            if self._session.motor.activo or self._session.motor.transcribiendo():
+                raise RuntimeError("Espera a que termine la grabación.")
+            flag = "--resumenes" if section == "summaries" else "--editar-horario"
+            subprocess.run([sys.executable, str(Path(__file__).with_name("app.py")), "--asistente", flag], check=True)
+            self._session.cfg = cargar()
+            self._session.motor.cfg = self._session.cfg
+            if resumen_en_pc(self._session.cfg):
+                for cid in resumen.pendientes(repositorio=self._session.repository):
+                    resumen.en_segundo_plano(cid, self._session.log, repositorio=self._session.repository)
+
+    def check_updates(self):
+        import actualizacion
+        info = actualizacion.buscar(forzar=True)
+        actualizacion.revisar_panel(info)
+        if info and actualizacion.es_mas_nueva(info["version"]):
+            subprocess.Popen([sys.executable, str(Path(__file__).with_name("app.py")), "--buscar-actualizacion", "--forzar"])
+            return "Actualización disponible."
+        if info is None:
+            return actualizacion.ultimo_error or "No he podido comprobar las actualizaciones."
+        return f"Ya tienes la última versión ({VERSION})."
+
+    def acceleration(self):
+        advice = acceleration_advice(acceleration_status(log=self._session.log), cargar()["ajustes"].get("dispositivo", "auto"))
+        return {"text": advice.text, "can_install": advice.can_install} if advice else {"text": "", "can_install": False}
+
+    def install_intel(self, confirmed):
+        with self._lock:
+            if confirmed is not True or not self.acceleration()["can_install"]:
+                raise RuntimeError("Instalación no disponible o no confirmada.")
+            if self._session.motor.activo or self._session.motor.transcribiendo():
+                raise RuntimeError("Espera a que termine la grabación.")
+            note = install_openvino_pack(self._session.log)
+            return note or install_done_text(cargar()["ajustes"].get("dispositivo", "auto"))
