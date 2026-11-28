@@ -7,20 +7,8 @@ import tkinter as tk
 from datetime import datetime
 from tkinter import font as tkfont
 from tkinter import ttk
+from design_tokens import INK, MUTE, PAPER, CARD, LINE, LINE2, SUN, OK, NOW, REC, TEAL, HOVER, SKY_C
 
-INK = "#0D2340"
-MUTE = "#54657B"
-PAPER = "#F5F9FE"
-CARD = "#FFFFFF"
-LINE = "#E3EBF4"
-LINE2 = "#CBD6E3"
-SUN = "#FF7A2F"
-OK = "#16A34A"
-NOW = "#E0560F"
-REC = "#E5484D"
-TEAL = "#0E9F8E"
-HOVER = "#17365F"
-SKY_C = "#F3F8FF"
 
 # Cielo por horas: (arriba, abajo, texto, texto suave). Igual que sky.js, simplificado a la hora local.
 _CIELOS = [
