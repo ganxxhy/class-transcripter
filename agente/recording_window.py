@@ -73,6 +73,8 @@ def run_recording_window(auto_start=False):
     session.initialize_session()
     bridge = RecordingBridge(session)
     html = (Path(__file__).resolve().parents[1] / "prototypes" / "recording-window.html").read_text(encoding="utf-8")
+    from design_tokens import apply_web_palette
+    html = apply_web_palette(html)
     window = webview.create_window("Estudio (experimental)", html=html, js_api=bridge,
                                    width=540, height=720, min_size=(460, 520), confirm_close=False)
     lifecycle = WindowLifecycle(window, bridge, session)
