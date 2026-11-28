@@ -1,4 +1,4 @@
-"""Opt-in source-only recording window for integration testing."""
+"""Opt-in recording window for integration testing."""
 from pathlib import Path
 import sys
 import threading
@@ -72,7 +72,8 @@ def run_recording_window(auto_start=False):
     session = RecordingSession()
     session.initialize_session()
     bridge = RecordingBridge(session)
-    html = (Path(__file__).resolve().parents[1] / "prototypes" / "recording-window.html").read_text(encoding="utf-8")
+    root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
+    html = (root / "prototypes" / "recording-window.html").read_text(encoding="utf-8")
     from design_tokens import apply_web_palette
     html = apply_web_palette(html)
     html = html.replace("Programación avanzada</h2>", "Sin clase activa</h2>")

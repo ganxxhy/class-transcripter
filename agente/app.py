@@ -671,7 +671,7 @@ def main():
     if sys.platform.startswith("linux"):
         import linux_desktop
         linux_desktop.refresh_if_stale()
-    if "--experimental-recording" in args and not CONGELADA:
+    if "--experimental-recording" in args:
         from recording_window import run_recording_window
         run_recording_window(auto_start="--inicio" in args)
         return

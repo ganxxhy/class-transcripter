@@ -6,6 +6,9 @@ Si cambia el panel `hub/mis-clases.html`, sube su `VERSION_PANEL` y cuenta lo nu
 
 ## Sin publicar
 
+### Interfaz experimental
+- Nueva ventana de grabación web independiente del Hub, disponible mediante `--experimental-recording` para pruebas. La interfaz habitual sigue siendo la predeterminada.
+
 ### Web
 - Mejora del contraste del texto sobre el cielo dinámico durante el amanecer, el atardecer y la noche.
 
