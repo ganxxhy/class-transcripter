@@ -16,6 +16,8 @@ class RecordingBridge:
             return {"active": bool(motor.activo), "recording": bool(motor.activo and getattr(motor, "clase_id", None)),
                     "draining": bool(motor.transcribiendo()), "status": motor.estado_texto,
                     "level": max(0, min(1, float(motor.nivel))), "lines": list(motor.ultimas_lineas[-12:]),
+                    "subject": motor.subject_name(motor.cfg, motor.clase_asig) if motor.clase_asig else None,
+                    "seconds": motor.clase_muestras // 16000 if motor.clase_id else 0,
                     "pending": motor.pendientes(), "loading": bool(motor.cargando_modelo)}
 
     def subjects(self):
@@ -75,3 +77,9 @@ class RecordingBridge:
             guardar(config)
             self._session.motor.cfg = config
             return self.microphones()
+
+    def request_close(self):
+        with self._lock:
+            if self._session.motor.activo:
+                self._session.motor.parar()
+            return not self._session.motor.transcribiendo()
