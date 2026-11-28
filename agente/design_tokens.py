@@ -29,3 +29,21 @@ def apply_web_palette(html):
     if "</style>" not in html:
         raise ValueError("Missing HTML stylesheet")
     return html.replace("</style>", "</style>\n<style id=\"jornada-palette\">" + css + "</style>", 1)
+
+
+def apply_local_fonts(html):
+    """Embed bundled fonts so webviews require neither network nor OS installation."""
+    import base64
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parent / "fonts"
+    rules = []
+    for family, filename, weights in (
+        ("Figtree", "Figtree.ttf", "300 900"),
+        ("Bricolage Grotesque", "BricolageGrotesque.ttf", "200 800"),
+        ("JetBrains Mono", "JetBrainsMono.ttf", "100 800"),
+    ):
+        data = base64.b64encode((root / filename).read_bytes()).decode("ascii")
+        rules.append(f"@font-face{{font-family:'{family}';src:url(data:font/ttf;base64,{data}) format('truetype');font-weight:{weights};font-style:normal;font-display:swap;}}")
+    html = re.sub(r'<link[^>]+fonts\.googleapis\.com[^>]*>\s*', '', html)
+    return html.replace("</style>", "</style><style id=\"jornada-fonts\">" + "".join(rules) + "</style>", 1)

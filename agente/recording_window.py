@@ -74,8 +74,8 @@ def run_recording_window(auto_start=False):
     bridge = RecordingBridge(session)
     root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
     html = (root / "prototypes" / "recording-window.html").read_text(encoding="utf-8")
-    from design_tokens import apply_web_palette
-    html = apply_web_palette(html)
+    from design_tokens import apply_web_palette, apply_local_fonts
+    html = apply_local_fonts(apply_web_palette(html))
     html = html.replace("Programación avanzada</h2>", "Sin clase activa</h2>")
     html = html.replace("Clase de ejemplo · 16:00 – 18:00", "Transcripción de clases")
     html = html.replace("Micrófono integrado (ejemplo)", "Buscando entradas…")

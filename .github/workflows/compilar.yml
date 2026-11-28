@@ -166,6 +166,7 @@ jobs:
           --add-data "agente/asistente/actualizacion.html;asistente"
           --add-data "hub/mis-clases.html;hub"
           --add-data "prototypes/recording-window.html;prototypes"
+          --add-data "agente/fonts;fonts"
           --add-data "agente/config.ejemplo.json;."
           --collect-data faster_whisper
           --collect-binaries ctranslate2
@@ -333,6 +334,7 @@ jobs:
           --add-data "agente/asistente/actualizacion.html:asistente"
           --add-data "hub/mis-clases.html:hub"
           --add-data "prototypes/recording-window.html:prototypes"
+          --add-data "agente/fonts:fonts"
           --add-data "agente/config.ejemplo.json:."
           --add-binary "$(ldconfig -p | awk '/libportaudio.so.2 /{print $NF; exit}'):."
           --collect-data faster_whisper

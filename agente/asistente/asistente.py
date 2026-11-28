@@ -278,9 +278,9 @@ class Api:
 
 
 def html():
-    from design_tokens import apply_web_palette
+    from design_tokens import apply_web_palette, apply_local_fonts
     with open(os.path.join(AQUI, "asistente.html"), encoding="utf-8") as f:
-        return apply_web_palette(f.read())
+        return apply_local_fonts(apply_web_palette(f.read()))
 
 
 def ejecutar(summary_only=False, schedule_only=False):
