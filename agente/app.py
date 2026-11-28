@@ -673,7 +673,7 @@ def main():
         linux_desktop.refresh_if_stale()
     if "--experimental-recording" in args and not CONGELADA:
         from recording_window import run_recording_window
-        run_recording_window()
+        run_recording_window(auto_start="--inicio" in args)
         return
     root = tk.Tk()
     App(root, inicio="--inicio" in args)

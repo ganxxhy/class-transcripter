@@ -1,11 +1,73 @@
 """Opt-in source-only recording window for integration testing."""
 from pathlib import Path
+import sys
+import threading
 import ventana_web
 from recording_session import RecordingSession
 from recording_bridge import RecordingBridge
 
 
-def run_recording_window():
+class WindowLifecycle:
+    def __init__(self, window, bridge, session):
+        self.window = window
+        self.bridge = bridge
+        self.session = session
+        self.tray = None
+        self.exiting = False
+        self.exit_lock = threading.Lock()
+
+    def show(self, *_):
+        self.window.show()
+        self.window.restore()
+
+    def hide(self):
+        try:
+            if self.tray is None:
+                import pystray
+                import tema
+                menu = pystray.Menu(
+                    pystray.MenuItem("Mostrar", self.show, default=True),
+                    pystray.MenuItem("Abrir Mis clases", lambda *_: self.bridge.open_hub()),
+                    pystray.MenuItem("Parar y salir", self.stop_and_exit),
+                )
+                self.tray = pystray.Icon("estudio_recording", tema.icono(64), "Estudio", menu)
+                self.tray.run_detached()
+            # Keep a taskbar entry even if the desktop does not expose tray icons.
+            self.window.minimize()
+            return True
+        except Exception as error:
+            self.session.log(f"No se pudo iniciar la bandeja: {error}")
+            self.window.minimize()
+            return True
+
+    def closing(self):
+        if self.exiting:
+            return True
+        motor = self.session.motor
+        if motor.activo or motor.transcribiendo():
+            self.hide()
+            return False
+        return True
+
+    def stop_and_exit(self, *_):
+        if not self.exit_lock.acquire(blocking=False):
+            return
+        def finish():
+            try:
+                self.bridge.request_close()
+                worker = self.session.motor._hilo_trans
+                if worker is not None:
+                    worker.join()
+                self.exiting = True
+                self.window.destroy()
+            except Exception as error:
+                self.session.log(f"No se pudo cerrar Estudio: {error}")
+            finally:
+                self.exit_lock.release()
+        threading.Thread(target=finish, daemon=True).start()
+
+
+def run_recording_window(auto_start=False):
     webview = ventana_web.importar_webview()
     session = RecordingSession()
     session.initialize_session()
@@ -13,7 +75,20 @@ def run_recording_window():
     html = (Path(__file__).resolve().parents[1] / "prototypes" / "recording-window.html").read_text(encoding="utf-8")
     window = webview.create_window("Estudio (experimental)", html=html, js_api=bridge,
                                    width=540, height=720, min_size=(460, 520), confirm_close=False)
-    window.events.closing += bridge.request_close
+    lifecycle = WindowLifecycle(window, bridge, session)
+    window.events.closing += lifecycle.closing
+    started = threading.Event()
+    def on_loaded():
+        if started.is_set():
+            return
+        started.set()
+        if auto_start and session.cfg["horario"]:
+            try:
+                bridge.start_recording("auto")
+                lifecycle.hide()
+            except Exception as error:
+                session.log(f"No se pudo empezar en automático: {error}")
+    window.events.loaded += on_loaded
     session.prepare_session()
     try:
         ventana_web.iniciar(webview)
@@ -22,4 +97,6 @@ def run_recording_window():
         worker = session.motor._hilo_trans
         if worker is not None:
             worker.join()
+        if lifecycle.tray is not None:
+            lifecycle.tray.stop()
         session.finish_session()
