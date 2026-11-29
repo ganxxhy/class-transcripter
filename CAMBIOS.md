@@ -11,6 +11,7 @@ Si cambia el panel `hub/mis-clases.html`, sube su `VERSION_PANEL` y cuenta lo nu
 - Mejora del contraste del texto sobre el cielo dinámico durante el amanecer, el atardecer y la noche.
 
 ### Transcripción
+- Los modelos públicos de Whisper y OpenVINO se descargan sin usar credenciales de Hugging Face del usuario; los fallos de carga o transcripción se indican en la ventana principal.
 - Transcripción opcional con Vulkan (whisper.cpp) en GPU Intel y AMD, con vuelta automática a CPU. Los modelos se bajan con `--descargar-modelo-vulkan`; si falta algún archivo, el registro dice cuál y en qué carpeta. Ajustes permite elegir el dispositivo de transcripción (automático, CPU, CUDA, OpenVINO o Vulkan).
 - Transcripción opcional con OpenVINO en GPU Intel (paquete `openvino-genai` y modelo `large-v3` int8 que se baja con `--descargar-modelo-openvino`). En automático se usa si está instalado (Vulkan solo si se elige a mano) y vuelve a CPU si falla.
 - La app instalada puede descargar el motor de OpenVINO para GPU Intel con `--instalar-openvino`; las descargas se comprueban con SHA-256 (también cada archivo del modelo), Ajustes muestra el progreso en porcentaje y avisa si el modelo elegido requiere instalación manual.

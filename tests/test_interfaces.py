@@ -189,6 +189,32 @@ class ContratosTest(unittest.TestCase):
         schedule.assert_not_called()
         self.assertEqual(repo.clase["estado_resumen"], "error")
 
+    def test_transcription_failure_is_visible_and_prevents_summary(self):
+        repo = RepositorioFalso()
+        engine = motor.Motor(log=lambda _: None, transcriptor=TranscriptorFalso(), repositorio=repo)
+        engine.cola_trans.put(("frag", "clase", None, 2))
+        engine.cola_trans.put(("cerrar", "clase"))
+        engine.cola_trans.put(("fin",))
+        with patch.object(engine.transcriptor, "transcribir", side_effect=RuntimeError("401")), \
+             patch.object(engine, "guardar_estado"), patch.object(engine, "schedule_summary") as schedule:
+            engine._bucle_transcripcion()
+        self.assertTrue(engine.transcription_failed)
+        self.assertEqual(repo.clase["estado_resumen"], "error")
+        schedule.assert_not_called()
+
+    def test_preload_failure_is_visible(self):
+        engine = motor.Motor(log=lambda _: None, transcriptor=TranscriptorFalso(), repositorio=RepositorioFalso())
+        with patch.object(engine.transcriptor, "cargar", side_effect=RuntimeError("401")), \
+             patch("application.recording.threading.Thread") as thread:
+            engine.precargar()
+            thread.call_args.kwargs["target"]()
+        self.assertTrue(engine.model_load_failed)
+        self.assertFalse(engine.cargando_modelo)
+        with patch("application.recording.threading.Thread") as thread:
+            engine.precargar()
+            thread.call_args.kwargs["target"]()
+        self.assertFalse(engine.model_load_failed)
+
     def test_capture_signals_end_after_producer(self):
         engine = motor.Motor(log=lambda _: None, transcriptor=TranscriptorFalso(), repositorio=RepositorioFalso())
         with patch.object(engine, "_bucle_captura", side_effect=lambda: engine.cola_trans.put(("cerrar", "clase"))):

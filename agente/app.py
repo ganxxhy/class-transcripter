@@ -251,7 +251,11 @@ class App:
             estado = "En pausa"
             self.btn_ini.configure(state="normal")
         sub = []
-        if m.cargando_modelo:
+        if m.transcription_failed:
+            sub.append("Error de transcripción · consulta Registro")
+        elif m.model_load_failed and m.transcriptor.modelo is None and not m.cargando_modelo:
+            sub.append("No se pudo cargar el modelo de voz · consulta Registro")
+        elif m.cargando_modelo:
             sub.append("Cargando el modelo de voz…")
         elif m.transcriptor.modelo is not None:
             sub.append(f"Voz: {m.transcriptor.descripcion}")

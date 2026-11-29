@@ -35,6 +35,8 @@ Después Estudio se queda junto al reloj y graba solo según tu horario.
 - **Privacidad:** el audio y la transcripción se quedan siempre en tu ordenador. Con un servicio externo (Claude, Gemini, OpenAI, Cloudflare…) el texto de la transcripción sí se envía a ese servicio para resumirlo; con un modelo local (Ollama, LM Studio…) no sale nada. Enviar el contenido de las clases a un tercero también puede estar sujeto a las normas de tu universidad.
 - Tus datos se guardan en `Documentos\AgenteClases` (Windows) o en `~/.local/share/estudio`, con la configuración en `~/.config/estudio` (Linux).
 
+Los modelos públicos de Whisper y OpenVINO se descargan sin utilizar los tokens de Hugging Face del usuario. No hace falta iniciar sesión ni modificar las credenciales de otros proyectos. Si utilizas un modelo privado de faster-whisper, descárgalo por separado y configura la ruta local en `modelo_whisper`.
+
 ## Optional Intel and AMD GPU transcription
 
 Estudio can use `whisper.cpp` with Vulkan on Windows and Linux. The worker looks for an integrated or discrete Intel or AMD GPU with a Vulkan 1.2 or newer driver. Actual support and speed depend on the GPU, driver and available memory. Verified so far only on an Intel integrated GPU (Lunar Lake, Mesa driver, Linux); AMD and Windows have not been tested on real hardware, so treat them as experimental and report results. The standard installer and AppImage use the existing `faster-whisper` CPU and NVIDIA CUDA runtime. Vulkan requires the separately built worker, a GGML transcription model and a small voice activity model.

@@ -94,7 +94,7 @@ class Transcriptor:
         """Pasa al modelo pequeño si el ordenador no da abasto con el grande."""
         from faster_whisper import WhisperModel
         self.log("El ordenador no da abasto con el modelo grande; paso al modelo 'small'.")
-        self.modelo = WhisperModel("small", device="cpu", compute_type="int8")
+        self.modelo = WhisperModel("small", device="cpu", compute_type="int8", use_auth_token=False)
         self.nombre_modelo = "small"
         self.descripcion = "small · CPU"
 
@@ -121,7 +121,8 @@ class Transcriptor:
         for device, ctype, modelo in intentos:
             try:
                 self.log(f"Cargando modelo de voz '{modelo}' en {device.upper()}… (la primera vez se descarga)")
-                m = WhisperModel(modelo, device=device, compute_type=ctype)
+                # Public models must not inherit unrelated Hugging Face credentials.
+                m = WhisperModel(modelo, device=device, compute_type=ctype, use_auth_token=False)
                 # Prueba real: en GPU los fallos de cuDNN salen al transcribir, no al cargar
                 list(m.transcribe(np.zeros(16000, dtype=np.float32), language="es")[0])
                 self.modelo = m

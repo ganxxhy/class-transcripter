@@ -184,7 +184,7 @@ class OpenVinoDownloadTests(unittest.TestCase):
     def test_download_is_pinned_verified_and_skipped_when_present(self):
         downloader = Mock(side_effect=self.downloader)
         self.assertTrue(download_openvino_model(self.directory, {}, self.log, downloader))
-        downloader.assert_called_once_with(repo_id=REPO, revision=REVISION, local_dir=str(self.target))
+        downloader.assert_called_once_with(repo_id=REPO, revision=REVISION, local_dir=str(self.target), token=False)
         self.assertEqual((self.target / VERIFIED).read_text(encoding="utf-8"), REVISION)
         downloader.reset_mock()
         self.assertTrue(download_openvino_model(self.directory, {}, self.log, downloader))
