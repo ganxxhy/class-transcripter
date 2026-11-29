@@ -41,6 +41,12 @@ class LocalPanelTests(unittest.TestCase):
         self.assertIn("window.ESTUDIO_SECTION = 'calendario'", html)
         self.assertIn('function vCal()', html)
         self.assertNotIn('fonts.googleapis.com', html)
+        self.assertIn('id="jornada-fonts"', html)
+        self.assertNotIn('id="jornada-palette"', html)
+        self.assertEqual(html.count('data:font/ttf;base64,'), 3)
+        standalone = (Path(__file__).resolve().parents[1] / 'hub' / 'mis-clases.html').read_text(encoding='utf-8')
+        self.assertNotIn('id="jornada-fonts"', standalone)
+        self.assertIn('claude-artifacts-manifest', standalone)
         self.assertNotIn('claude-artifacts-manifest', html)
         with self.assertRaises(ValueError):
             panel_html('invalid')
