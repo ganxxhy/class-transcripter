@@ -43,9 +43,15 @@ class WindowLifecycle:
     def closing(self):
         if self.exiting:
             return True
+        if self.bridge.maintenance_running():
+            return False
         motor = self.session.motor
         if motor.activo or motor.transcribiendo():
             self.hide()
+            return False
+        try:
+            self.bridge.request_close()
+        except RuntimeError:
             return False
         return True
 
@@ -57,7 +63,10 @@ class WindowLifecycle:
                 self.bridge.request_close()
                 worker = self.session.motor._hilo_trans
                 if worker is not None:
-                    worker.join()
+                    worker.join(timeout=60)
+                    if worker.is_alive():
+                        self.session.log("La transcripción sigue terminando; vuelve a intentar cerrar más tarde.")
+                        return
                 self.exiting = True
                 self.window.destroy()
             except Exception as error:
