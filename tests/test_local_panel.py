@@ -98,5 +98,52 @@ class LocalPanelTests(unittest.TestCase):
             generate.assert_called_once_with(self.cid, repositorio=self.api._repository, retry_completed=True)
 
 
+class RecordingGuardTests(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import Mock
+        from recording_bridge import RecordingBridge
+        self.motor = Mock(activo=False)
+        self.motor.transcribiendo.return_value = False
+        self.bridge = RecordingBridge(Mock(motor=self.motor))
+
+    def test_maintenance_blocks_recording_and_close(self):
+        self.bridge._begin_maintenance()
+        try:
+            self.assertTrue(self.bridge.maintenance_running())
+            with self.assertRaises(RuntimeError):
+                self.bridge.start_recording("auto")
+            with self.assertRaises(RuntimeError):
+                self.bridge.request_close()
+            with self.assertRaises(RuntimeError):
+                self.bridge._begin_maintenance()
+        finally:
+            self.bridge._end_maintenance()
+        self.assertFalse(self.bridge.maintenance_running())
+        self.motor.iniciar.assert_not_called()
+
+    def test_close_prevents_restart(self):
+        self.assertTrue(self.bridge.request_close())
+        with self.assertRaises(RuntimeError):
+            self.bridge.start_recording("auto")
+        self.motor.iniciar.assert_not_called()
+
+    def test_maintenance_released_after_failure(self):
+        with patch("recording_bridge.subprocess.run", side_effect=RuntimeError("test")):
+            with self.assertRaises(RuntimeError):
+                self.bridge.configure("schedule")
+        self.assertFalse(self.bridge.maintenance_running())
+
+    def test_recording_lock_excludes_second_instance(self):
+        from infrastructure.file_lock import try_file_lock
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "recording.lock")
+            with try_file_lock(path) as first:
+                self.assertTrue(first)
+                with try_file_lock(path) as second:
+                    self.assertFalse(second)
+            with try_file_lock(path) as third:
+                self.assertTrue(third)
+
+
 if __name__ == '__main__':
     unittest.main()
