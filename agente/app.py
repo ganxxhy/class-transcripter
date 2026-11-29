@@ -671,13 +671,24 @@ def main():
     if sys.platform.startswith("linux"):
         import linux_desktop
         linux_desktop.refresh_if_stale()
-    if "--experimental-recording" in args:
-        from recording_window import run_recording_window
-        run_recording_window(auto_start="--inicio" in args)
-        return
-    root = tk.Tk()
-    App(root, inicio="--inicio" in args)
-    root.mainloop()
+    from infrastructure.file_lock import try_file_lock
+    from nucleo.config import RUTA_DATOS
+    with try_file_lock(os.path.join(RUTA_DATOS, ".recording.lock")) as acquired:
+        if not acquired:
+            root = tk.Tk()
+            root.withdraw()
+            try:
+                messagebox.showinfo("Estudio", "Ya hay una grabadora de Estudio abierta.", parent=root)
+            finally:
+                root.destroy()
+            return
+        if "--experimental-recording" in args:
+            from recording_window import run_recording_window
+            run_recording_window(auto_start="--inicio" in args)
+            return
+        root = tk.Tk()
+        App(root, inicio="--inicio" in args)
+        root.mainloop()
 
 
 def _registrar_error():
