@@ -25,6 +25,12 @@ class RecordingBridge:
     def __init__(self, session):
         self._session = session
         self._lock = threading.RLock()
+        self._maintenance = False
+        self._closing = False
+
+    def _require_available(self):
+        if self._maintenance or self._closing:
+            raise RuntimeError("Estudio está ocupado o cerrándose.")
 
     def snapshot(self):
         with self._lock:
@@ -41,6 +47,7 @@ class RecordingBridge:
 
     def start_recording(self, mode, subject=None):
         with self._lock:
+            self._require_available()
             motor = self._session.motor
             if motor.activo or motor.transcribiendo():
                 raise RuntimeError("La grabación anterior sigue activa o terminando.")
@@ -84,6 +91,7 @@ class RecordingBridge:
 
     def select_microphone(self, name):
         with self._lock:
+            self._require_available()
             if self._session.motor.activo:
                 raise RuntimeError("Para la escucha antes de cambiar la entrada.")
             if name is not None and name not in self.microphones()["devices"]:
@@ -96,6 +104,9 @@ class RecordingBridge:
 
     def request_close(self):
         with self._lock:
+            if self._maintenance:
+                raise RuntimeError("Espera a que termine la configuración o instalación.")
+            self._closing = True
             if self._session.motor.activo:
                 self._session.motor.parar()
             return not self._session.motor.transcribiendo()
@@ -117,6 +128,7 @@ class RecordingBridge:
 
     def save_settings(self, model, device, save_audio):
         with self._lock:
+            self._require_available()
             if self._session.motor.activo or self._session.motor.transcribiendo():
                 raise RuntimeError("Espera a que termine la grabación.")
             if model not in ("auto", "small", "medium", "large-v3-turbo", "large-v3"):
@@ -131,12 +143,26 @@ class RecordingBridge:
             self._session.cfg = config
             return {"restart": restart}
 
-    def configure(self, section):
+    def maintenance_running(self):
         with self._lock:
-            if section not in ("summaries", "schedule"):
-                raise ValueError("Sección no válida.")
+            return self._maintenance
+
+    def _begin_maintenance(self):
+        with self._lock:
+            self._require_available()
             if self._session.motor.activo or self._session.motor.transcribiendo():
                 raise RuntimeError("Espera a que termine la grabación.")
+            self._maintenance = True
+
+    def _end_maintenance(self):
+        with self._lock:
+            self._maintenance = False
+
+    def configure(self, section):
+        if section not in ("summaries", "schedule"):
+            raise ValueError("Sección no válida.")
+        self._begin_maintenance()
+        try:
             flag = "--resumenes" if section == "summaries" else "--editar-horario"
             subprocess.run(app_command("--asistente", flag), check=True)
             self._session.cfg = cargar()
@@ -144,6 +170,8 @@ class RecordingBridge:
             if resumen_en_pc(self._session.cfg):
                 for cid in resumen.pendientes(repositorio=self._session.repository):
                     resumen.en_segundo_plano(cid, self._session.log, repositorio=self._session.repository)
+        finally:
+            self._end_maintenance()
 
     def check_updates(self):
         import actualizacion
@@ -161,10 +189,13 @@ class RecordingBridge:
         return {"text": advice.text, "can_install": advice.can_install} if advice else {"text": "", "can_install": False}
 
     def install_intel(self, confirmed):
-        with self._lock:
-            if confirmed is not True or not self.acceleration()["can_install"]:
-                raise RuntimeError("Instalación no disponible o no confirmada.")
-            if self._session.motor.activo or self._session.motor.transcribiendo():
-                raise RuntimeError("Espera a que termine la grabación.")
+        if confirmed is not True:
+            raise RuntimeError("Instalación no confirmada.")
+        self._begin_maintenance()
+        try:
+            if not self.acceleration()["can_install"]:
+                raise RuntimeError("Instalación no disponible.")
             note = install_openvino_pack(self._session.log)
             return note or install_done_text(cargar()["ajustes"].get("dispositivo", "auto"))
+        finally:
+            self._end_maintenance()
