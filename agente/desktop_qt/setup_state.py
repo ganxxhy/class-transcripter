@@ -4,7 +4,7 @@ import json
 import os
 import tempfile
 from pathlib import Path
-from . import data, sky
+from . import data, sky, weather
 
 
 # Illustrative solar journey, deliberately independent of the actual time of day.
@@ -19,7 +19,12 @@ SOLAR_STEPS = (
 def preview_sky(step, actual=None):
     """Use the shared Jornada palette without changing persisted appearance choices."""
     altitude, phase = SOLAR_STEPS[max(0, min(len(SOLAR_STEPS) - 1, step))]
-    return {**(actual or {}), **sky.palette(altitude),
+    step = max(0, min(len(SOLAR_STEPS) - 1, step))
+    sun = {"x": .10 + step*.10, "y": .82 - .68*max(0, altitude)/90, "altitude": altitude}
+    moon = {"x": .22 + max(0, step-7)*.15, "y": .32, "altitude": 30 if step >= 7 else -20,
+            "illumination": .78, "waxing": True}
+    return {"weather": weather.preview_samples()["partly_cloudy"], "weatherSamples": weather.preview_samples(),
+            **(actual or {}), **sky.palette(altitude), "celestial": {"sun": sun, "moon": moon},
             "altitude": altitude, "phase": phase, "preview": True}
 
 

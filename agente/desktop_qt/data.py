@@ -183,7 +183,7 @@ def dashboard(cfg, records, completed, now=None, *, zone="", capturing_id=None):
     return {"name": (cfg.get("perfil") or {}).get("nombre", ""), "studies": (cfg.get("perfil") or {}).get("estudios", ""), "subjects": subjects,
             "classes": classes, "tasks": tasks, "pending": pending, "today": today_slots, "schedule": schedule, "current": current or {}, "upcoming": upcoming or {}, "nextClass": next_class,
             "greeting": "Buenos días" if now.hour < 13 else "Buenas tardes" if now.hour < 21 else "Buenas noches", "dateLabel": f"{DAY_LABELS[now.weekday()]}, {now.day} de {MONTHS[now.month-1]}",
-            "appearance": preferences(cfg), "autoSummaries": automatic_summaries(cfg), "sky": sky_state(now, cfg.get("ajustes", {}).get("jornada_sky_city", "auto"), zone, cfg.get("ajustes", {}).get("jornada_sky_ip")), "timeLabel": now.strftime("%H:%M"), "nowMin": now_min, "todayIndex": now.weekday(), "stats": stats, "totalDuration": duration(recorded),
+            "appearance": preferences(cfg), "autoSummaries": automatic_summaries(cfg), "sky": sky_state(now, cfg.get("ajustes", {}).get("jornada_sky_city", "auto"), zone, cfg.get("ajustes", {}).get("jornada_sky_ip"), preferences(cfg)["weatherMode"]), "timeLabel": now.strftime("%H:%M"), "nowMin": now_min, "todayIndex": now.weekday(), "stats": stats, "totalDuration": duration(recorded),
             "readyCount": sum(c["ready"] for c in classes), "weekDuration": stats[-1]["duration"]}
 
 

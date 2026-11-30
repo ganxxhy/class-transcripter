@@ -183,11 +183,9 @@ ApplicationWindow {
         function optionAvailable(i) { return disabledIndexes.indexOf(i) === -1 }
         implicitHeight: 40; leftPadding: 12; rightPadding: 34
         contentItem: Label { text: combo.displayText; font: combo.font; color: combo.enabled && combo.optionAvailable(combo.currentIndex) ? win.ink : win.mute; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
-        indicator: Canvas {
-            id: comboArrow
-            x: combo.width-width-13; y: (combo.height-height)/2; width: 12; height: 8
-            Connections { target: win; function onThemeChanged() { comboArrow.requestPaint() } }
-            onPaint: { var c=getContext("2d"); c.clearRect(0,0,width,height); c.beginPath(); c.moveTo(1,1); c.lineTo(6,6); c.lineTo(11,1); c.strokeStyle=win.mute; c.lineWidth=1.6; c.lineCap="round"; c.stroke() }
+        indicator: Chevron {
+            x: combo.width-width-13; y: (combo.height-height)/2
+            strokeColor: win.mute
         }
         opacity: enabled ? 1 : .55
         background: Rectangle { radius: 11; color: combo.enabled ? win.surface : win.disabledColor; border.color: combo.visualFocus || combo.popup.visible ? win.blue : win.inputBorder; border.width: combo.visualFocus || combo.popup.visible ? 2 : 1 }
@@ -288,13 +286,12 @@ ApplicationWindow {
         Head { text: parent.label; Layout.fillWidth: true; font.pixelSize: 28 }
         Hint { text: parent.description; font.pixelSize: 14 }
     }
-    Rectangle {
-        anchors.fill: parent
-        gradient: Gradient { GradientStop { position: 0; color: win.solar.top } GradientStop { position: .55; color: win.solar.middle } GradientStop { position: 1; color: win.solar.bottom } }
-        Repeater {
-            model: 22
-            Rectangle { required property int index; x: parent.width*((index*73+11)%101)/101; y: parent.height*.48*((index*37+7)%97)/97; width: index%3===0 ? 2 : 1; height: width; radius: width/2; color: "white"; opacity: win.solar.stars*(index%3===0?.85:.45) }
-        }
+    SkyScene {
+        objectName: "setupSkyScene"
+        anchors.fill: parent; skyState: win.solar
+        motion: win.form.skyMotion !== false; lightning: !!win.form.lightning
+        running: win.visible && win.visibility !== Window.Minimized
+        weatherOverride: win.form.step === 6 && pageLoader.item ? pageLoader.item.weatherPreview : null
     }
     Item {
         id: setupLayout
@@ -690,7 +687,9 @@ ApplicationWindow {
     }
     Component {
         id: appearancePage
-        ColumnLayout { spacing: 16
+        ColumnLayout {
+            property alias weatherPreview: setupSkyOptions.previewWeather
+            spacing: 16
             Card { Layout.fillWidth: true
                 Section { symbol: "sun"; label: "Tema y color de acento" }
                 FieldLabel { text: "Tema" }
@@ -701,6 +700,15 @@ ApplicationWindow {
                 FieldLabel { text: "Ubicación aproximada del cielo" }
                 Choice { setting: "city"; selected: win.form.city; model: win.form.cities }
                 JButton { text: "Detectar ubicación aproximada por IP"; onClicked: locationConfirm.open() }
+                Rule {}
+                SkyPreferences {
+                    id: setupSkyOptions
+                    objectName: "setupSkyPreferences"; Layout.fillWidth: true
+                    fullBackgroundPreview: true
+                    prefs: win.form; colors: win.theme; skyState: win.solar
+                    active: win.visible && win.visibility !== Window.Minimized
+                    onPreferenceChanged: function(key,value) { setup.setValue(key,value) }
+                }
             }
             Card { Layout.fillWidth: true
                 Section { symbol: "settings"; label: "Panel de actividad" }

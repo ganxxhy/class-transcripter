@@ -3,6 +3,7 @@ from datetime import datetime
 import math
 import json
 from urllib.request import Request, urlopen
+from . import weather
 
 CITIES = {
     'Madrid': (40.42, -3.70), 'Barcelona': (41.39, 2.17), 'Zaragoza': (41.65, -0.88),
@@ -18,19 +19,50 @@ ZONES.update({'Romance Standard Time': 'Madrid', 'W. Europe Standard Time': 'Ber
 KEYS = [(-90,'#060B1A','#0B1530','#14223F'),(-14,'#08122A','#11204A','#1D2F5C'),(-7,'#0E1F4A','#25407A','#4A64A0'),(-2.5,'#1E3F7A','#4F6FA8','#E9946A'),(2,'#4F84C8','#E9AE86','#FFD0A6'),(8,'#74AEEB','#BFD7F2','#F8E5CF'),(20,'#8EC5FF','#CFE6FF','#F3F8FF'),(90,'#86C0FF','#CBE4FF','#F3F8FF')]
 
 
-def solar_altitude(now, latitude, longitude):
-    """Use a UTC instant, not civil clock time, so DST is applied exactly once."""
+def _horizontal(now, latitude, longitude, ra, dec):
     d = now.timestamp() / 86400 - 10957.5
-    r = math.pi / 180
-    g = (357.529 + .98560028*d)*r
+    hour = math.radians(((18.697374558 + 24.06570982441908*d) * 15 + longitude) % 360) - ra
+    hour = (hour + math.pi) % (2 * math.pi) - math.pi
+    lat = math.radians(latitude)
+    altitude = math.degrees(math.asin(max(-1, min(1, math.sin(lat)*math.sin(dec)+math.cos(lat)*math.cos(dec)*math.cos(hour)))))
+    # A decorative projection of the east-west arc, not a sky-navigation chart.
+    return {"altitude": round(altitude, 4), "x": max(.04, min(.96, .5 + hour / math.pi * .46)),
+            "y": .82 - .68 * max(0, altitude) / 90}
+
+
+def _sun_equatorial(now):
+    d = now.timestamp() / 86400 - 10957.5
+    g = math.radians(357.529 + .98560028*d)
     q = 280.459 + .98564736*d
-    longitude_sun = (q + 1.915*math.sin(g) + .02*math.sin(2*g))*r
-    obliquity = (23.439 - 3.6e-7*d)*r
+    longitude_sun = math.radians(q + 1.915*math.sin(g) + .02*math.sin(2*g))
+    obliquity = math.radians(23.439 - 3.6e-7*d)
     dec = math.asin(math.sin(obliquity)*math.sin(longitude_sun))
     ra = math.atan2(math.cos(obliquity)*math.sin(longitude_sun), math.cos(longitude_sun))
-    gmst = (18.697374558 + 24.06570982441908*d) % 24
-    hour = (gmst*15 + longitude)*r-ra
-    return math.degrees(math.asin(math.sin(latitude*r)*math.sin(dec)+math.cos(latitude*r)*math.cos(dec)*math.cos(hour)))
+    return ra, dec, longitude_sun, obliquity
+
+
+def solar_altitude(now, latitude, longitude):
+    """Use a UTC instant, not civil clock time, so DST is applied exactly once."""
+    ra, dec, _, _ = _sun_equatorial(now)
+    return _horizontal(now, latitude, longitude, ra, dec)["altitude"]
+
+
+def celestial_state(now, latitude, longitude):
+    """Low-precision lunar ephemeris for decoration, not astronomical use."""
+    ra, dec, sun_lon, obliquity = _sun_equatorial(now)
+    sun = _horizontal(now, latitude, longitude, ra, dec)
+    d = now.timestamp() / 86400 - 10957.5
+    mean_lon = math.radians((218.316 + 13.176396*d) % 360)
+    anomaly = math.radians((134.963 + 13.064993*d) % 360)
+    argument = math.radians((93.272 + 13.229350*d) % 360)
+    moon_lon = mean_lon + math.radians(6.289)*math.sin(anomaly)
+    moon_lat = math.radians(5.128)*math.sin(argument)
+    moon_ra = math.atan2(math.sin(moon_lon)*math.cos(obliquity)-math.tan(moon_lat)*math.sin(obliquity), math.cos(moon_lon))
+    moon_dec = math.asin(math.sin(moon_lat)*math.cos(obliquity)+math.cos(moon_lat)*math.sin(obliquity)*math.sin(moon_lon))
+    moon = _horizontal(now, latitude, longitude, moon_ra, moon_dec)
+    elongation = (moon_lon - sun_lon) % (2*math.pi)
+    moon.update(illumination=(1-math.cos(elongation))/2, waxing=elongation < math.pi)
+    return {"sun": sun, "moon": moon}
 
 
 def rgb(value):
@@ -93,7 +125,7 @@ def lookup_ip_location():
         raise RuntimeError("No se pudo determinar la ubicación por IP. Puedes elegir una ciudad manualmente.") from exc
 
 
-def sky_state(now=None, city='auto', zone='', ip_location=None):
+def sky_state(now=None, city='auto', zone='', ip_location=None, weather_mode='procedural'):
     now = now or datetime.now().astimezone()
     if now.tzinfo is None:
         now = now.astimezone()
@@ -114,7 +146,10 @@ def sky_state(now=None, city='auto', zone='', ip_location=None):
         else:
             lat, lon = location['latitude'], location['longitude']
             place = location['city'] + ' (IP aprox.)'
-    alt = solar_altitude(now,lat,lon)
+    celestial = celestial_state(now, lat, lon)
+    alt = celestial['sun']['altitude']
     phase = 'Noche' if alt < -12 else ('Amanecer' if now.hour < 12 else 'Anochecer') if alt < -1 else ('Mañana temprana' if now.hour < 12 else 'Atardecer') if alt < 8 else 'Día'
     return {**palette(alt), 'altitude':round(alt,2),'phase':phase,'place':place,'city':selected,
+            'celestial': celestial, 'weather': weather.simulated(now, weather_mode),
+            'weatherSamples': weather.preview_samples(),
             'cities':[{'label':'Automática según zona horaria','value':'auto'}]+([{'label':'Ubicación por IP guardada','value':'ip'}] if selected == 'ip' else [])+[{'label':c,'value':c} for c in CITIES]}

@@ -7,6 +7,7 @@ Si cambia el panel `hub/mis-clases.html`, sube su `VERSION_PANEL` y cuenta lo nu
 ## Sin publicar
 
 ### Aplicación de escritorio
+- Cielo compartido con sol, luna, estrellas y meteorología simulada sin conexión: nubes, lluvia, nieve, niebla y tormentas. Meteorología simulada reproducible por tramos de tres horas, con transiciones suaves y un fondo continuo. Los ajustes de opacidad, separación, meteorología y movimiento se agrupan en un desplegable de opciones avanzadas, cerrado por defecto en Ajustes y en el asistente. Los ejemplos meteorológicos también se pueden previsualizar en el fondo completo del asistente. La opción de meteorología real se muestra deshabilitada como futura ampliación.
 - Interfaz nativa Qt Quick/QML unificada: Inicio, Clases, Horario, Grabaciones, Resúmenes, Tareas, Exámenes, Estadísticas, Ajustes y Registro. Conserva los datos y la integración MCP existente.
 - Apariencia adaptada al cielo y al sistema, controles accesibles, barra de estado, bandeja dinámica y notificaciones configurables. El inicio de sesión no activa el micrófono por sí solo.
 - Resúmenes automáticos opcionales, desactivados por defecto; confirmación de permiso antes de activar la escucha. No se envían clases pendientes al abrir la aplicación.

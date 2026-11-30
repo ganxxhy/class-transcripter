@@ -508,6 +508,14 @@ class DesktopController(QObject):
             self.config.guardar(cfg)
         self._action(work)
 
+    @Slot(str, 'QVariant')
+    def setSkyPreference(self, key, value):
+        def work():
+            cfg = self.config.cargar()
+            appearance.save_sky_preference(cfg, key, value)
+            self.config.guardar(cfg)
+        self._action(work)
+
     @Slot(str)
     def setStatusPanel(self, mode):
         def work():

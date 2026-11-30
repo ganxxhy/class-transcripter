@@ -1,0 +1,220 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+// Shared controls and a sandboxed preview; only preferenceChanged persists data.
+ColumnLayout {
+    id: options
+    property var prefs: ({})
+    property var colors: ({})
+    property var skyState: ({})
+    property bool active: true
+    property bool fullBackgroundPreview: false
+    property bool advancedOpen: false
+    readonly property var previewWeather: demoPicker.currentValue === "auto" ? null : options.samples[demoPicker.currentValue] || null
+    signal preferenceChanged(string key, var value)
+    spacing: 10
+    readonly property var samples: skyState.weatherSamples || ({})
+    readonly property var previewModes: [{label:"Condición actual",value:"auto"},{label:"Despejado",value:"clear"},{label:"Parcialmente nuboso",value:"partly_cloudy"},{label:"Cubierto",value:"overcast"},{label:"Lluvia",value:"rain"},{label:"Tormenta",value:"storm"},{label:"Nieve",value:"snow"},{label:"Niebla",value:"fog"}]
+    function rgba(color, alpha) { var c=Qt.color(color); return Qt.rgba(c.r,c.g,c.b,alpha) }
+    function saveNumber(key, value) { if (Math.round(value)!==prefs[key]) preferenceChanged(key,Math.round(value)) }
+    component Field : Label {
+        Layout.fillWidth: true; color: options.colors.ink || "#0d2340"; wrapMode: Text.Wrap; font.weight: Font.DemiBold
+    }
+    component Hint : Label {
+        Layout.fillWidth: true; color: options.colors.muted || "#54657b"; wrapMode: Text.Wrap; font.pixelSize: 12
+    }
+    component Range : Slider {
+        id: range
+        Layout.fillWidth: true; implicitHeight: 34; stepSize: 1; snapMode: Slider.SnapAlways
+        background: Rectangle {
+            x: range.leftPadding; y: range.topPadding+range.availableHeight/2-height/2; width: range.availableWidth; height: 6; radius: 3
+            color: options.colors.line || "#dce4ef"
+            Rectangle { width: range.visualPosition*parent.width; height: parent.height; radius: 3; color: options.colors.accent || "#2563eb" }
+        }
+        handle: Rectangle {
+            x: range.leftPadding+range.visualPosition*(range.availableWidth-width); y: range.topPadding+range.availableHeight/2-height/2
+            width: 20; height: 20; radius: 10; color: options.colors.accent || "#2563eb"
+            border.color: range.activeFocus ? options.colors.ink : options.colors.surface; border.width: 2
+        }
+    }
+    component Toggle : Switch {
+        id: toggle
+        Layout.fillWidth: true; spacing: 10; padding: 2
+        implicitHeight: Math.max(34, contentItem.implicitHeight+4)
+        opacity: enabled ? 1 : .55
+        indicator: Rectangle {
+            width: 42; height: 24; radius: 12
+            x: toggle.leftPadding; y: (toggle.height-height)/2
+            color: toggle.checked ? options.colors.accent : "#748398"
+            border.width: toggle.visualFocus ? 2 : 0; border.color: options.colors.accentInk
+            Rectangle {
+                width: 18; height: 18; radius: 9; y: 3
+                x: 3 + 18*toggle.visualPosition
+                color: toggle.checked ? options.colors.onAccent : "white"
+                Behavior on x { NumberAnimation { duration: 120 } }
+            }
+        }
+        contentItem: Label { text: toggle.text; color: toggle.enabled ? options.colors.ink : options.colors.muted; font: toggle.font; leftPadding: toggle.indicator.width+toggle.spacing; verticalAlignment: Text.AlignVCenter; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+        background: Rectangle { radius: 9; color: toggle.enabled && toggle.hovered ? options.colors.paper : "transparent" }
+    }
+    component Picker : ComboBox {
+        id: picker
+        Layout.fillWidth: true; implicitHeight: 40; textRole: "label"; valueRole: "value"; leftPadding: 12; rightPadding: 34
+        contentItem: Label { text: picker.displayText; color: options.colors.ink; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+        indicator: Chevron { x: picker.width-width-13; y: (picker.height-height)/2; strokeColor: options.colors.muted }
+        background: Rectangle { radius: 11; color: options.colors.surface; border.color: picker.visualFocus || picker.popup.visible ? options.colors.accent : options.colors.border; border.width: picker.visualFocus || picker.popup.visible ? 2 : 1 }
+        delegate: ItemDelegate {
+            required property int index
+            width: ListView.view ? ListView.view.width : picker.width
+            text: picker.textAt(index); highlighted: picker.highlightedIndex===index
+            contentItem: Label { text: parent.text; color: options.colors.ink; verticalAlignment: Text.AlignVCenter }
+            background: Rectangle { color: parent.highlighted ? options.colors.hover : options.colors.surface; radius: 5 }
+        }
+        popup: Popup {
+            y: picker.height+3; width: picker.width; padding: 4; implicitHeight: Math.min(290, menu.contentHeight+8)
+            contentItem: ListView { id: menu; clip: true; model: picker.popup.visible ? picker.delegateModel : null; currentIndex: picker.highlightedIndex; ScrollIndicator.vertical: ScrollIndicator {} }
+            background: Rectangle { color: options.colors.surface; border.color: options.colors.border; radius: 10 }
+        }
+    }
+    ButtonGroup { id: weatherGroup; exclusive: true }
+    component WeatherChoice : RadioButton {
+        id: choice
+        Layout.fillWidth: true
+        ButtonGroup.group: weatherGroup
+        indicator: Rectangle {
+            implicitWidth: 20; implicitHeight: 20; x: choice.leftPadding; y: (choice.height-height)/2
+            radius: 10; color: options.colors.surface; border.width: choice.activeFocus ? 2 : 1
+            border.color: choice.enabled && (choice.checked || choice.activeFocus) ? options.colors.accent : options.colors.border
+            Rectangle { anchors.centerIn: parent; width: 10; height: 10; radius: 5; visible: choice.checked; color: options.colors.accent }
+        }
+        contentItem: Label {
+            text: choice.text; color: choice.enabled ? options.colors.ink : options.colors.muted
+            leftPadding: 29; verticalAlignment: Text.AlignVCenter; wrapMode: Text.Wrap
+        }
+    }
+    Rectangle {
+        id: advancedSection
+        objectName: "skyAdvancedSection"
+        Layout.fillWidth: true
+        implicitHeight: advancedLayout.implicitHeight + 20
+        radius: 12
+        color: options.colors.paper
+        border.color: options.colors.border
+        ColumnLayout {
+            id: advancedLayout
+            anchors.fill: parent
+            anchors.margins: 10
+            spacing: 12
+            Button {
+                id: advancedButton
+                objectName: "skyAdvancedToggle"
+                Layout.fillWidth: true
+                implicitHeight: Math.max(48, contentItem.implicitHeight + 16)
+                padding: 8
+                text: "Opciones avanzadas"
+                onClicked: options.advancedOpen = !options.advancedOpen
+                Accessible.description: options.advancedOpen ? "Ocultar opciones avanzadas" : "Mostrar opciones avanzadas"
+                contentItem: RowLayout {
+                    spacing: 12
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 3
+                        Label { Layout.fillWidth: true; text: advancedButton.text; color: options.colors.ink; font.weight: Font.DemiBold; wrapMode: Text.Wrap }
+                        Label { Layout.fillWidth: true; text: "Tarjetas, meteorología y animaciones"; color: options.colors.muted; font.pixelSize: 12; wrapMode: Text.Wrap }
+                    }
+                    Chevron { objectName: "skyAdvancedChevron"; Layout.alignment: Qt.AlignVCenter; strokeColor: options.colors.muted; expanded: options.advancedOpen }
+                }
+                background: Rectangle { radius: 8; color: advancedButton.hovered || advancedButton.down ? options.colors.hover : "transparent"; border.width: advancedButton.visualFocus ? 2 : 0; border.color: options.colors.accent }
+            }
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: options.colors.border; visible: options.advancedOpen }
+            ColumnLayout {
+                objectName: "skyAdvancedOptions"
+                Layout.fillWidth: true; spacing: 10
+                visible: options.advancedOpen
+                RowLayout {
+                    Layout.fillWidth: true
+                    Field { text: "Opacidad de las tarjetas" }
+                    Label { text: Math.round(opacitySlider.value)+" %"; color: options.colors.ink }
+                }
+                Range {
+                    id: opacitySlider; objectName: "cardOpacitySlider"; from: 60; to: 100; value: options.prefs.cardOpacity || 87
+                    Accessible.name: "Opacidad de las tarjetas"
+                    onMoved: if (!pressed) options.saveNumber("cardOpacity", value)
+                    onPressedChanged: if (!pressed) options.saveNumber("cardOpacity", value)
+                }
+                Hint { visible: options.colors.minCardOpacity > opacitySlider.value; text: "Para conservar el contraste del texto, se aplica un mínimo de "+options.colors.minCardOpacity+" % en este tema." }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Field { text: "Separación entre tarjetas" }
+                    Label { text: Math.round(spacingSlider.value)+" px"; color: options.colors.ink }
+                }
+                Range {
+                    id: spacingSlider; objectName: "cardSpacingSlider"; from: 12; to: 32; value: options.prefs.cardSpacing || 20
+                    Accessible.name: "Separación entre tarjetas"
+                    onMoved: if (!pressed) options.saveNumber("cardSpacing", value)
+                    onPressedChanged: if (!pressed) options.saveNumber("cardSpacing", value)
+                }
+                Field { text: "Meteorología del cielo" }
+                WeatherChoice {
+                    objectName: "weatherProceduralOption"; text: "Simulada · evoluciona durante el día"
+                    checked: options.prefs.weatherMode !== "clear"
+                    onClicked: options.preferenceChanged("weatherMode", "procedural")
+                }
+                WeatherChoice {
+                    objectName: "weatherClearOption"; text: "Siempre despejado"
+                    checked: options.prefs.weatherMode === "clear"
+                    onClicked: options.preferenceChanged("weatherMode", "clear")
+                }
+                WeatherChoice {
+                    objectName: "weatherRealOption"; text: "Meteorología real · En desarrollo"
+                    enabled: false; checked: false
+                    Accessible.description: "Disponible en una futura versión. No consulta datos meteorológicos."
+                }
+                Hint { text: "El tiempo es decorativo y se simula sin Internet. No representa las condiciones reales de tu ubicación." }
+                Toggle { objectName: "skyMotionToggle"; text: "Animaciones atmosféricas"; checked: options.prefs.skyMotion !== false; onToggled: options.preferenceChanged("skyMotion",checked) }
+                Toggle { objectName: "skyLightningToggle"; text: "Efectos luminosos de tormenta (opcionales)"; checked: !!options.prefs.lightning; enabled: options.prefs.skyMotion !== false; onToggled: options.preferenceChanged("lightning",checked) }
+                Hint { text: "Sin destellos de pantalla completa. Desactiva las animaciones para reducir movimiento y consumo de recursos." }
+                Button {
+                    id: resetButton; text: "Restablecer ajustes del cielo y las tarjetas"
+                    onClicked: options.preferenceChanged("reset",true)
+                    Layout.fillWidth: true
+                    contentItem: Label { text: resetButton.text; color: options.colors.ink; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
+                    background: Rectangle { radius: 10; color: resetButton.hovered || resetButton.down ? options.colors.hover : options.colors.surface; border.color: resetButton.visualFocus ? options.colors.accent : options.colors.border }
+                }
+            }
+        }
+    }
+    Field { text: "Vista previa · condiciones de ejemplo" }
+    Picker { id: demoPicker; objectName: "weatherPreviewPicker"; model: options.previewModes; currentIndex: 0; Accessible.name: "Condición de ejemplo" }
+    Item {
+        id: preview
+        objectName: "weatherAppearancePreview"
+        Layout.fillWidth: true; implicitHeight: 152; clip: true
+        SkyScene {
+            id: demoSky; objectName: "weatherDemoSky"; anchors.fill: parent
+            skyState: options.skyState; weatherOverride: options.previewWeather
+            motion: options.prefs.skyMotion !== false; lightning: !!options.prefs.lightning
+            running: options.active && preview.visible
+        }
+        RowLayout {
+            anchors.fill: parent; anchors.margins: 16; spacing: spacingSlider.value
+            Repeater {
+                model: ["Tu jornada", "Mis clases"]
+                Rectangle {
+                    required property string modelData
+                    Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignVCenter; implicitHeight: 84; radius: 12
+                    color: options.rgba(options.colors.surface,Math.max(opacitySlider.value,options.colors.minCardOpacity || 60)/100)
+                    ColumnLayout {
+                        anchors.fill: parent; anchors.margins: 10; spacing: 6
+                        Label { Layout.fillWidth: true; text: parent.parent.modelData; color: options.colors.ink; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                        Rectangle { Layout.fillWidth: true; height: 7; radius: 3; color: options.rgba(options.colors.accent,.35) }
+                        Rectangle { Layout.preferredWidth: parent.width*.65; height: 7; radius: 3; color: options.rgba(options.colors.accent,.22) }
+                    }
+                }
+            }
+        }
+    }
+    Hint { text: options.fullBackgroundPreview ? "La condición de ejemplo también se muestra en el cielo del asistente. Al salir de Apariencia se restaura la condición actual. No se guarda ni modifica la hora." : "La condición de ejemplo no modifica el tiempo del día ni se guarda." }
+
+}

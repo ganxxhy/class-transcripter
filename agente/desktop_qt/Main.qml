@@ -55,6 +55,7 @@ ApplicationWindow {
     readonly property string preparationLabel: modelPreparation.phase === "downloading" ? "Descargando modelo" : modelPreparation.phase === "checking" ? "Comprobando modelo" : "Cargando modelo"
     property string recordingLabel: rec.status === "Error de inicio" ? "Error de inicio" : activelyRecording ? "Grabando" : waitingSchedule ? "Automático en espera" : rec.active ? "Iniciando captura" : rec.draining ? "Transcribiendo" : rec.loading ? preparationLabel : !rec.modelReady ? "Modelo no disponible" : "En espera"
     property string recordingDetail: activelyRecording ? (rec.subject || "Clase activa")+" · "+clock(rec.seconds) : waitingSchedule ? "Se iniciará al llegar una clase" : rec.draining ? "Procesando audio pendiente" : rec.loading ? "Cargando Whisper" : !rec.modelReady ? "Revisa el registro o reintenta" : "Micrófono inactivo"
+    readonly property int cardSpacing: dash.appearance.cardSpacing || 20
     property var dash: backend.model
     property var rec: backend.state
     property var cfg: backend.settings
@@ -383,11 +384,9 @@ ApplicationWindow {
         function optionAvailable(i) { return disabledIndexes.indexOf(i) === -1 }
         implicitHeight: 40; leftPadding: 12; rightPadding: 34
         contentItem: Label { text: combo.displayText; font: combo.font; color: combo.enabled && combo.optionAvailable(combo.currentIndex) ? win.ink : win.mute; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
-        indicator: Canvas {
-            id: comboArrow
-            x: combo.width-width-13; y: (combo.height-height)/2; width: 12; height: 8
-            Connections { target: win; function onThemeChanged() { comboArrow.requestPaint() } }
-            onPaint: { var c=getContext("2d"); c.clearRect(0,0,width,height); c.beginPath(); c.moveTo(1,1); c.lineTo(6,6); c.lineTo(11,1); c.strokeStyle=win.mute; c.lineWidth=1.6; c.lineCap="round"; c.stroke() }
+        indicator: Chevron {
+            x: combo.width-width-13; y: (combo.height-height)/2
+            strokeColor: win.mute
         }
         opacity: enabled ? 1 : .55
         background: Rectangle { radius: 11; color: combo.enabled ? win.surface : win.disabledColor; border.color: combo.visualFocus || combo.popup.visible ? win.blue : win.inputBorder; border.width: combo.visualFocus || combo.popup.visible ? 2 : 1 }
@@ -477,7 +476,7 @@ ApplicationWindow {
         source: win.darkTheme ? "assets/card-shadow-dark.png" : "assets/card-shadow-light.png"
         border.left: 48; border.right: 48; border.top: 44; border.bottom: 48
         horizontalTileMode: BorderImage.Stretch; verticalTileMode: BorderImage.Stretch
-        opacity: win.darkTheme ? .85 : .72
+        opacity: win.darkTheme ? .68 : .58
     }
     component JMenuItem : MenuItem {
         id: mi
@@ -501,7 +500,7 @@ ApplicationWindow {
         id: card
         default property alias content: body.data
         property int inset: 20
-        color: win.surface; radius: 18
+        color: Qt.rgba(win.surface.r,win.surface.g,win.surface.b,(win.theme.cardOpacity || 87)/100); radius: 18
         border.width: 0
         implicitHeight: body.implicitHeight + 2*inset
         implicitWidth: body.implicitWidth + 2*inset
@@ -843,12 +842,13 @@ ApplicationWindow {
                 }
             }
         }
-        Rectangle {
+        Item {
             Layout.fillWidth: true; Layout.fillHeight: true
-            gradient: Gradient { GradientStop { position: 0; color: win.skyTop } GradientStop { position: 0.55; color: win.skyMiddle } GradientStop { position: 1; color: win.skyBottom } }
-            Repeater {
-                model: 22
-                Rectangle { required property int index; x: parent.width*((index*73+11)%101)/101; y: parent.height*.48*((index*37+7)%97)/97; width: index%3===0 ? 2 : 1; height: width; radius: width/2; color: "white"; opacity: dash.sky.stars*(index%3===0?.85:.45) }
+            SkyScene {
+                objectName: "mainSkyScene"
+                anchors.fill: parent; skyState: dash.sky
+                motion: dash.appearance.skyMotion !== false; lightning: !!dash.appearance.lightning
+                running: win.visible && win.visibility !== Window.Minimized
             }
             ColumnLayout {
                 anchors.fill: parent; spacing: 0
@@ -1004,7 +1004,7 @@ ApplicationWindow {
     Component {
         id: homePage
         ColumnLayout {
-            spacing: 15
+            spacing: win.cardSpacing
             PageTitle { label: dash.greeting+(dash.name ? ", "+dash.name.split(" ")[0] : ""); description: dash.today.length+" clases en tu horario de hoy · "+dash.pending.length+" tareas y exámenes pendientes." }
             Card {
                 visible: !backend.busy && (!dash.name || !dash.schedule.length || cfg.localSummaries === false)
@@ -1018,7 +1018,7 @@ ApplicationWindow {
             }
 
             RowLayout {
-                Layout.fillWidth: true; spacing: 13
+                Layout.fillWidth: true; spacing: win.cardSpacing
                 Card {
                     Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
                     Section { symbol: "chart"; label: "Tu jornada"; caption: dash.timeLabel }
@@ -1034,7 +1034,7 @@ ApplicationWindow {
                     Item { Layout.fillHeight: true }
                 }
                 ColumnLayout {
-                    Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true; spacing: 12
+                    Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true; spacing: win.cardSpacing
                     Card {
                         Layout.fillWidth: true; Layout.fillHeight: true; inset: 16
                         Section { symbol: "calendar"; label: "Clases de hoy"; caption: String(dash.today.length) }
@@ -1073,7 +1073,7 @@ ApplicationWindow {
     Component {
         id: recordingPage
         ColumnLayout {
-            spacing: 15
+            spacing: win.cardSpacing
             PageTitle { label: "Grabaciones"; description: "Graba y transcribe tus clases en tu ordenador. Puedes navegar por Estudio mientras escucha." }
             Card {
                 Layout.fillWidth: true
@@ -1160,7 +1160,7 @@ ApplicationWindow {
         id: libraryPage
         ColumnLayout {
             id: library
-            spacing: 14
+            spacing: win.cardSpacing
             property bool showingDetail: !!detail.id
             PageTitle { label: showingDetail ? (detail.title || "Clase") : win.page; description: showingDetail ? (detail.subject || "")+" · "+(detail.date || "") : "Consulta tus clases grabadas, transcripciones y apuntes." }
             Card {
@@ -1274,7 +1274,7 @@ ApplicationWindow {
         id: schedulePage
         ColumnLayout {
             id: scheduleRoot
-            spacing: 15
+            spacing: win.cardSpacing
             property int startHour: {
                 var h=8
                 for(var i=0;i<dash.schedule.length;i++)h=Math.min(h,Math.floor(dash.schedule[i].startMin/60))
@@ -1408,7 +1408,7 @@ ApplicationWindow {
         id: taskPage
         ColumnLayout {
             id: taskRoot
-            spacing: 15
+            spacing: win.cardSpacing
             property bool exams: win.page === "Exámenes"
             property bool showDone: false
             property var items: filteredTasks(exams).filter(function(x){return taskRoot.showDone || !x.done})
@@ -1433,7 +1433,7 @@ ApplicationWindow {
         id: statsPage
         ColumnLayout {
             id: statsRoot
-            spacing: 15
+            spacing: win.cardSpacing
             property real maxSeconds: {
                 var m=1
                 for(var i=0;i<dash.stats.length;i++)m=Math.max(m,dash.stats[i].seconds)
@@ -1441,7 +1441,7 @@ ApplicationWindow {
             }
             PageTitle { label: "Estadísticas"; description: "Actividad de tu archivo local. La duración se calcula a partir de los segmentos transcritos." }
             RowLayout {
-                Layout.fillWidth: true; spacing: 12
+                Layout.fillWidth: true; spacing: win.cardSpacing
                 Card { Layout.fillWidth: true; Layout.preferredWidth: 1; Small { text: "Clases registradas" } Head { text: String(dash.classes.length); font.pixelSize: 34 } }
                 Card { Layout.fillWidth: true; Layout.preferredWidth: 1; Small { text: "Duración transcrita" } Head { text: dash.totalDuration; font.pixelSize: 27 } }
                 Card { Layout.fillWidth: true; Layout.preferredWidth: 1; Small { text: "Resúmenes listos" } Head { text: String(dash.readyCount); font.pixelSize: 34 } }
@@ -1474,7 +1474,7 @@ ApplicationWindow {
         id: settingsPage
         ColumnLayout {
             id: prefs
-            spacing: 15
+            spacing: win.cardSpacing
             property bool loaded: false
             property var options: [{label:"Sin resúmenes locales / panel de Claude",provider:"claude",mode:"account"},{label:"ChatGPT · cuenta",provider:"chatgpt",mode:"account"},{label:"Claude API",provider:"claude",mode:"api"},{label:"Gemini API",provider:"gemini",mode:"api"},{label:"Servidor compatible con OpenAI",provider:"openai",mode:"api"}]
             property var chosen: options[Math.max(0,providerPicker.currentIndex)]
@@ -1572,6 +1572,14 @@ ApplicationWindow {
                     visible: !win.theme.systemAccentAvailable
                     text: "No se puede obtener el color de acento de tu sistema." + (dash.appearance.accent === "system" ? " Se utiliza temporalmente el acento según el cielo." : "")
                     Layout.fillWidth: true
+                }
+                Separator {}
+                SkyPreferences {
+                    objectName: "mainSkyPreferences"; Layout.fillWidth: true
+                    prefs: dash.appearance; colors: win.theme; skyState: dash.sky
+                    active: win.visible && win.visibility !== Window.Minimized
+                    enabled: !backend.busy
+                    onPreferenceChanged: function(key,value) { backend.setSkyPreference(key,value) }
                 }
                 Separator {}
                 Body { text: "Panel de estado lateral"; font.weight: Font.DemiBold }
@@ -1798,7 +1806,7 @@ ApplicationWindow {
         id: logPage
         ColumnLayout {
             id: logRoot
-            spacing: 15
+            spacing: win.cardSpacing
             property string filter: "all"
             property string selected: ""
             property string selectedLevel: "info"

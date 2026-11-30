@@ -91,7 +91,8 @@ class SetupController(QObject):
         accent = native.color(QPalette.ColorRole.Accent).name() if sys.platform == 'win32' else self.native_accent
         actual = sky.sky_state(city=self.a.get('jornada_sky_city','auto'),
                                zone=bytes(QTimeZone.systemTimeZoneId()).decode(errors='replace'),
-                               ip_location=self.a.get('jornada_sky_ip'))
+                               ip_location=self.a.get('jornada_sky_ip'),
+                               weather_mode=appearance.preferences(self.cfg)['weatherMode'])
         self._sky = setup_state.preview_sky(self.step, actual)
         self._appearance = appearance.palette(appearance.preferences(self.cfg), native.color(QPalette.ColorRole.Window).lightness() < 128, accent, self._sky)
         self.appearanceChanged.emit()
@@ -132,6 +133,7 @@ class SetupController(QObject):
                 'provider': self.provider_form['provider'], 'aiModel': self.provider_form['model'], 'endpoint': self.provider_form['endpoint'],
                 'chatModels': choices((m['id'],m['name']) for m in self.chat_models), 'autoSummaries': bool(a.get('jornada_auto_summaries')),
                 'theme': visual['theme'], 'accent': visual['accent'], 'panel': visual['statusPanel'],
+                **{key: visual[key] for key in appearance.SKY_DEFAULTS},
                 'city': a.get('jornada_sky_city','auto'), 'cities': choices([('auto','Automática según zona horaria')] + ([('ip','Ubicación por IP guardada')] if a.get('jornada_sky_ip') else []) + [(c,c) for c in sky.CITIES]),
                 'login': self.login, 'loginSupported': self.registration.supported,
                 'trayAvailable': QSystemTrayIcon.isSystemTrayAvailable(), 'desktop': prefs}
@@ -171,6 +173,8 @@ class SetupController(QObject):
                 if value == 'system' and not self._appearance['systemAccentAvailable']:
                     raise ValueError('No se puede obtener el color de acento del sistema.')
                 self.a['jornada_ui_accent'] = value
+            elif key in appearance.SKY_KEYS or key == 'reset':
+                appearance.save_sky_preference(self.cfg, key, value)
             elif key == 'panel' and value in appearance.STATUS_PANELS:
                 self.a['jornada_status_panel'] = value
             elif key == 'city' and value in ('auto', 'ip', *sky.CITIES):
@@ -179,7 +183,7 @@ class SetupController(QObject):
                 self.login = value
             else:
                 save_preference(self.cfg,key,value)
-            if key in ('theme','accent','city'): self._refresh_theme()
+            if key in ('theme','accent','city','reset') or key in appearance.SKY_KEYS: self._refresh_theme()
             self.changed.emit()
         except (ValueError,TypeError) as exc:
             self.report(exc,True)

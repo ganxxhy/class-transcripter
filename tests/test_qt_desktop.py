@@ -1,7 +1,7 @@
 """Regression and optional offscreen smoke tests for the native desktop."""
 import ast
 import copy
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
 import importlib.util
 import json
 import os
@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "agente"))
-from desktop_qt import data, sky, appearance, profile, diagnostics, summary_policy, system_accent, desktop_integration, title_bar
+from desktop_qt import data, sky, weather, appearance, profile, diagnostics, summary_policy, system_accent, desktop_integration, title_bar
 from desktop_qt.audio_meter import AudioBatcher
 import tempfile
 import numpy as np
@@ -31,6 +31,105 @@ def sample_records():
 
 
 class DataTests(unittest.TestCase):
+    def test_procedural_weather_is_daily_deterministic_and_bounded(self):
+        days = [date(2026, 1, 1) + timedelta(days=n) for n in range(365)]
+        states = [weather.simulated(day) for day in days]
+        self.assertEqual(set(weather.CONDITIONS), {state['condition'] for state in states})
+        first = states[0]
+        weather.simulated.cache_clear()
+        self.assertEqual(first, weather.simulated(days[0]))
+        for state in states:
+            self.assertLessEqual(len(state['clouds']), 9)
+            self.assertTrue(0 <= state['cloudCover'] <= 1)
+            self.assertTrue(0 <= state['intensity'] <= 1)
+        clear = weather.simulated(days[0], 'clear')
+        self.assertEqual(clear['clouds'], [])
+        self.assertEqual(clear['precipitation'], 'none')
+        self.assertEqual(set(weather.preview_samples()), set(weather.CONDITIONS))
+
+    def test_weather_evolves_during_day_without_rerolling_or_repositioning_clouds(self):
+        days = [datetime(2026, 1, 1) + timedelta(days=n) for n in range(60)]
+        changes = 0
+        for day in days:
+            states = [weather.simulated(day + timedelta(hours=h)) for h in range(0, 24, 3)]
+            changes += len({state['condition'] for state in states}) > 1
+            for i, state in enumerate(states):
+                self.assertEqual(state, weather.simulated(day + timedelta(hours=i*3, minutes=59)))
+                self.assertEqual(state['cloudSprites'], states[0]['cloudSprites'])
+                self.assertEqual(state['wind'], states[0]['wind'])
+                self.assertEqual(state['clouds'], state['cloudSprites'][:len(state['clouds'])])
+                self.assertEqual(weather.simulated(day + timedelta(hours=i*3), 'clear')['precipitation'], 'none')
+            weather.simulated.cache_clear()
+            self.assertEqual(states[0], weather.simulated(day))
+        self.assertGreater(changes, 30)
+        now = days[0].replace(hour=18, tzinfo=timezone.utc)
+        self.assertEqual(sky.sky_state(now)['weather'], weather.simulated(now))
+
+    def test_sky_preview_controls_use_switches_and_no_internal_scene_clip(self):
+        path = ROOT / 'agente' / 'desktop_qt'
+        prefs = (path / 'SkyPreferences.qml').read_text(encoding='utf-8')
+        setup = (path / 'Setup.qml').read_text(encoding='utf-8')
+        scene = (path / 'SkyScene.qml').read_text(encoding='utf-8')
+        self.assertIn('component Toggle : Switch', prefs)
+        self.assertIn('property bool advancedOpen: false', prefs)
+        self.assertIn('visible: options.advancedOpen', prefs)
+        self.assertLess(prefs.index('objectName: "skyAdvancedOptions"'), prefs.index('objectName: "cardOpacitySlider"'))
+        self.assertLess(prefs.index('objectName: "skyAdvancedOptions"'), prefs.index('objectName: "weatherRealOption"'))
+        self.assertNotIn('protectedLeft', setup + scene)
+        self.assertIn('fullBackgroundPreview: true', setup)
+        self.assertIn('pageLoader.item.weatherPreview', setup)
+        self.assertIn('property alias weatherPreview: setupSkyOptions.previewWeather', setup)
+
+    def test_dropdowns_share_vector_chevron_and_advanced_section_is_disclosure(self):
+        path = ROOT / 'agente' / 'desktop_qt'
+        for file in ('Main.qml', 'Setup.qml', 'SkyPreferences.qml'):
+            source = (path / file).read_text(encoding='utf-8')
+            self.assertIn('indicator: Chevron {', source)
+            self.assertNotRegex(source, r'indicator: Text\s*\{[^}]*[⌄⌃▼▾]')
+        arrow = (path / 'Chevron.qml').read_text(encoding='utf-8')
+        self.assertIn('onStrokeColorChanged: requestPaint()', arrow)
+        self.assertIn('rotation: expanded ? 180 : 0', arrow)
+        prefs = (path / 'SkyPreferences.qml').read_text(encoding='utf-8')
+        self.assertIn('objectName: "skyAdvancedSection"', prefs)
+        self.assertIn('onClicked: options.advancedOpen = !options.advancedOpen', prefs)
+        self.assertIn('expanded: options.advancedOpen', prefs)
+        self.assertNotIn('checkable: true', prefs)
+
+    def test_weather_preferences_persist_and_real_mode_is_rejected(self):
+        cfg = sample_config()
+        for key, value in {'weatherMode': 'clear', 'cardOpacity': 72, 'cardSpacing': 24,
+                           'skyMotion': False, 'lightning': True}.items():
+            appearance.save_sky_preference(cfg, key, value)
+            self.assertEqual(appearance.preferences(cfg)[key], value)
+        previous = copy.deepcopy(cfg)
+        with self.assertRaises(ValueError):
+            appearance.save_sky_preference(cfg, 'weatherMode', 'real')
+        self.assertEqual(previous, cfg)
+        cfg['ajustes']['jornada_weather_mode'] = 'real'
+        self.assertEqual(appearance.preferences(cfg)['weatherMode'], 'procedural')
+        appearance.save_sky_preference(cfg, 'reset', True)
+        self.assertEqual(appearance.sky_preferences(cfg['ajustes']), appearance.SKY_DEFAULTS)
+
+    def test_translucent_card_contrast_for_extreme_backgrounds(self):
+        for theme in ('light', 'dark'):
+            for requested in (60, 87, 100):
+                palette = appearance.palette({'theme': theme, 'accent': 'solar', 'cardOpacity': requested}, False, None, {'altitude': 0})
+                amount = palette['cardOpacity'] / 100
+                self.assertGreaterEqual(palette['cardOpacity'], requested)
+                for endpoint in (0, 255):
+                    bg = appearance._hex(tuple(x*amount+endpoint*(1-amount) for x in appearance._rgb(palette['surface'])))
+                    for fg in ('ink', 'muted', 'accentInk'):
+                        self.assertGreaterEqual(appearance.contrast(palette[fg], bg), 4.5)
+
+    def test_real_weather_option_is_visibly_disabled_in_shared_preferences(self):
+        path = ROOT / 'agente' / 'desktop_qt'
+        source = (path / 'SkyPreferences.qml').read_text(encoding='utf-8')
+        self.assertRegex(source, r'objectName: "weatherRealOption"; text: "Meteorología real · En desarrollo"\s+enabled: false; checked: false')
+        for file in ('Main.qml', 'Setup.qml'):
+            qml = (path / file).read_text(encoding='utf-8')
+            self.assertIn('SkyPreferences {', qml)
+            self.assertIn('SkyScene {', qml)
+
     def test_native_title_bar_follows_theme_and_accent_with_contrast(self):
         light = appearance.palette({"theme": "light", "accent": "jornada"}, False, None, {})
         dark = appearance.palette({"theme": "dark", "accent": "solar"}, False, None, {"altitude": 0})
@@ -221,13 +320,13 @@ class DataTests(unittest.TestCase):
 
     def test_system_theme_and_saved_preferences(self):
         cfg = sample_config()
-        self.assertEqual(appearance.preferences(cfg), {"theme": "sky", "accent": "solar", "autoStart": False, "statusPanel": "quick"})
+        self.assertEqual(appearance.preferences(cfg), {"theme": "sky", "accent": "solar", "autoStart": False, "statusPanel": "quick", **appearance.SKY_DEFAULTS})
         self.assertFalse(appearance.palette(appearance.preferences(cfg), True, "#8844CC", {"dark": False, "altitude": 20})["dark"])
         self.assertTrue(appearance.palette({"theme": "sky", "accent": "solar", "autoStart": False}, False, "#8844CC", {"dark": True, "altitude": -20})["dark"])
         appearance.save_preferences(cfg, "light", "solar")
         cfg["ajustes"]["jornada_auto_listen"] = True
         prefs = appearance.preferences(cfg)
-        self.assertEqual(prefs, {"theme": "light", "accent": "solar", "autoStart": True, "statusPanel": "quick"})
+        self.assertEqual(prefs, {"theme": "light", "accent": "solar", "autoStart": True, "statusPanel": "quick", **appearance.SKY_DEFAULTS})
         self.assertFalse(appearance.palette(prefs, True, "#8844CC", {})["dark"])
         self.assertNotEqual(appearance.palette(prefs, True, "#8844CC", {"altitude": -20})["accent"], appearance.palette(prefs, True, "#8844CC", {"altitude": 30})["accent"])
         with self.assertRaises(ValueError):
@@ -653,6 +752,25 @@ class QtSmokeTests(unittest.TestCase):
                             QCoreApplication.processEvents()
                 window.setProperty("page", "Ajustes")
                 QTest.qWait(50)
+                real_weather = window.findChild(QObject, "weatherRealOption")
+                self.assertIsNotNone(real_weather)
+                self.assertFalse(real_weather.property("enabled"))
+                self.assertIn("En desarrollo", real_weather.property("text"))
+                advanced = window.findChild(QObject, "skyAdvancedOptions")
+                advanced_toggle = window.findChild(QObject, "skyAdvancedToggle")
+                prefs = window.findChild(QObject, "mainSkyPreferences")
+                self.assertIsNotNone(advanced)
+                self.assertIsNotNone(advanced_toggle)
+                self.assertFalse(advanced.property("visible"))
+                self.assertFalse(real_weather.property("visible"))
+                self.assertTrue(prefs.setProperty("advancedOpen", True))
+                QTest.qWait(30)
+                self.assertTrue(advanced.property("visible"))
+                self.assertTrue(real_weather.property("visible"))
+                self.assertFalse(real_weather.property("enabled"))
+                prefs.setProperty("advancedOpen", False)
+                QTest.qWait(30)
+                self.assertFalse(advanced.property("visible"))
                 # Hybrid systems expose both acceleration options; AMD-only enables Vulkan.
                 controller._ready = True
                 controller._snapshot["loading"] = False

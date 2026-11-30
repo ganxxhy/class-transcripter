@@ -4,6 +4,44 @@ import re
 THEMES = ("sky", "system", "light", "dark")
 ACCENTS = ("system", "jornada", "solar")
 STATUS_PANELS = ("quick", "compact")
+WEATHER_MODES = ("procedural", "clear")
+SKY_DEFAULTS = {"cardOpacity": 87, "cardSpacing": 20, "weatherMode": "procedural",
+                "skyMotion": True, "lightning": False}
+SKY_KEYS = {"cardOpacity": "jornada_card_opacity", "cardSpacing": "jornada_card_spacing",
+            "weatherMode": "jornada_weather_mode", "skyMotion": "jornada_sky_motion",
+            "lightning": "jornada_sky_lightning"}
+
+
+def _sky_value(key, value):
+    if key == "cardOpacity" and type(value) in (int, float) and 60 <= value <= 100:
+        return round(value)
+    if key == "cardSpacing" and type(value) in (int, float) and 12 <= value <= 32:
+        return round(value)
+    if key == "weatherMode" and value in WEATHER_MODES:
+        return value
+    if key in ("skyMotion", "lightning") and type(value) is bool:
+        return value
+    raise ValueError("Elige una opción de apariencia válida.")
+
+
+def save_sky_preference(cfg, key, value):
+    if key == "reset":
+        cfg.setdefault("ajustes", {}).update({SKY_KEYS[k]: v for k, v in SKY_DEFAULTS.items()})
+    elif key in SKY_KEYS:
+        cfg.setdefault("ajustes", {})[SKY_KEYS[key]] = _sky_value(key, value)
+    else:
+        raise ValueError("Opción de apariencia desconocida.")
+
+
+def sky_preferences(settings):
+    result = {}
+    for key, default in SKY_DEFAULTS.items():
+        try:
+            result[key] = _sky_value(key, settings.get(SKY_KEYS[key], default))
+        except (ValueError, TypeError):
+            result[key] = default
+    return result
+
 
 # The status bar remains a dark surface in either application theme.
 ACTIVITY_COLORS = {
@@ -27,7 +65,8 @@ def preferences(cfg):
     return {"theme": theme if theme in THEMES else "sky",
             "accent": accent if accent in ACCENTS else "solar",
             "autoStart": settings.get("jornada_auto_listen", False) is True,
-            "statusPanel": panel if panel in STATUS_PANELS else "quick"}
+            "statusPanel": panel if panel in STATUS_PANELS else "quick",
+            **sky_preferences(settings)}
 
 
 def save_preferences(cfg, theme, accent):
@@ -143,5 +182,26 @@ def palette(prefs, system_dark, system_accent, sky):
                 accentHover=_interaction_color(raw, primary_text, "#FFFFFF", 7),
                 accentPressed=_interaction_color(raw, primary_text, "#000000", 12),
                 activity={key: {"background": bg, "foreground": fg} for key, (bg, fg) in ACTIVITY_COLORS.items()})
+    # A user can select the opposite theme from the sky. Protect text against
+    # any sky sprite, even pure white/black, without fading text or icons.
+    requested = prefs.get("cardOpacity", SKY_DEFAULTS["cardOpacity"])
+    fill = _rgb(base["surface"])
+    for amount in range(60, 101):
+        backgrounds = [_hex(tuple(x * amount/100 + endpoint * (1-amount/100) for x in fill))
+                       for endpoint in (0, 255)]
+        if all(contrast(base[fg], bg) >= 4.5 for fg in ("ink", "muted") for bg in backgrounds):
+            break
+    base["minCardOpacity"] = amount
+    amount = max(requested, amount)
+    backgrounds = [_hex(tuple(x * amount/100 + endpoint * (1-amount/100) for x in fill)) for endpoint in (0, 255)]
+    base["cardOpacity"] = amount
+    # The accent ink is also used directly on the translucent card.
+    target = "#FFFFFF" if dark else "#0D2340"
+    accent_rgb, target_rgb = _rgb(accent_ink), _rgb(target)
+    for step in range(101):
+        candidate = _hex(tuple(a + (b-a)*step/100 for a,b in zip(accent_rgb,target_rgb)))
+        if all(contrast(candidate,bg) >= 4.5 for bg in backgrounds):
+            base["accentInk"] = candidate
+            break
     base["scrollAccent"] = scroll_accent(raw, sky, base)
     return base
