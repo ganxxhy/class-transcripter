@@ -78,7 +78,7 @@ function weatherFor(p){
  return cached?.data||null;
 }
 const css=document.createElement('style');
-css.textContent='.weather-sky{position:absolute;top:0;bottom:0;left:50%;width:var(--weather-width,100%);transform:translateX(-50%);overflow:hidden;pointer-events:none;z-index:-1;isolation:isolate}.weather-sky svg{width:100%;height:100%;display:block}.weather-cloud{animation:weather-drift var(--speed,210s) linear infinite;transition:opacity 1s;}.weather-drop{animation:weather-fall 2s linear infinite}.weather-flake{animation:weather-fall 10.5s linear infinite}.weather-star{animation:weather-twinkle 8s ease-in-out infinite alternate}.weather-sky g{transition:opacity 1s}@keyframes weather-twinkle{from{fill-opacity:.45}to{fill-opacity:1}}@keyframes weather-drift{from{transform:translateX(0px)}to{transform:translateX(1800px)}}@keyframes weather-fall{from{transform:translate(15px,-120px)}to{transform:translate(-15px,700px)}}@media(prefers-reduced-motion:reduce){.weather-sky *{animation:none!important}}';
+css.textContent='.weather-sky{position:absolute;top:0;bottom:0;left:50%;width:var(--weather-width,100%);transform:translateX(-50%);overflow:hidden;pointer-events:none;z-index:-1;isolation:isolate}.weather-sky svg{width:100%;height:100%;display:block}.weather-cloud{animation:weather-drift var(--speed,300s) linear infinite;transition:opacity 1s;}.weather-drop{animation:weather-fall 2.8s linear infinite}.weather-flake{animation:weather-fall 15s linear infinite}.weather-star{animation:weather-twinkle 8s ease-in-out infinite alternate}.weather-sky g{transition:opacity 1s}@keyframes weather-twinkle{from{fill-opacity:.45}to{fill-opacity:1}}@keyframes weather-drift{from{transform:translateX(0px)}to{transform:translateX(1800px)}}@keyframes weather-fall{from{transform:translate(15px,-120px)}to{transform:translate(-15px,700px)}}@media(prefers-reduced-motion:reduce){.weather-sky *{animation:none!important}}';
 document.head.append(css);
 const ns='http://www.w3.org/2000/svg',layers=new Map();
 function svgNode(tag,attrs,parent){const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);parent.append(n);return n}
@@ -90,17 +90,17 @@ function layer(host){
  const resize=()=>div.style.setProperty('--weather-width',document.documentElement.clientWidth+'px');resize();window.addEventListener('resize',resize,{passive:true});
  const stars=svgNode('g',{},svg),clouds=[],rain=svgNode('g',{},svg),snow=svgNode('g',{},svg);
  const rand=i=>{let x=Math.sin(i*129.1+7)*43758.5;return x-Math.floor(x)};
- for(let i=0;i<75;i++){const star=svgNode('circle',{cx:rand(i+1200)*1200,cy:rand(i+1400)*650,r:.45+rand(i+1600)*.85,fill:'#e5efff',opacity:.15+rand(i+1800)*.45,class:'weather-star'},stars);star.style.animationDelay=(-rand(i+2000)*9)+'s';star.style.animationDuration=(5+rand(i+2200)*8)+'s';}
+ for(let i=0;i<75;i++){const star=svgNode('circle',{cx:rand(i+1200)*1200,cy:rand(i+1400)*650,r:.45+rand(i+1600)*.85,fill:'#e5efff',opacity:.15+rand(i+1800)*.45,class:'weather-star'},stars);star.style.animationDelay=(-rand(i+2000)*9)+'s';star.style.animationDuration=(7+rand(i+2200)*11)+'s';}
  for(let i=0;i<10;i++){
   const scale=.55+rand(i+17)*.9;
   const g=svgNode('g',{transform:'translate(-400 '+(25+rand(i+22)*300)+')'},svg);
-  const c=svgNode('g',{class:'weather-cloud',opacity:0},g);c.style.animationDelay='calc(var(--speed,210s) * -'+(i===0?.28:i===1?.7:rand(i+6))+')';
+  const c=svgNode('g',{class:'weather-cloud',opacity:0},g);c.style.animationDelay='calc(var(--speed,300s) * -'+(i===0?.28:i===1?.7:rand(i+6))+')';
   const shape=svgNode('g',{transform:'scale('+scale+')'},c);
   svgNode('path',{d:'M0 49 C-9 24 11 15 34 22 C46 -8 68 -8 85 12 C115 -1 150 13 174 29 C205 10 227 29 216 48 C208 65 25 68 4 57Z'},shape);
   svgNode('path',{opacity:'.6',d:'M43 58 C36 45 58 38 78 43 C95 25 113 31 126 43 C145 18 174 30 180 49 C216 43 232 58 217 70 C190 84 67 83 48 73Z'},shape);clouds.push(c);
  }
- for(let i=0;i<180;i++){let x=rand(i+300)*1200,y=rand(i+400)*650;let d=svgNode('path',{d:'M'+x+' '+y+' l-5 21','stroke-width':1.65,'stroke-linecap':'round',opacity:.65,class:'weather-drop'},rain);d.style.animationDelay=(-rand(i+500)*2)+'s'}
- for(let i=0;i<50;i++){let d=svgNode('circle',{cx:rand(i+600)*1200,cy:rand(i+700)*650,r:1+rand(i+800)*2,fill:'#c4d2e3',opacity:.4,class:'weather-flake'},snow);d.style.animationDelay=(-rand(i+900)*10.5)+'s'}
+ for(let i=0;i<180;i++){let x=rand(i+300)*1200,y=rand(i+400)*650;let d=svgNode('path',{d:'M'+x+' '+y+' l-5 21','stroke-width':1.65,'stroke-linecap':'round',opacity:.65,class:'weather-drop'},rain);d.style.animationDelay=(-rand(i+500)*2.8)+'s'}
+ for(let i=0;i<50;i++){let d=svgNode('circle',{cx:rand(i+600)*1200,cy:rand(i+700)*650,r:1+rand(i+800)*2,fill:'#c4d2e3',opacity:.4,class:'weather-flake'},snow);d.style.animationDelay=(-rand(i+900)*15)+'s'}
  const result={stars,clouds,rain,snow};layers.set(host,result);return result;
 }
 function atmosphere(host,alt,w,dark){
@@ -110,7 +110,7 @@ function atmosphere(host,alt,w,dark){
  const color=dark?'#a1afc5':wet?'#647e9c':'#ffffff';
  l.rain.setAttribute('stroke',dark?'#b4cbe6':'#42688f');
  l.rain.setAttribute('opacity',dark?'.65':'.8');
- l.clouds.forEach((g,i)=>{g.setAttribute('fill',color);g.setAttribute('opacity',clamp(c*10-i)*(dark?.19:wet?.43:.83));g.style.setProperty('--speed',Math.max(85,270-(w?.wind_speed_10m||0)*3.8)+'s')});
+ l.clouds.forEach((g,i)=>{g.setAttribute('fill',color);g.setAttribute('opacity',clamp(c*10-i)*(dark?.19:wet?.43:.83));g.style.setProperty('--speed',Math.max(120,380-(w?.wind_speed_10m||0)*5.35)+'s')});
  l.rain.style.display=wet?'':'none';
  l.snow.style.display=(code>=71&&code<=77||code===85||code===86)?'':'none';
 }
