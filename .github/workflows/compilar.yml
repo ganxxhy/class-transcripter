@@ -50,7 +50,7 @@ jobs:
       - name: Dependencias para las pruebas
         run: |
           sudo apt-get update
-          sudo apt-get install -y libportaudio2 python3-tk
+          sudo apt-get install -y libportaudio2 libegl1 libgl1 libxkbcommon0 libxcb-cursor0 xvfb
           python -m pip install --upgrade pip
           pip install -r agente/requirements.txt
       - name: Pruebas automatizadas
@@ -61,6 +61,10 @@ jobs:
           python tests/test_whisper_download_auth.py
           python tests/test_chatgpt.py
           python tests/test_local_panel.py
+          python tests/test_recording_summary_contract.py
+          python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
+          python tests/test_qt_desktop.py
+          python tests/test_native_entry.py
           python tests/test_hub_launchers.py
           python tests/test_interfaces.py
           python tests/test_vulkan_transcription.py
@@ -132,6 +136,10 @@ jobs:
           python tests/test_whisper_download_auth.py
           python tests/test_chatgpt.py
           python tests/test_local_panel.py
+          python tests/test_recording_summary_contract.py
+          python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
+          python tests/test_qt_desktop.py
+          python tests/test_native_entry.py
           python tests/test_hub_launchers.py
           python tests/test_interfaces.py
           python tests/test_vulkan_transcription.py
@@ -164,15 +172,18 @@ jobs:
           --name AgenteClases
           --icon packaging/build/icono.ico
           --paths agente
-          --add-data "agente/asistente/asistente.html;asistente"
-          --add-data "agente/asistente/actualizacion.html;asistente"
-          --add-data "hub/mis-clases.html;hub"
+          --add-data "agente/desktop_qt/Main.qml;desktop_qt"
+          --add-data "agente/desktop_qt/icons;desktop_qt/icons"
+          --add-data "agente/desktop_qt/assets;desktop_qt/assets"
+          --add-data "agente/fonts;fonts"
           --add-data "agente/config.ejemplo.json;."
           --collect-data faster_whisper
           --collect-binaries ctranslate2
-          --collect-submodules webview
-          --hidden-import pystray._win32
-          --hidden-import asistente.asistente
+          --hidden-import PySide6.QtQuick
+          --hidden-import PySide6.QtQuickControls2
+          --hidden-import PySide6.QtSvg
+          --hidden-import PySide6.QtPrintSupport
+          --hidden-import PySide6.QtNetwork
           --hidden-import registrar_mcp
           --hidden-import actualizacion
           --hidden-import version
@@ -210,17 +221,19 @@ jobs:
           Get-Content "$env:AGENTE_CLASES_DATOS\datos\comprobar-openvino.txt" -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0) { exit 1 }
 
-      - name: Prueba del asistente (abre la ventana y se cierra sola)
+      - name: Prueba gráfica de Estudio empaquetado
         shell: pwsh
         env:
-          AGENTE_CLASES_DATOS: ${{ runner.temp }}\datos-asistente
-          AGENTE_CLASES_PRUEBA: "1"
+          AGENTE_CLASES_DATOS: ${{ runner.temp }}\datos-qt-smoke
+          ESTUDIO_QT_SMOKE: "1"
+          QT_QUICK_BACKEND: software
         run: |
-          $p = Start-Process dist\AgenteClases\AgenteClases.exe -ArgumentList "--asistente" -PassThru
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error "El asistente se ha quedado colgado"; exit 1 }
-          if (-not (Test-Path "$env:AGENTE_CLASES_DATOS\prueba-asistente.ok")) {
+          $p = Start-Process dist\AgenteClases\AgenteClases.exe -ArgumentList "--smoke-qt" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error "Estudio Qt se ha quedado colgado"; exit 1 }
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$env:AGENTE_CLASES_DATOS\qt-smoke.ok")) {
+            Get-Content "$env:AGENTE_CLASES_DATOS\qt-smoke-errors.txt" -ErrorAction SilentlyContinue
             Get-Content "$env:AGENTE_CLASES_DATOS\error.log" -ErrorAction SilentlyContinue
-            Write-Error "El asistente no ha llegado a cargar"; exit 1
+            Write-Error "Estudio Qt no ha llegado a cargar"; exit 1
           }
 
       - name: Prueba de la búsqueda de actualizaciones (sin versión nueva no abre nada)
@@ -238,6 +251,26 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
           & $iscc /DVersion=${{ steps.version.outputs.v }} packaging\instalador.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test installed Windows application
+        shell: pwsh
+        env:
+          AGENTE_CLASES_DATOS: ${{ runner.temp }}\installed-qt-data
+          ESTUDIO_QT_SMOKE: "1"
+          QT_QUICK_BACKEND: software
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP "Estudio-installed"
+          $installer = Get-ChildItem dist\Estudio-*-instalador.exe | Select-Object -First 1
+          $args = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=""',('/DIR="' + $target + '"'))
+          $p = Start-Process $installer.FullName -ArgumentList $args -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Installer exit $($p.ExitCode)" }
+          $app = Start-Process (Join-Path $target "AgenteClases.exe") -ArgumentList "--smoke-qt" -PassThru
+          if (-not $app.WaitForExit(120000)) { $app.Kill(); throw "Installed Qt startup timed out" }
+          if ($app.ExitCode -ne 0 -or -not (Test-Path "$env:AGENTE_CLASES_DATOS\qt-smoke.ok")) {
+            Get-Content "$env:AGENTE_CLASES_DATOS\qt-smoke-errors.txt" -ErrorAction SilentlyContinue
+            Get-Content "$env:AGENTE_CLASES_DATOS\error.log" -ErrorAction SilentlyContinue
+            throw "Installed Qt application failed"
+          }
 
       - name: Test packaged Windows installer launch
         shell: pwsh
@@ -287,14 +320,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libportaudio2 xvfb libfuse2 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 \
             libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libegl1 libnss3 \
-            libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2 libxkbfile1 python3-tk \
-            pkg-config libgirepository1.0-dev libcairo2-dev gir1.2-gtk-3.0 gir1.2-webkit2-4.1
+            libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2 libxkbfile1 libgl1 libxkbcommon0 libdbus-1-3 libwayland-client0 libwayland-egl1
 
       - name: Dependencias
         run: |
           python -m pip install --upgrade pip
-          # The windows use the system's WebKitGTK through PyGObject (3.50 is the last one for Ubuntu 22.04's GLib)
-          pip install -r agente/requirements.txt pyinstaller "PyGObject<3.51"
+          pip install -r agente/requirements.txt pyinstaller
 
       - name: Pruebas
         run: |
@@ -304,6 +335,10 @@ jobs:
           python tests/test_whisper_download_auth.py
           python tests/test_chatgpt.py
           python tests/test_local_panel.py
+          python tests/test_recording_summary_contract.py
+          python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
+          python tests/test_qt_desktop.py
+          python tests/test_native_entry.py
           python tests/test_hub_launchers.py
           python tests/test_interfaces.py
           python tests/test_vulkan_transcription.py
@@ -331,16 +366,19 @@ jobs:
           pyinstaller --noconfirm --clean --windowed
           --name Estudio
           --paths agente
-          --add-data "agente/asistente/asistente.html:asistente"
-          --add-data "agente/asistente/actualizacion.html:asistente"
-          --add-data "hub/mis-clases.html:hub"
+          --add-data "agente/desktop_qt/Main.qml:desktop_qt"
+          --add-data "agente/desktop_qt/icons:desktop_qt/icons"
+          --add-data "agente/desktop_qt/assets:desktop_qt/assets"
+          --add-data "agente/fonts:fonts"
           --add-data "agente/config.ejemplo.json:."
           --add-binary "$(ldconfig -p | awk '/libportaudio.so.2 /{print $NF; exit}'):."
           --collect-data faster_whisper
           --collect-binaries ctranslate2
-          --collect-submodules webview
-          --collect-submodules pystray
-          --hidden-import asistente.asistente
+          --hidden-import PySide6.QtQuick
+          --hidden-import PySide6.QtQuickControls2
+          --hidden-import PySide6.QtSvg
+          --hidden-import PySide6.QtPrintSupport
+          --hidden-import PySide6.QtNetwork
           --hidden-import registrar_mcp
           --hidden-import actualizacion
           --hidden-import version
@@ -348,9 +386,6 @@ jobs:
           --hidden-import linux_desktop
           --hidden-import comprobar
           agente/app.py
-
-      - name: Recortar el AppImage (sin GTK propio, usa el WebKitGTK del sistema)
-        run: bash packaging/linux/recortar.sh dist/Estudio
 
       - name: Montar el AppImage
         run: |
@@ -389,7 +424,7 @@ jobs:
             | ./Estudio-*-x86_64.AppImage --appimage-extract-and-run --mcp | tee salida.txt
           grep -q agente_clases salida.txt
 
-      - name: Prueba de las dependencias (audio, transcripción, Tk, WebKitGTK) dentro del AppImage
+      - name: Prueba de las dependencias (audio, transcripción, Qt) dentro del AppImage
         env:
           AGENTE_CLASES_DATOS: ${{ runner.temp }}/datos-comprobar
         run: xvfb-run -a timeout 120 ./Estudio-*-x86_64.AppImage --appimage-extract-and-run --comprobar
@@ -401,15 +436,16 @@ jobs:
           timeout 900 ./Estudio-*-x86_64.AppImage --appimage-extract-and-run --instalar-openvino --sin-modelo
           timeout 120 ./Estudio-*-x86_64.AppImage --appimage-extract-and-run --comprobar-openvino
 
-      - name: Prueba del asistente (abre la ventana y se cierra sola)
+      - name: Prueba gráfica de Estudio empaquetado
         env:
-          AGENTE_CLASES_DATOS: ${{ runner.temp }}/datos-asistente
-          AGENTE_CLASES_PRUEBA: "1"
+          AGENTE_CLASES_DATOS: ${{ runner.temp }}/datos-qt-smoke
+          ESTUDIO_QT_SMOKE: "1"
+          QT_QUICK_BACKEND: software
         run: |
-          xvfb-run -a timeout 120 ./Estudio-*-x86_64.AppImage --appimage-extract-and-run --asistente || true
-          if [ ! -f "$AGENTE_CLASES_DATOS/prueba-asistente.ok" ]; then
+          xvfb-run -a timeout 120 ./Estudio-*-x86_64.AppImage --appimage-extract-and-run --smoke-qt || { cat "$AGENTE_CLASES_DATOS/qt-smoke-errors.txt" "$AGENTE_CLASES_DATOS/error.log" 2>/dev/null || true; exit 1; }
+          if [ ! -f "$AGENTE_CLASES_DATOS/qt-smoke.ok" ]; then
             cat "$AGENTE_CLASES_DATOS/error.log" 2>/dev/null || true
-            echo "El asistente no ha llegado a cargar"; exit 1
+            echo "Estudio Qt no ha llegado a cargar"; exit 1
           fi
 
       - name: Prueba de la búsqueda de actualizaciones (sin versión nueva no abre nada)

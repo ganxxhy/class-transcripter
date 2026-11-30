@@ -56,7 +56,7 @@ def _write(path, text):
         f.write(text)
 
 
-def install(autostart=True):
+def install(autostart=False):
     p = _paths()
     _write(p["launcher"], _entry([]))
     _write(p["hub_launcher"], _entry(["--hub"], hub=True))
@@ -68,7 +68,7 @@ def install(autostart=True):
     except Exception:
         pass  # without PIL the launcher still works, just with a generic icon
     if autostart:
-        _write(p["autostart"], _entry(["--inicio"], "X-GNOME-Autostart-enabled=true\n"))
+        _write(p["autostart"], _entry(["--desktop-autostart"], "X-GNOME-Autostart-enabled=true\n"))
 
 
 def uninstall():
@@ -88,4 +88,6 @@ def refresh_if_stale():
     with open(p["launcher"], encoding="utf-8") as f:
         if _quote(appimage) in f.read() and os.path.exists(p["hub_launcher"]) and os.path.exists(p["hub_icon"]):
             return
-    install(autostart=os.path.exists(p["autostart"]))
+    from desktop_qt.desktop_integration import LoginRegistration
+    registration = LoginRegistration(os.path.join(AQUI, "app.py"))
+    install(autostart=registration.enabled())

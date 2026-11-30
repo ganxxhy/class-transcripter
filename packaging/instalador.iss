@@ -55,7 +55,7 @@ es.InstallingLabel=Esto tarda un par de minutos.
 
 [Tasks]
 Name: "escritorio"; Description: "Crear un acceso directo en el escritorio"
-Name: "inicio"; Description: "Iniciar con Windows (para que grabe solo según tu horario)"
+Name: "inicio"; Description: "Iniciar Estudio con Windows; la grabación requiere permiso"; Flags: unchecked
 
 [Files]
 Source: "..\dist\AgenteClases\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -69,19 +69,25 @@ Name: "{userprograms}\{#Nombre}"; Filename: "{app}\{#Exe}"
 Name: "{userdesktop}\{#Nombre}"; Filename: "{app}\{#Exe}"; Tasks: escritorio
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "AgenteClases"; ValueData: """{app}\{#Exe}"" --inicio"; Flags: uninsdeletevalue; Tasks: inicio
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "AgenteClases"; ValueData: """{app}\{#Exe}"" --desktop-autostart"; Flags: uninsdeletevalue; Tasks: inicio; Check: not EsActualizacion
 
 [Run]
-Filename: "{app}\{#Exe}"; Parameters: "--registrar-mcp"; StatusMsg: "Conectando con la app de Claude…"; Flags: runhidden waituntilterminated
-Filename: "{app}\{#Exe}"; Parameters: "--descargar-modelo"; StatusMsg: "Descargando el modelo de voz (hasta 1,6 GB la primera vez, puede tardar unos minutos)…"; Flags: runhidden waituntilterminated; BeforeInstall: BarraEnMovimiento
+Filename: "{app}\{#Exe}"; Parameters: "--registrar-mcp"; StatusMsg: "Conectando con la app de Claude…"; Flags: runhidden waituntilterminated; Check: not IsSmokeInstall
+Filename: "{app}\{#Exe}"; Parameters: "--descargar-modelo"; StatusMsg: "Descargando el modelo de voz (hasta 1,6 GB la primera vez, puede tardar unos minutos)…"; Flags: runhidden waituntilterminated; BeforeInstall: BarraEnMovimiento; Check: not IsSmokeInstall
 Filename: "{app}\{#Exe}"; Description: "Abrir Estudio ahora"; Flags: postinstall nowait skipifsilent
 ; Al actualizar desde la propia app (instalación silenciosa), vuelve a abrirla sola
-Filename: "{app}\{#Exe}"; Flags: nowait; Check: WizardSilent
+Filename: "{app}\{#Exe}"; Flags: nowait; Check: WizardSilent and not IsSmokeInstall
 
 [UninstallRun]
+Filename: "{app}\{#Exe}"; Parameters: "--quitar-inicio"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarInicio"
 Filename: "{app}\{#Exe}"; Parameters: "--quitar-mcp"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarMCP"
 
 [Code]
+function IsSmokeInstall(): Boolean;
+begin
+  Result := (GetEnv('ESTUDIO_QT_SMOKE') = '1') and (GetEnv('AGENTE_CLASES_DATOS') <> '');
+end;
+
 // Mientras corre el paso largo (descarga del modelo) la barra se mueve sola
 procedure BarraEnMovimiento();
 begin

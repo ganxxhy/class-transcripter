@@ -6,6 +6,12 @@ Si cambia el panel `hub/mis-clases.html`, sube su `VERSION_PANEL` y cuenta lo nu
 
 ## Sin publicar
 
+### Aplicación de escritorio
+- Interfaz nativa Qt Quick/QML unificada: Inicio, Clases, Horario, Grabaciones, Resúmenes, Tareas, Exámenes, Estadísticas, Ajustes y Registro. Conserva los datos y la integración MCP existente.
+- Apariencia adaptada al cielo y al sistema, controles accesibles, barra de estado, bandeja dinámica y notificaciones configurables. El inicio de sesión no activa el micrófono por sí solo.
+- Resúmenes automáticos opcionales, desactivados por defecto; confirmación de permiso antes de activar la escucha. No se envían clases pendientes al abrir la aplicación.
+- Los instaladores Windows y Linux incluyen Qt, los recursos de diseño y pruebas gráficas del ejecutable empaquetado. Se retiran Tkinter y las ventanas web de escritorio; el artefacto externo de Claude continúa disponible.
+
 ### Web
 - Desplazamiento suave al navegar entre secciones, respetando la preferencia de movimiento reducido.
 - Mejora del contraste del texto sobre el cielo dinámico durante el amanecer, el atardecer y la noche.

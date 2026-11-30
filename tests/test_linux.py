@@ -53,13 +53,13 @@ def test_claude_config_path_linux():
 
 def test_desktop_files():
     with tempfile.TemporaryDirectory() as t:
-        r = _run("import os, json, linux_desktop as l; l.install(); p = l._paths(); "
+        r = _run("import os, json, linux_desktop as l; l.install(autostart=True); p = l._paths(); "
                  "out = {k: os.path.exists(v) for k, v in p.items()}; "
                  "out['exec'] = [x for x in open(p['autostart'], encoding='utf-8').read().splitlines() if x.startswith('Exec=')][0]; "
                  "l.uninstall(); out['gone'] = not os.path.exists(p['autostart']); print(json.dumps(out))",
                  XDG_DATA_HOME=t + "/d", XDG_CONFIG_HOME=t + "/c", APPIMAGE="/home/u/Mi Estudio.AppImage")
         assert r["launcher"] and r["autostart"] and r["gone"]
-        assert r["exec"] == 'Exec="/home/u/Mi Estudio.AppImage" --inicio'
+        assert r["exec"] == 'Exec="/home/u/Mi Estudio.AppImage" --desktop-autostart'
 
 
 def test_updater_picks_appimage_on_linux():

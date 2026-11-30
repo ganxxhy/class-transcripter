@@ -76,6 +76,6 @@ def build_motor(log=print, repository=None):
                            repositorio=repository, audio_input=SoundDeviceInput(),
                            load_config=cargar, subject_name=nombre_asignatura,
                            current_subject=horario.asignatura_actual,
-                           summary_enabled=resumen_en_pc, schedule_summary=lambda cid, log: resumen.en_segundo_plano(cid, log, repositorio=repository),
+                           summary_enabled=resumen_en_pc, schedule_summary=resumen.en_segundo_plano,
                            write_status=lambda status: write_status(RUTA_DATOS, status),
                            open_wave=lambda cid, rate: open_wave(RUTA_DATOS, cid, rate))

@@ -12,40 +12,25 @@ for c in python3.12 python3.13 python3; do
   if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(not ((3, 10) <= sys.version_info[:2] <= (3, 13)))'; then PY="$c"; break; fi
 done
 if [ -z "$PY" ]; then
-  echo "Hace falta Python entre 3.10 y 3.13 (con venv y tkinter)." >&2
-  echo "  Debian/Ubuntu: sudo apt install python3 python3-venv python3-tk" >&2
-  echo "  Fedora:        sudo dnf install python3 python3-tkinter" >&2
-  echo "  Arch:          sudo pacman -S python tk" >&2
+  echo "Hace falta Python entre 3.10 y 3.13 (con venv)." >&2
+  echo "  Debian/Ubuntu: sudo apt install python3 python3-venv" >&2
+  echo "  Fedora:        sudo dnf install python3inter" >&2
+  echo "  Arch:          sudo pacman -S python" >&2
   exit 1
 fi
-"$PY" -c 'import tkinter' 2>/dev/null || { echo "Falta tkinter (python3-tk / python3-tkinter / tk)." >&2; exit 1; }
-
-# PortAudio lo usa sounddevice para grabar; las ventanas web usan el WebKitGTK del sistema (con PyGObject)
+# PortAudio and Qt's platform plugins require the distribution's runtime libraries.
 "$PY" - <<'PYEOF' || true
 import ctypes.util
 if not ctypes.util.find_library("portaudio"):
-    print("Aviso: no encuentro PortAudio. Debian/Ubuntu: libportaudio2 · Fedora: portaudio · Arch: portaudio")
-try:
-    import gi
-    for v in ("4.1", "4.0"):
-        try:
-            gi.require_version("WebKit2", v)
-            break
-        except ValueError:
-            pass
-    else:
-        raise ValueError
-except Exception:
-    print("Aviso: falta WebKitGTK con PyGObject para las ventanas del asistente.")
-    print("  Debian/Ubuntu: sudo apt install python3-gi gir1.2-webkit2-4.1 · Fedora: sudo dnf install python3-gobject webkit2gtk4.1 · Arch: sudo pacman -S python-gobject webkit2gtk-4.1")
+    print("Aviso: falta PortAudio (libportaudio2 en Debian/Ubuntu).")
 PYEOF
 
 echo "Creando el entorno virtual…"
-"$PY" -m venv --system-site-packages .venv  # así ve el PyGObject de la distribución
+"$PY" -m venv .venv
 .venv/bin/pip install --quiet --upgrade pip
 .venv/bin/pip install --quiet -r agente/requirements.txt
 
-echo "Creando el lanzador del menú y el arranque con la sesión…"
+echo "Creando los lanzadores del menú…"
 .venv/bin/python agente/app.py --integrar
 .venv/bin/python agente/app.py --registrar-mcp || true
 
