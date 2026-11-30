@@ -116,6 +116,7 @@ function atmosphere(host,alt,w,dark){
  l.clouds.forEach((g,i)=>{g.setAttribute('fill',color);g.setAttribute('opacity',clamp(c*10-i)*(dark?.19:wet?.43:.83));g.style.setProperty('--speed',Math.max(120,380-(w?.wind_speed_10m||0)*5.35)+'s')});
  l.rain.style.display=wet?'':'none';
  l.snow.style.filter=dark?'none':'drop-shadow(0 0 0.9px rgba(55,85,120,.65))';
+ l.snow.querySelectorAll('.weather-flake').forEach(f=>f.setAttribute('opacity',dark?'.36':'.55'));
  l.snow.style.display=(code>=71&&code<=77||code===85||code===86)?'':'none';
 }
 function controls(){
