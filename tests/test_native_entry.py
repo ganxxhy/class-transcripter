@@ -26,8 +26,11 @@ class NativeEntryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ):
             target = Path(tmp) / 'data with spaces'
             app.configure_data_dir(['--data-dir', str(target)])
-            self.assertEqual(Path(os.environ['AGENTE_CLASES_DATOS']), target)
             self.assertTrue(target.is_dir())
+            configured = Path(os.environ['AGENTE_CLASES_DATOS'])
+            self.assertTrue(configured.is_dir())
+            # Windows may expand an 8.3 temporary-directory alias to its long name.
+            self.assertTrue(configured.samefile(target))
 
     def test_official_entry_uses_existing_autostart(self):
         with tempfile.TemporaryDirectory() as tmp:
