@@ -78,7 +78,7 @@ function weatherFor(p){
  return cached?.data||null;
 }
 const css=document.createElement('style');
-css.textContent='.weather-sky{position:absolute;top:0;bottom:0;left:50%;width:var(--weather-width,100%);transform:translateX(-50%);overflow:hidden;pointer-events:none;z-index:-1;isolation:isolate}.weather-sky svg{width:100%;height:100%;display:block}.weather-cloud{animation:weather-drift var(--speed,210s) linear infinite;transition:opacity 1s;}.weather-drop{animation:weather-fall 2s linear infinite}.weather-flake{animation:weather-fall 10.5s linear infinite}@keyframes weather-drift{from{transform:translateX(0px)}to{transform:translateX(1800px)}}@keyframes weather-fall{from{transform:translate(15px,-120px)}to{transform:translate(-15px,700px)}}@media(prefers-reduced-motion:reduce){.weather-sky *{animation:none!important}}';
+css.textContent='.weather-sky{position:absolute;top:0;bottom:0;left:50%;width:var(--weather-width,100%);transform:translateX(-50%);overflow:hidden;pointer-events:none;z-index:-1;isolation:isolate}.weather-sky svg{width:100%;height:100%;display:block}.weather-cloud{animation:weather-drift var(--speed,210s) linear infinite;transition:opacity 1s;}.weather-drop{animation:weather-fall 2s linear infinite}.weather-flake{animation:weather-fall 10.5s linear infinite}.weather-star{animation:weather-twinkle 8s ease-in-out infinite alternate}.weather-sky g{transition:opacity 1s}@keyframes weather-twinkle{from{fill-opacity:.45}to{fill-opacity:1}}@keyframes weather-drift{from{transform:translateX(0px)}to{transform:translateX(1800px)}}@keyframes weather-fall{from{transform:translate(15px,-120px)}to{transform:translate(-15px,700px)}}@media(prefers-reduced-motion:reduce){.weather-sky *{animation:none!important}}';
 document.head.append(css);
 const ns='http://www.w3.org/2000/svg',layers=new Map();
 function svgNode(tag,attrs,parent){const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);parent.append(n);return n}
@@ -88,8 +88,9 @@ function layer(host){
  const div=document.createElement('div');div.className='weather-sky';div.setAttribute('aria-hidden','true');host.prepend(div);
  const svg=svgNode('svg',{viewBox:'0 0 1200 650',preserveAspectRatio:'none'},div);
  const resize=()=>div.style.setProperty('--weather-width',document.documentElement.clientWidth+'px');resize();window.addEventListener('resize',resize,{passive:true});
- const clouds=[],rain=svgNode('g',{},svg),snow=svgNode('g',{},svg);
+ const stars=svgNode('g',{},svg),clouds=[],rain=svgNode('g',{},svg),snow=svgNode('g',{},svg);
  const rand=i=>{let x=Math.sin(i*129.1+7)*43758.5;return x-Math.floor(x)};
+ for(let i=0;i<110;i++){const star=svgNode('circle',{cx:rand(i+1200)*1200,cy:rand(i+1400)*650,r:.45+rand(i+1600)*.85,fill:'#e5efff',opacity:.25+rand(i+1800)*.65,class:'weather-star'},stars);star.style.animationDelay=(-rand(i+2000)*9)+'s';star.style.animationDuration=(5+rand(i+2200)*8)+'s';}
  for(let i=0;i<10;i++){
   const scale=.55+rand(i+17)*.9;
   const g=svgNode('g',{transform:'translate(-400 '+(25+rand(i+22)*300)+')'},svg);
@@ -100,11 +101,12 @@ function layer(host){
  }
  for(let i=0;i<180;i++){let x=rand(i+300)*1200,y=rand(i+400)*650;let d=svgNode('path',{d:'M'+x+' '+y+' l-5 21','stroke-width':1.65,'stroke-linecap':'round',opacity:.65,class:'weather-drop'},rain);d.style.animationDelay=(-rand(i+500)*2)+'s'}
  for(let i=0;i<50;i++){let d=svgNode('circle',{cx:rand(i+600)*1200,cy:rand(i+700)*650,r:1+rand(i+800)*2,fill:'#c4d2e3',opacity:.4,class:'weather-flake'},snow);d.style.animationDelay=(-rand(i+900)*10.5)+'s'}
- const result={clouds,rain,snow};layers.set(host,result);return result;
+ const result={stars,clouds,rain,snow};layers.set(host,result);return result;
 }
 function atmosphere(host,alt,w,dark){
  if(!host)return;const l=layer(host),c=Math.max(.22,clamp((w?.cloud_cover||0)/100)),code=w?.weather_code||0;
  const wet=(code>=51&&code<=67||code>=80&&code<=82||code>=95);
+ l.stars.style.opacity=String(clamp((-alt-4)/10)*(1-clamp((w?.cloud_cover||0)/100)*.95));
  const color=dark?'#a1afc5':wet?'#647e9c':'#ffffff';
  l.rain.setAttribute('stroke',dark?'#b4cbe6':'#42688f');
  l.rain.setAttribute('opacity',dark?'.65':'.8');
