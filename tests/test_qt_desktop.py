@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "agente"))
-from desktop_qt import data, sky, appearance, profile, diagnostics, summary_policy, system_accent, desktop_integration
+from desktop_qt import data, sky, appearance, profile, diagnostics, summary_policy, system_accent, desktop_integration, title_bar
 from desktop_qt.audio_meter import AudioBatcher
 import tempfile
 import numpy as np
@@ -31,6 +31,47 @@ def sample_records():
 
 
 class DataTests(unittest.TestCase):
+    def test_native_title_bar_follows_theme_and_accent_with_contrast(self):
+        light = appearance.palette({"theme": "light", "accent": "jornada"}, False, None, {})
+        dark = appearance.palette({"theme": "dark", "accent": "solar"}, False, None, {"altitude": 0})
+        other = appearance.palette({"theme": "light", "accent": "system"}, False, "#8844CC", {})
+        colors = [title_bar.caption_palette(palette) for palette in (light, dark, other)]
+        self.assertEqual(len({bg for bg, _ in colors}), 3)
+        for bg, fg in colors:
+            self.assertGreaterEqual(appearance.contrast(bg, fg), 4.5)
+        self.assertEqual(title_bar.colorref("#123456"), 0x563412)
+
+    def test_native_title_bar_platform_fallback_and_atomic_colors(self):
+        from unittest.mock import Mock, patch, call
+        window = Mock()
+        window.winId.return_value = 123
+        theme = {"sidebar": "#F0F5FC", "accent": "#2563EB"}
+        with patch.object(title_bar, "supported", return_value=False), patch.object(title_bar, "_set_attribute") as setter:
+            self.assertFalse(title_bar.apply_title_bar(window, theme))
+            setter.assert_not_called()
+            window.winId.assert_not_called()
+        with patch.object(title_bar, "supported", return_value=True), patch.object(title_bar, "_set_attribute", return_value=True) as setter:
+            self.assertTrue(title_bar.apply_title_bar(window, theme))
+            bg, fg = title_bar.caption_palette(theme)
+            self.assertEqual(setter.call_args_list, [call(123, 35, title_bar.colorref(bg)), call(123, 36, title_bar.colorref(fg))])
+        with patch.object(title_bar, "supported", return_value=True), patch.object(title_bar, "_set_attribute", side_effect=[True, False, True, True]) as setter:
+            self.assertFalse(title_bar.apply_title_bar(window, theme))
+            self.assertEqual(setter.call_args_list[-2:], [call(123, 35, 0xFFFFFFFF), call(123, 36, 0xFFFFFFFF)])
+
+    def test_native_title_bar_reacts_to_appearance_and_visibility(self):
+        from unittest.mock import Mock, patch, call
+        window, controller = Mock(), Mock()
+        controller.appearance = {"sidebar": "#F0F5FC", "accent": "#2563EB"}
+        with patch.object(title_bar, "supported", return_value=True), patch.object(title_bar, "apply_title_bar") as apply:
+            title_bar.bind_title_bar(window, controller)
+            refresh = controller.appearanceChanged.connect.call_args.args[0]
+            self.assertIs(refresh, window.visibilityChanged.connect.call_args.args[0])
+            previous = controller.appearance
+            controller.appearance = {"sidebar": "#152237", "accent": "#F69A66"}
+            refresh()
+            refresh(True)
+            self.assertEqual(apply.call_args_list, [call(window, previous), call(window, controller.appearance), call(window, controller.appearance)])
+
     def test_desktop_preferences_are_independent_and_preserve_capture_policy(self):
         cfg = sample_config()
         prefs = desktop_integration.preferences(cfg)
@@ -612,6 +653,24 @@ class QtSmokeTests(unittest.TestCase):
                             QCoreApplication.processEvents()
                 window.setProperty("page", "Ajustes")
                 QTest.qWait(50)
+                # Hybrid systems expose both acceleration options; AMD-only enables Vulkan.
+                controller._snapshot["loading"] = False
+                controller.changed.emit()
+                for vendors, enabled in ((["amd"], (False, False, True)), (["intel", "nvidia"], (True, True, True)), ([], (False, False, False))):
+                    controller._settings["hardware"] = {
+                        "vendors": vendors,
+                        "nvidia": {"detected": "nvidia" in vendors, "canInstall": "nvidia" in vendors, "text": "CUDA"},
+                        "intel": {"detected": "intel" in vendors, "canInstall": "intel" in vendors, "text": "OpenVINO"},
+                        "vulkan": {"detected": bool({"amd", "intel"}.intersection(vendors)), "canInstall": bool({"amd", "intel"}.intersection(vendors)), "text": "Vulkan"},
+                    }
+                    controller.settingsChanged.emit()
+                    QTest.qWait(50)
+                    card = window.findChild(QObject, "accelerationCard")
+                    self.assertIsNotNone(card)
+                    for button_name, expected in zip(("installNvidiaButton", "installIntelButton", "installVulkanButton"), enabled):
+                        button = window.findChild(QObject, button_name)
+                        self.assertIsNotNone(button, button_name)
+                        self.assertEqual(button.property("enabled"), expected, button_name)
                 for available in (False, True, False):
                     controller.setDesktopAvailability(available, available)
                     QTest.qWait(30)

@@ -112,13 +112,30 @@ def main(args=None):
             print(f"No se pudo descargar el modelo de OpenVINO: {error}")
             sys.exit(1)
         return
+    if "--smoke-whisper" in args:
+        if os.environ.get("ESTUDIO_QT_SMOKE") != "1" or not os.environ.get("AGENTE_CLASES_DATOS"):
+            raise RuntimeError("Whisper smoke mode requires an isolated data directory")
+        # Isolate the cache before importing Hugging Face (also tests frozen networking).
+        os.environ["HF_HUB_CACHE"] = str(Path(os.environ["AGENTE_CLASES_DATOS"]) / "hf-cache")
+        from comprobar import whisper_smoke
+        return whisper_smoke()
     if "--descargar-modelo" in args:
         from bootstrap import prefetch_speech_model
-        try:
-            prefetch_speech_model()
-        except Exception:
-            pass  # se volverá a intentar al abrir el agente
-        return
+        from nucleo.config import RUTA_DATOS
+        directory = Path(RUTA_DATOS)
+        directory.mkdir(parents=True, exist_ok=True)
+        with (directory / "model-download.log").open("a", encoding="utf-8") as log_file:
+            def log(message):
+                line = f"{datetime.now():%Y-%m-%d %H:%M:%S} {message}"
+                log_file.write(line + "\n")
+                log_file.flush()
+                print(line)
+            try:
+                prefetch_speech_model(log=log)
+            except Exception as error:
+                log(f"Error preparando el modelo de voz: {error}")
+                return 1
+        return 0
     from desktop_qt.launch import run
     result = run(args)
     if result == 75:

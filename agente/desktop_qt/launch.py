@@ -112,6 +112,8 @@ def run(args):
             if not engine.rootObjects():
                 return 2
             window = engine.rootObjects()[0]
+            from desktop_qt.title_bar import bind_title_bar
+            bind_title_bar(window, controller)
             if smoke:
                 # Load the actual packaged UI, assets and Qt platform plugin; do not download models.
                 if missing_fonts:

@@ -51,7 +51,9 @@ ApplicationWindow {
     property color recordBg: blend(surface,recordColor,.12)
     property bool activelyRecording: !!rec.recording
     property bool waitingSchedule: !!rec.active && !rec.recording && rec.mode === "auto"
-    property string recordingLabel: rec.status === "Error de inicio" ? "Error de inicio" : activelyRecording ? "Grabando" : waitingSchedule ? "Automático en espera" : rec.active ? "Iniciando captura" : rec.draining ? "Transcribiendo" : rec.loading ? "Preparando modelo" : !rec.modelReady ? "Modelo no disponible" : "En espera"
+    readonly property var modelPreparation: rec.modelPreparation || ({})
+    readonly property string preparationLabel: modelPreparation.phase === "downloading" ? "Descargando modelo" : modelPreparation.phase === "checking" ? "Comprobando modelo" : "Cargando modelo"
+    property string recordingLabel: rec.status === "Error de inicio" ? "Error de inicio" : activelyRecording ? "Grabando" : waitingSchedule ? "Automático en espera" : rec.active ? "Iniciando captura" : rec.draining ? "Transcribiendo" : rec.loading ? preparationLabel : !rec.modelReady ? "Modelo no disponible" : "En espera"
     property string recordingDetail: activelyRecording ? (rec.subject || "Clase activa")+" · "+clock(rec.seconds) : waitingSchedule ? "Se iniciará al llegar una clase" : rec.draining ? "Procesando audio pendiente" : rec.loading ? "Cargando Whisper" : !rec.modelReady ? "Revisa el registro o reintenta" : "Micrófono inactivo"
     property var dash: backend.model
     property var rec: backend.state
@@ -80,7 +82,7 @@ ApplicationWindow {
     readonly property string transcriptionClassId: firstProcessingClass("transcribing")
     readonly property string activityKind: rec.status === "Error de inicio" ? "error" : activelyRecording ? "recording" : pendingTranscription ? "transcription" : summaryRunning ? "summary" : waitingSchedule ? "auto" : rec.active ? "starting" : rec.loading ? "loading" : !rec.modelReady ? "error" : "idle"
     readonly property var activityStyle: theme.activity[activityKind]
-    readonly property string activityLabel: activityKind === "recording" ? "Grabando" : activityKind === "transcription" ? "Transcribiendo" : activityKind === "summary" ? "Resumiendo" : activityKind === "auto" ? "Automático en espera" : activityKind === "starting" ? "Iniciando captura" : activityKind === "loading" ? "Preparando modelo" : activityKind === "error" ? recordingLabel : "En espera"
+    readonly property string activityLabel: activityKind === "recording" ? "Grabando" : activityKind === "transcription" ? "Transcribiendo" : activityKind === "summary" ? "Resumiendo" : activityKind === "auto" ? "Automático en espera" : activityKind === "starting" ? "Iniciando captura" : activityKind === "loading" ? preparationLabel : activityKind === "error" ? recordingLabel : "En espera"
     readonly property string activityClassId: activityKind === "transcription" ? transcriptionClassId : activityKind === "summary" ? summaryClassId : ""
     readonly property string activityDescription: activityKind === "summary" ? (classSubject(summaryClassId) || "Generando apuntes") : activityKind === "transcription" ? (classSubject(transcriptionClassId) || "Procesando audio pendiente") : recordingDetail
     readonly property bool quickStatusPanel: dash.appearance.statusPanel !== "compact"
@@ -177,7 +179,7 @@ ApplicationWindow {
     }
     function statusTint(label) {
         if (label === "Resumen listo") return "#16834D"
-        if (label === "Resumiendo" || label === "Generando…" || label === "Generando resumen" || label === "En cola" || label === "Preparando modelo") return "#B87918"
+        if (label === "Resumiendo" || label === "Generando…" || label === "Generando resumen" || label === "En cola" || label === "Preparando modelo" || label === "Comprobando modelo" || label === "Descargando modelo" || label === "Cargando modelo") return "#B87918"
         if (label === "En curso" || label === "Transcribiendo") return "#C85A1C"
         if (label === "Pendiente") return "#54657B"
         if (label === "Error" || label === "Modelo no disponible") return "#B42334"
@@ -1107,8 +1109,19 @@ ApplicationWindow {
                         contentItem: Item { clip: true; Rectangle { width: meter.visualPosition*parent.width; height: parent.height; radius: 4; color: win.teal; Behavior on width { NumberAnimation { duration: 48; easing.type: Easing.Linear } } } }
                     }
                 }
-                Body { text: rec.loading ? "Preparando Whisper. Podrás grabar cuando termine." : !rec.modelReady && !rec.active ? "No hay un modelo de voz listo." : rec.status; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; color: win.mute }
+                Body { text: rec.loading ? win.preparationLabel + " · Podrás grabar cuando termine." : !rec.modelReady && !rec.active ? "No hay un modelo de voz listo. Consulta el registro o reintenta la carga." : rec.status; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; color: win.mute }
                 BusyIndicator { running: rec.loading; visible: running; Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 30; Layout.preferredHeight: 30; palette.dark: win.blue }
+                ColumnLayout {
+                    visible: !!rec.loading; Layout.fillWidth: true; spacing: 5
+                    Small { text: win.modelPreparation.text || "Preparando Whisper…"; Layout.fillWidth: true }
+                    ProgressBar {
+                        Layout.fillWidth: true; from: 0; to: 100
+                        indeterminate: typeof win.modelPreparation.percent !== "number"
+                        value: indeterminate ? 0 : win.modelPreparation.percent
+                        Accessible.name: "Progreso del archivo del modelo"
+                    }
+                    Small { visible: typeof win.modelPreparation.percent === "number"; text: visible ? win.modelPreparation.percent + " % del archivo" : ""; Layout.fillWidth: true }
+                }
                 JButton { text: "Reintentar carga del modelo"; visible: !rec.loading && !rec.modelReady && !rec.active && !rec.draining; enabled: !backend.busy; Layout.alignment: Qt.AlignHCenter; onClicked: backend.retryModel() }
                 RowLayout {
                     Layout.alignment: Qt.AlignHCenter
@@ -1481,7 +1494,7 @@ ApplicationWindow {
             property var options: [{label:"Sin resúmenes locales / panel de Claude",provider:"claude",mode:"account"},{label:"ChatGPT · cuenta",provider:"chatgpt",mode:"account"},{label:"Claude API",provider:"claude",mode:"api"},{label:"Gemini API",provider:"gemini",mode:"api"},{label:"Servidor compatible con OpenAI",provider:"openai",mode:"api"}]
             property var chosen: options[Math.max(0,providerPicker.currentIndex)]
             function goToSection(section) {
-                var target = section === "profile" ? profileCard : section === "appearance" ? appearanceCard : section === "recording" ? captureCard : section === "ai" ? providerCard : section === "notifications" ? notificationCard : appCard
+                var target = section === "profile" ? profileCard : section === "appearance" ? appearanceCard : section === "recording" ? captureCard : section === "acceleration" ? accelerationCard : section === "ai" ? providerCard : section === "notifications" ? notificationCard : appCard
                 var flick = scroll
                 if (!target || !flick || !flick.contentItem) return
                 var offset = target.mapToItem(flick.contentItem,0,0).y
@@ -1509,6 +1522,7 @@ ApplicationWindow {
                 JButton { text: "Perfil"; onClicked: prefs.goToSection("profile") }
                 JButton { text: "Apariencia"; onClicked: prefs.goToSection("appearance") }
                 JButton { text: "Grabación"; onClicked: prefs.goToSection("recording") }
+                JButton { text: "Aceleración"; onClicked: prefs.goToSection("acceleration") }
                 JButton { text: "Proveedores de IA"; onClicked: prefs.goToSection("ai") }
                 JButton { text: "Aplicación"; onClicked: prefs.goToSection("app") }
                 JButton { text: "Notificaciones"; onClicked: prefs.goToSection("notifications") }
@@ -1621,10 +1635,61 @@ ApplicationWindow {
                     ColumnLayout { Layout.fillWidth: true; Small { text: "Después de clase" } JSpin { id: endMargin; from:0; to:120; editable:true; Layout.fillWidth:true; enabled: canEdit && !rec.loading } }
                 }
                 Small { text: "Los cambios de modelo y dispositivo se aplican al reiniciar Estudio."; Layout.fillWidth: true }
+                JButton { text: "Guardar ajustes de grabación"; primary: true; enabled: canEdit && !rec.loading && prefs.loaded && devicePicker.currentIndex>=0; onClicked: backend.saveRecordingSettings(voiceModel.currentText,devicePicker.currentValue,saveAudio.checked,startMargin.value,breakMargin.value,endMargin.value) }
+            }
+            Card {
+                id: accelerationCard
+                objectName: "accelerationCard"
+                Layout.fillWidth: true
+                property var hardware: cfg.hardware || ({})
+                property var nvidia: accelerationCard.hardware.nvidia || ({})
+                property var intel: accelerationCard.hardware.intel || ({})
+                property var vulkan: accelerationCard.hardware.vulkan || ({})
+                property var vendors: accelerationCard.hardware.vendors || []
+                Section { symbol: "cpu"; label: "Aceleración de hardware" }
                 RowLayout {
-                    JButton { text: "Guardar ajustes de grabación"; primary: true; enabled: canEdit && !rec.loading && prefs.loaded && devicePicker.currentIndex>=0; onClicked: backend.saveRecordingSettings(voiceModel.currentText,devicePicker.currentValue,saveAudio.checked,startMargin.value,breakMargin.value,endMargin.value) }
-                    JButton { text: "Instalar aceleración Intel"; enabled: canEdit && !rec.loading; onClicked: accelerationDialog.open() }
+                    Layout.fillWidth: true
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Body { text: "Modelo y dispositivo en uso"; font.weight: Font.DemiBold }
+                        Small { text: rec.loading ? win.preparationLabel : rec.modelReady ? rec.modelDescription || "Modelo preparado" : "Modelo no disponible"; Layout.fillWidth: true }
+                    }
+                    JButton { text: "Comprobar hardware"; enabled: !backend.busy; onClicked: backend.refreshAcceleration() }
                 }
+                Small { text: accelerationCard.hardware.error || (accelerationCard.vendors.length ? "GPU detectadas: " + accelerationCard.vendors.map(function(v) { return v === "amd" ? "AMD" : v === "intel" ? "Intel" : "NVIDIA" }).join(" · ") : "No se han detectado GPU NVIDIA, Intel o AMD. Puedes utilizar la CPU."); Layout.fillWidth: true }
+                Small { text: "Automático utiliza CUDA si sus bibliotecas están disponibles, después OpenVINO si está preparado y, en caso contrario, CPU. Vulkan se selecciona explícitamente. Instalar recursos no cambia tus ajustes. La compatibilidad real depende del controlador y de la memoria disponible."; Layout.fillWidth: true }
+                Separator {}
+                RowLayout {
+                    Layout.fillWidth: true
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Body { text: "NVIDIA · CUDA 12 / cuDNN 9"; font.weight: Font.DemiBold }
+                        Small { text: accelerationCard.nvidia.detected ? accelerationCard.nvidia.text || "" : "No se ha detectado una GPU NVIDIA."; Layout.fillWidth: true }
+                    }
+                    JButton { objectName: "installNvidiaButton"; text: "Instalar aceleración NVIDIA"; enabled: canEdit && !rec.loading && !!accelerationCard.nvidia.canInstall; onClicked: cudaDialog.open() }
+                }
+                Separator {}
+                RowLayout {
+                    Layout.fillWidth: true
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Body { text: "Intel · OpenVINO"; font.weight: Font.DemiBold }
+                        Small { text: accelerationCard.intel.detected ? accelerationCard.intel.text || "" : "No se ha detectado una GPU Intel."; Layout.fillWidth: true }
+                    }
+                    JButton { objectName: "installIntelButton"; text: "Instalar aceleración Intel"; enabled: canEdit && !rec.loading && !!accelerationCard.intel.canInstall; onClicked: accelerationDialog.open() }
+                }
+                Separator {}
+                RowLayout {
+                    Layout.fillWidth: true
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Body { text: "AMD / Intel · Vulkan"; font.weight: Font.DemiBold }
+                        Small { text: "GPU integradas y dedicadas · Experimental · Requiere Vulkan 1.2 o superior."; Layout.fillWidth: true }
+                        Small { text: accelerationCard.vulkan.detected ? accelerationCard.vulkan.text || "" : "No se ha detectado una GPU AMD o Intel."; Layout.fillWidth: true }
+                    }
+                    JButton { objectName: "installVulkanButton"; text: "Preparar aceleración Vulkan"; enabled: canEdit && !rec.loading && !!accelerationCard.vulkan.canInstall; onClicked: vulkanDialog.open() }
+                }
+                Small { visible: backend.accelerationProgress !== ""; text: backend.accelerationProgress; Layout.fillWidth: true }
             }
             Card {
                 id: providerCard
@@ -2007,11 +2072,25 @@ ApplicationWindow {
         onAccepted: backend.generateSummary(detail.id)
     }
     JDialog {
+        id: cudaDialog
+        modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(560,win.width-40); title: "Aceleración NVIDIA"
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        contentItem: Body { text: "Estudio descargará bibliotecas oficiales CUDA 12 y cuDNN 9 de NVIDIA (aprox. 1,4 GB; requiere varios GB libres). Se instalarán solo en los datos de Estudio. Es necesario un controlador NVIDIA compatible; no se instalarán controladores ni un toolkit global. Reinicia Estudio al terminar. ¿Continuar?" }
+        onAccepted: backend.installCuda()
+    }
+    JDialog {
         id: accelerationDialog
         modal:true; anchors.centerIn:Overlay.overlay; width:420; title:"Aceleración Intel"
         standardButtons: Dialog.Ok | Dialog.Cancel
         contentItem: Body {text:"Se comprobará la compatibilidad y, si procede, se descargará el paquete OpenVINO y su modelo (puede ocupar varios GB). ¿Continuar?"}
         onAccepted: backend.installAcceleration()
+    }
+    JDialog {
+        id: vulkanDialog
+        modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(560,win.width-40); title: "Aceleración Vulkan (AMD / Intel)"
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        contentItem: Body { text: "Se descargarán los modelos GGML de Whisper y detección de voz necesarios (" + (cfg.hardware && cfg.hardware.vulkan ? cfg.hardware.vulkan.downloadLabel || "hasta 3,10 GB" : "hasta 3,10 GB") + "). La GPU y sus controladores deben soportar Vulkan 1.2 o superior. Guarda Vulkan como dispositivo y reinicia Estudio para probarlo; si falla, se utilizará CPU. ¿Continuar?" }
+        onAccepted: backend.installVulkan()
     }
     JDialog {
         id: disconnectDialog

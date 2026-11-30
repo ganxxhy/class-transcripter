@@ -71,8 +71,12 @@ class RecordingEngine:
 
     # ---------- modelo ----------
     def precargar(self):
-        def run():
+        # Claim the preload before starting its thread so the UI cannot launch a duplicate.
+        with self.lock:
+            if self.cargando_modelo:
+                return False
             self.cargando_modelo = True
+        def run():
             try:
                 self.transcriptor.cargar()
                 self.model_load_failed = False
@@ -81,7 +85,13 @@ class RecordingEngine:
                 self.log(f"Error cargando el modelo de voz: {e}")
             finally:
                 self.cargando_modelo = False
-        threading.Thread(target=run, daemon=True).start()
+        try:
+            threading.Thread(target=run, daemon=True).start()
+        except Exception:
+            self.cargando_modelo = False
+            self.model_load_failed = True
+            raise
+        return True
 
     # ---------- control ----------
     def iniciar(self, modo, asignatura=None):

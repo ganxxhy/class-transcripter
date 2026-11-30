@@ -15,6 +15,7 @@ class LocalTranscriber:
         self.vulkan = VulkanWhisper(Path(data_directory) / "vulkan", settings, log)
         self.openvino = OpenVinoWhisper(Path(data_directory) / "openvino", settings, log)
         self.active = None
+        self._preparing = None
         self.lock = Lock()
 
     @property
@@ -27,12 +28,20 @@ class LocalTranscriber:
         active = self.active
         return active.descripcion if active is not None else "sin cargar"
 
+    @property
+    def preparation(self):
+        backend = self._preparing
+        value = getattr(backend, "preparation", None)
+        return value if isinstance(value, dict) else {"phase": "loading", "text": "", "percent": None}
+
     def cargar(self):
         with self.lock:
             self._load()
 
     def _faster_whisper(self, device):
-        return Transcriptor({**self.settings, "dispositivo": device}, self.log)
+        backend = Transcriptor({**self.settings, "dispositivo": device}, self.log)
+        self._preparing = backend
+        return backend
 
     def _accelerators(self, device):
         """Optional GPU backends to try, best first; empty means plain faster-whisper."""
@@ -42,7 +51,7 @@ class LocalTranscriber:
             return [("Vulkan", self.vulkan)]
         if device == "auto":
             # Vulkan measured slower than CPU on the tested hardware, so it is only used when chosen explicitly.
-            return [("OpenVINO", self.openvino)] if self.openvino.installed() else []
+            return [("OpenVINO", self.openvino)] if self.openvino.ready() else []
         return []
 
     def _accelerator_name(self, backend):
@@ -58,7 +67,14 @@ class LocalTranscriber:
         candidates = self._accelerators(device)
         if not candidates:
             backend = self._faster_whisper(device)
-            backend.cargar()
+            try:
+                backend.cargar()
+            except Exception as error:
+                if device != "cuda":
+                    raise
+                self.log(f"No se pudo usar CUDA: {error}. Se usará CPU.")
+                backend = self._faster_whisper("cpu")
+                backend.cargar()
             self.active = backend
             return
         if device == "auto" and cuda_available():
@@ -91,9 +107,13 @@ class LocalTranscriber:
                 segments = self.active.transcribir(audio, offset_s, contexto)
             except Exception as error:
                 name = self._accelerator_name(self.active)
-                if name is None:
+                if name is None and getattr(self.active, "device", None) == "cuda":
+                    name = "CUDA"
+                    self.active.modelo = None
+                elif name is None:
                     raise
-                self.active.close()
+                else:
+                    self.active.close()
                 self.log(f"Falló {name} durante la transcripción: {error}. Se reintentará en CPU.")
                 self.active = None  # if the CPU model fails to load, the next call selects a backend again
                 cpu = self._faster_whisper("cpu")

@@ -8,7 +8,7 @@ from nucleo import resumen
 from nucleo.config import RUTA_DATOS, cargar, guardar, resumen_en_pc
 from nucleo.motor import microfonos
 from device_choices import DEVICE_CHOICES
-from acceleration_advice import acceleration_advice, install_done_text
+from acceleration_advice import acceleration_advice, install_done_text, vulkan_advice
 from desktop_qt import summary_policy
 from desktop_qt.audio_meter import MeteredAudioInput
 
@@ -95,7 +95,7 @@ class RecordingService:
             motor = self.motor
             if motor.activo or motor.transcribiendo():
                 raise RuntimeError("La grabación anterior sigue activa o terminando.")
-            if motor.cargando_modelo or motor.transcriptor.modelo is None:
+            if motor.cargando_modelo or motor.model_load_failed or motor.transcriptor.modelo is None:
                 raise RuntimeError("Whisper todavía no está preparado.")
             config = cargar()
             if not config["asignaturas"]:
@@ -180,26 +180,103 @@ class RecordingService:
     def _begin_maintenance(self):
         with self._lock:
             self._require_available()
-            if self.motor.activo or self.motor.transcribiendo():
-                raise RuntimeError("Espera a que termine la grabación.")
+            if self.motor.activo or self.motor.transcribiendo() or self.motor.cargando_modelo:
+                raise RuntimeError("Espera a que termine la grabación o la preparación del modelo.")
             self._maintenance = True
 
     def _end_maintenance(self):
         with self._lock:
             self._maintenance = False
 
-    def acceleration(self):
-        advice = acceleration_advice(acceleration_status(log=self.log), cargar()["ajustes"].get("dispositivo", "auto"))
-        return {"text": advice.text, "can_install": advice.can_install} if advice else {"text": "", "can_install": False}
+    def hardware_status(self):
+        from infrastructure.gpu_detection import detect_gpu_vendors
+        from infrastructure.vulkan_whisper import VulkanWhisper
+        from infrastructure.vulkan_models import download_size
+        settings = cargar()["ajustes"]
+        vendors = detect_gpu_vendors()
+        intel = {"detected": "intel" in vendors, "canInstall": False, "text": ""}
+        if intel["detected"]:
+            try:
+                status = acceleration_status(log=self.log, vendors=vendors)
+                advice = acceleration_advice(status, settings.get("dispositivo", "auto"))
+                if advice:
+                    intel.update(canInstall=advice.can_install, text=advice.text)
+            except Exception as error:
+                self.log(f"No se pudo comprobar OpenVINO: {error}")
+                intel["text"] = "No se pudo comprobar OpenVINO. Consulta el registro."
+        try:
+            nvidia = self.cuda_status(vendors)
+        except Exception as error:
+            self.log(f"No se pudo comprobar CUDA: {error}")
+            nvidia = {"detected": "nvidia" in vendors, "canInstall": False,
+                      "text": "No se pudo comprobar CUDA. Consulta el registro."}
+        try:
+            engine = VulkanWhisper(os.path.join(RUTA_DATOS, "vulkan"), settings, self.log)
+            model_present, vad_present = engine.model_resources()
+            gpu_name, probe_error = engine.hardware_probe() if {"amd", "intel"}.intersection(vendors) else ("", "")
+            model = settings.get("modelo_whisper", "auto")
+            vulkan = vulkan_advice(vendors, installed=engine.installed(), model=model,
+                                   model_present=model_present, vad_present=vad_present,
+                                   device=settings.get("dispositivo", "auto"),
+                                   bytes_missing=download_size(engine.directory, model), gpu_name=gpu_name,
+                                   probe_error=probe_error)
+        except Exception as error:
+            self.log(f"No se pudo comprobar Vulkan: {error}")
+            vulkan = {"detected": bool({"amd", "intel"}.intersection(vendors)), "canInstall": False,
+                      "text": "No se pudo comprobar Vulkan. Consulta el registro."}
+        return {"vendors": vendors, "nvidia": nvidia, "intel": intel, "vulkan": vulkan}
 
-    def install_intel(self, confirmed):
+    def install_intel(self, confirmed, report=None):
         if confirmed is not True:
             raise RuntimeError("Instalación no confirmada.")
         self._begin_maintenance()
         try:
-            if not self.acceleration()["can_install"]:
+            status = acceleration_status(log=self.log)
+            advice = acceleration_advice(status, cargar()["ajustes"].get("dispositivo", "auto"))
+            if "intel" not in status.vendors or not advice or not advice.can_install:
                 raise RuntimeError("Instalación no disponible.")
-            note = install_openvino_pack(self.log)
+            note = install_openvino_pack(self._progress_logger(report))
             return note or install_done_text(cargar()["ajustes"].get("dispositivo", "auto"))
+        finally:
+            self._end_maintenance()
+
+    def _progress_logger(self, report):
+        def log(message):
+            self.log(message)
+            if report:
+                report(message)
+        return log
+
+    def install_vulkan(self, confirmed, report=None):
+        if confirmed is not True:
+            raise RuntimeError("Instalación no confirmada.")
+        self._begin_maintenance()
+        try:
+            if not self.hardware_status()["vulkan"]["canInstall"]:
+                raise RuntimeError("La descarga de modelos Vulkan no está disponible o no es necesaria.")
+            from bootstrap import download_vulkan_models
+            download_vulkan_models(self._progress_logger(report))
+            from infrastructure.vulkan_whisper import VulkanWhisper
+            engine = VulkanWhisper(os.path.join(RUTA_DATOS, "vulkan"), cargar()["ajustes"], self.log)
+            if not all(engine.model_resources()):
+                raise RuntimeError("Los modelos Vulkan no están completos.")
+            return "Modelos Vulkan preparados. Selecciona Vulkan en Dispositivo, guarda y reinicia Estudio para probar la GPU."
+        finally:
+            self._end_maintenance()
+
+    def cuda_status(self, vendors=None):
+        from infrastructure.cuda_runtime import status
+        return status(os.path.join(RUTA_DATOS, "cuda"), vendors=vendors)
+
+    def install_cuda(self, confirmed, report=None):
+        if confirmed is not True:
+            raise RuntimeError("Instalación no confirmada.")
+        self._begin_maintenance()
+        try:
+            from infrastructure.cuda_runtime import install_runtime
+            if not self.cuda_status()["canInstall"]:
+                raise RuntimeError("La instalación de CUDA no está disponible o no es necesaria.")
+            install_runtime(os.path.join(RUTA_DATOS, "cuda"), self._progress_logger(report))
+            return "Runtime NVIDIA instalado. Reinicia Estudio para probar CUDA."
         finally:
             self._end_maintenance()

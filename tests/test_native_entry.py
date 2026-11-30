@@ -50,6 +50,10 @@ class NativeEntryTests(unittest.TestCase):
         for path in ('agente/desktop_qt/Main.qml', 'agente/desktop_qt/icons', 'agente/desktop_qt/assets', 'agente/fonts'):
             self.assertEqual(workflow.count(path), 2)
         self.assertEqual(workflow.count('--smoke-qt'), 3)
+        self.assertIn('Build optional Vulkan worker (Windows)', workflow)
+        self.assertIn('Build optional Vulkan worker (Linux)', workflow)
+        self.assertIn('Installed Vulkan worker failed to launch', workflow)
+        self.assertIn('Test Vulkan worker inside AppImage', workflow)
         self.assertNotIn('pywebview', workflow)
         self.assertNotIn('recortar.sh', workflow)
         for obsolete in ('asistente', 'ventana_web.py', 'recording_bridge.py', 'recording_session.py', 'recording_window.py', 'qt_app.py'):

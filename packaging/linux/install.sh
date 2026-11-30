@@ -14,7 +14,7 @@ done
 if [ -z "$PY" ]; then
   echo "Hace falta Python entre 3.10 y 3.13 (con venv)." >&2
   echo "  Debian/Ubuntu: sudo apt install python3 python3-venv" >&2
-  echo "  Fedora:        sudo dnf install python3inter" >&2
+  echo "  Fedora:        sudo dnf install python3" >&2
   echo "  Arch:          sudo pacman -S python" >&2
   exit 1
 fi
@@ -34,8 +34,5 @@ echo "Creando los lanzadores del menú…"
 .venv/bin/python agente/app.py --integrar
 .venv/bin/python agente/app.py --registrar-mcp || true
 
-echo "Descargando el modelo de voz (hasta 1,6 GB la primera vez)…"
-.venv/bin/python agente/app.py --descargar-modelo || true
-
-echo "Estudio Hub: abre su acceso directo o ejecuta .venv/bin/python agente/app.py --hub"
+echo "El modelo de voz se prepara al abrir Estudio, con progreso y opción de reintento."
 echo "Listo. Abre «Estudio» desde el menú de aplicaciones, o ejecuta: .venv/bin/python agente/app.py"

@@ -45,10 +45,10 @@ Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Messages]
 es.WelcomeLabel1=Te damos la bienvenida al instalador
-es.WelcomeLabel2=Estudio graba tus clases, las transcribe en tu ordenador y te prepara un resumen de cada una, con exámenes y entregas aparte.%n%n✓  No necesitas instalar nada más%n✓  El audio nunca sale de tu ordenador%n✓  Descarga el modelo de voz (de 0,5 a 1,6 GB según tu ordenador)%n%nPulsa Siguiente para continuar.
+es.WelcomeLabel2=Estudio graba tus clases, las transcribe en tu ordenador y te prepara un resumen de cada una, con exámenes y entregas aparte.%n%n✓  No necesitas instalar nada más%n✓  El audio nunca sale de tu ordenador%n✓  Prepara el modelo de voz al abrir Estudio (requiere una descarga inicial)%n%nPulsa Siguiente para continuar.
 es.FinishedHeadingLabel=Todo listo
-es.FinishedLabelNoIcons=Estudio está instalado. La primera vez que lo abras te ayudará a poner tus asignaturas y tu horario en un par de minutos.%n%nSi tienes la app de Claude abierta, ciérrala y vuelve a abrirla para que vea tus clases.
-es.FinishedLabel=Estudio está instalado. La primera vez que lo abras te ayudará a poner tus asignaturas y tu horario en un par de minutos.%n%nSi tienes la app de Claude abierta, ciérrala y vuelve a abrirla para que vea tus clases.
+es.FinishedLabelNoIcons=Estudio está instalado. La primera vez que lo abras te ayudará a poner tus asignaturas y tu horario y a preparar el modelo de voz. Podrás ver el progreso y reintentar si falla.%n%nSi tienes la app de Claude abierta, ciérrala y vuelve a abrirla para que vea tus clases.
+es.FinishedLabel=Estudio está instalado. La primera vez que lo abras te ayudará a poner tus asignaturas y tu horario y a preparar el modelo de voz. Podrás ver el progreso y reintentar si falla.%n%nSi tienes la app de Claude abierta, ciérrala y vuelve a abrirla para que vea tus clases.
 es.ClickFinish=
 es.WizardInstalling=Instalando
 es.InstallingLabel=Esto tarda un par de minutos.
@@ -60,11 +60,12 @@ Name: "inicio"; Description: "Iniciar Estudio con Windows; la grabación requier
 [Files]
 Source: "..\dist\AgenteClases\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
-Source: "{#Img}hub.ico"; DestDir: "{app}"; Flags: ignoreversion
+[InstallDelete]
+Type: files; Name: "{userprograms}\Estudio Hub.lnk"
+Type: files; Name: "{userdesktop}\Estudio Hub.lnk"
+Type: files; Name: "{app}\hub.ico"
 
 [Icons]
-Name: "{userprograms}\\Estudio Hub"; Filename: "{app}\\{#Exe}"; Parameters: "--hub"; IconFilename: "{app}\\hub.ico"
-Name: "{userdesktop}\\Estudio Hub"; Filename: "{app}\\{#Exe}"; Parameters: "--hub"; IconFilename: "{app}\\hub.ico"; Tasks: escritorio
 Name: "{userprograms}\{#Nombre}"; Filename: "{app}\{#Exe}"
 Name: "{userdesktop}\{#Nombre}"; Filename: "{app}\{#Exe}"; Tasks: escritorio
 
@@ -73,7 +74,6 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\{#Exe}"; Parameters: "--registrar-mcp"; StatusMsg: "Conectando con la app de Claude…"; Flags: runhidden waituntilterminated; Check: not IsSmokeInstall
-Filename: "{app}\{#Exe}"; Parameters: "--descargar-modelo"; StatusMsg: "Descargando el modelo de voz (hasta 1,6 GB la primera vez, puede tardar unos minutos)…"; Flags: runhidden waituntilterminated; BeforeInstall: BarraEnMovimiento; Check: not IsSmokeInstall
 Filename: "{app}\{#Exe}"; Description: "Abrir Estudio ahora"; Flags: postinstall nowait skipifsilent
 ; Al actualizar desde la propia app (instalación silenciosa), vuelve a abrirla sola
 Filename: "{app}\{#Exe}"; Flags: nowait; Check: WizardSilent and not IsSmokeInstall
@@ -86,12 +86,6 @@ Filename: "{app}\{#Exe}"; Parameters: "--quitar-mcp"; Flags: runhidden waituntil
 function IsSmokeInstall(): Boolean;
 begin
   Result := (GetEnv('ESTUDIO_QT_SMOKE') = '1') and (GetEnv('AGENTE_CLASES_DATOS') <> '');
-end;
-
-// Mientras corre el paso largo (descarga del modelo) la barra se mueve sola
-procedure BarraEnMovimiento();
-begin
-  WizardForm.ProgressGauge.Style := npbstMarquee;
 end;
 
 // ---------- Actualizar una instalación que ya existe ----------

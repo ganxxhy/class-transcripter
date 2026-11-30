@@ -150,7 +150,7 @@ class OpenVinoSelectionTests(unittest.TestCase):
         self.assertIs(self.backend.active, self.backend.openvino)
 
     def test_auto_without_optional_engines_uses_faster_whisper(self):
-        self.backend.openvino.installed.return_value = False
+        self.backend.openvino.ready.return_value = False
         self.backend.vulkan.installed.return_value = False
         self.backend.cargar()
         self.make_legacy.assert_called_once_with({"dispositivo": "auto"}, self.log)

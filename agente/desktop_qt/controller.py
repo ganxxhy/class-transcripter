@@ -28,6 +28,8 @@ class DesktopController(QObject):
     desktopChanged = Signal()
     updateAvailable = Signal(str)
     updateOffer = Signal(str)
+    accelerationProgressChanged = Signal()
+    accelerationProgressEvent = Signal(str)
     releaseNotes = Signal(str, str)
     resultReady = Signal(str, object, object)
 
@@ -48,6 +50,8 @@ class DesktopController(QObject):
         self._summary_running = False
         self._summary_target_id = ""
         self._busy = False
+        self._acceleration_progress = ""
+        self.accelerationProgressEvent.connect(self._set_acceleration_progress, Qt.ConnectionType.QueuedConnection)
         self._mic_testing = False
         self._visible = True
         self._exit_pending = False
@@ -203,8 +207,6 @@ class DesktopController(QObject):
         self._timer.start()
 
     def _initialize(self):
-        # Set the flag before launching the preload thread to avoid a startup race.
-        self.session.motor.cargando_modelo = True
         self.session.prepare_session()
         cfg = self.config.cargar()
         wants_auto = appearance.preferences(cfg)["autoStart"]
@@ -249,6 +251,15 @@ class DesktopController(QObject):
         future.add_done_callback(complete)
         return True
 
+    @Property(str, notify=accelerationProgressChanged)
+    def accelerationProgress(self):
+        return self._acceleration_progress
+
+    @Slot(str)
+    def _set_acceleration_progress(self, text):
+        self._acceleration_progress = text
+        self.accelerationProgressChanged.emit()
+
     def _read_settings(self):
         cfg = self.config.cargar()
         a = cfg["ajustes"]
@@ -267,7 +278,13 @@ class DesktopController(QObject):
             provider_info = "Configurado · conexión no verificada"
         else:
             provider_info = "Sin resúmenes locales"
-        return {"avatarUrl": QUrl.fromLocalFile(str(avatar.resolve())).toString() if avatar else "", "providerName": provider_name, "providerInfo": provider_info,
+        # Run hardware detection on the worker, never on the GUI thread.
+        try:
+            hardware = self.session.hardware_status() if hasattr(self.session, "hardware_status") else {}
+        except Exception as error:
+            hardware = {"error": "No se pudo comprobar la aceleración."}
+            self.session.log(f"No se pudo comprobar la aceleración: {error}")
+        return {"hardware": hardware, "avatarUrl": QUrl.fromLocalFile(str(avatar.resolve())).toString() if avatar else "", "providerName": provider_name, "providerInfo": provider_info,
                 "name": cfg.get("perfil", {}).get("nombre", ""), "studies": cfg.get("perfil", {}).get("estudios", ""),
                 "model": a.get("modelo_whisper", "auto"), "device": a.get("dispositivo", "auto"), "saveAudio": bool(a.get("guardar_audio")),
                 "provider": a.get("proveedor", "claude"), "mode": a.get("resumen_modo", ""), "chatModel": a.get("modelo_chatgpt", ""),
@@ -284,6 +301,9 @@ class DesktopController(QObject):
         motor = self.session.motor
         state["classId"] = (getattr(motor, "clase_id", None) or "") if state.get("active") else ""
         state["modelReady"] = getattr(getattr(motor, "transcriptor", None), "modelo", None) is not None and not getattr(motor, "model_load_failed", False)
+        preparation = getattr(getattr(motor, "transcriptor", None), "preparation", {})
+        state["modelPreparation"] = preparation if isinstance(preparation, dict) else {}
+        state["modelDescription"] = str(getattr(getattr(motor, "transcriptor", None), "descripcion", "")) if state["modelReady"] else ""
         state["transcriptionFailed"] = bool(getattr(motor, "transcription_failed", False))
         state["meterIntervalMs"] = getattr(self._meter, "meter_interval_ms", 0)
         # Audio has its own lightweight sampling signal.
@@ -518,7 +538,7 @@ class DesktopController(QObject):
 
     def _require_recording_ready(self):
         motor = self.session.motor
-        if getattr(motor, "cargando_modelo", False) or getattr(getattr(motor, "transcriptor", None), "modelo", None) is None:
+        if getattr(motor, "cargando_modelo", False) or getattr(motor, "model_load_failed", False) or getattr(getattr(motor, "transcriptor", None), "modelo", None) is None:
             raise RuntimeError("Whisper todavía no está preparado. Revisa Grabaciones.")
 
     @Slot()
@@ -527,7 +547,6 @@ class DesktopController(QObject):
             motor = self.session.motor
             if motor.activo or motor.transcribiendo() or motor.cargando_modelo:
                 return
-            motor.cargando_modelo = True
             motor.precargar()
         self._action(work)
 
@@ -939,9 +958,33 @@ class DesktopController(QObject):
         self.update_after_exit = True
         self.stopAndExit()
 
+    def _install_acceleration(self, install, label):
+        if self.busy or self._snapshot.get("loading") or self._snapshot.get("active") or self._snapshot.get("draining"):
+            self.message.emit("Espera a que termine la preparación o grabación.", True)
+            return
+        self._set_acceleration_progress(f"Comprobando {label}…")
+        def work():
+            try:
+                return install(True, self.accelerationProgressEvent.emit)
+            finally:
+                self.accelerationProgressEvent.emit("")
+        self._action(work, refresh_settings=True)
+
+    @Slot()
+    def installCuda(self):
+        self._install_acceleration(self.session.install_cuda, "CUDA")
+
     @Slot()
     def installAcceleration(self):
-        self._action(lambda: self.session.install_intel(True), refresh_settings=True)
+        self._install_acceleration(self.session.install_intel, "OpenVINO")
+
+    @Slot()
+    def installVulkan(self):
+        self._install_acceleration(self.session.install_vulkan, "Vulkan")
+
+    @Slot()
+    def refreshAcceleration(self):
+        self._action(lambda: None, refresh_settings=True)
 
     @Slot()
     def minimizeWindow(self):

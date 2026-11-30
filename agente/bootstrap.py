@@ -20,7 +20,7 @@ def prefetch_speech_model(settings=None, log=print):
     """Download the faster-whisper model that CPU fallback relies on."""
     from infrastructure.whisper import Transcriptor
     settings = dict(cargar()["ajustes"] if settings is None else settings)
-    if settings.get("dispositivo") in ("vulkan", "openvino"):
+    if settings.get("dispositivo") in ("vulkan", "openvino", "cuda"):
         settings["dispositivo"] = "auto"
     Transcriptor(settings, log).cargar()
 
@@ -44,7 +44,7 @@ def download_openvino_model(log=print):
     download(Path(RUTA_DATOS) / "openvino", cargar()["ajustes"], log)
 
 
-def acceleration_status(log=print):
+def acceleration_status(log=print, *, vendors=None):
     """Detect GPU vendors and installed engines without loading any GPU runtime."""
     from pathlib import Path
     from acceleration_advice import AccelerationStatus
@@ -54,7 +54,8 @@ def acceleration_status(log=print):
     from infrastructure.vulkan_whisper import VulkanWhisper
     settings = cargar()["ajustes"]
     data = Path(RUTA_DATOS)
-    return AccelerationStatus(detect_gpu_vendors(), OpenVinoWhisper(data / "openvino", settings, log).ready(),
+    vendors = detect_gpu_vendors() if vendors is None else vendors
+    return AccelerationStatus(vendors, "intel" in vendors and OpenVinoWhisper(data / "openvino", settings, log).ready(),
                               VulkanWhisper(data / "vulkan", settings, log).installed(),
                               pack_available(), install_running(data / "openvino"))
 

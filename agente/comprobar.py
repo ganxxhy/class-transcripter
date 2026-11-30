@@ -56,3 +56,29 @@ def openvino():
     Path(RUTA_DATOS).mkdir(parents=True, exist_ok=True)
     (Path(RUTA_DATOS) / "comprobar-openvino.txt").write_text(message + "\n", encoding="utf-8")
     sys.exit(code)
+
+
+def whisper_smoke():
+    """Download a real small public model and execute CPU inference in the frozen app."""
+    import os
+    from pathlib import Path
+    from infrastructure.whisper import Transcriptor
+    root = Path(os.environ["AGENTE_CLASES_DATOS"])
+    root.mkdir(parents=True, exist_ok=True)
+    log_path = root / "whisper-smoke.log"
+    marker = root / "whisper-smoke.ok"
+    marker.unlink(missing_ok=True)
+    with log_path.open("w", encoding="utf-8") as file:
+        def log(message):
+            file.write(str(message) + "\n")
+            file.flush()
+        try:
+            backend = Transcriptor({"dispositivo": "cpu", "modelo_whisper": "tiny"}, log)
+            backend.cargar()
+            if backend.device != "cpu" or backend.nombre_modelo != "tiny":
+                raise RuntimeError("Unexpected Whisper backend")
+        except Exception as error:
+            log(f"FALLA Whisper: {type(error).__name__}: {error}")
+            return 1
+    marker.write_text("ok", encoding="utf-8")
+    return 0

@@ -59,6 +59,8 @@ jobs:
           python tests/test_linux.py
           python tests/test_resumen.py
           python tests/test_whisper_download_auth.py
+          python tests/test_model_preparation.py
+          python tests/test_cuda_runtime.py
           python tests/test_chatgpt.py
           python tests/test_local_panel.py
           python tests/test_recording_summary_contract.py
@@ -110,7 +112,7 @@ jobs:
   windows:
     needs: preparar
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -134,6 +136,8 @@ jobs:
           python tests/test_horario.py
           python tests/test_resumen.py
           python tests/test_whisper_download_auth.py
+          python tests/test_model_preparation.py
+          python tests/test_cuda_runtime.py
           python tests/test_chatgpt.py
           python tests/test_local_panel.py
           python tests/test_recording_summary_contract.py
@@ -165,6 +169,26 @@ jobs:
 
       - name: Icono e imágenes del instalador
         run: python packaging/generar_imagenes.py
+
+      - name: Build optional Vulkan worker (Windows)
+        shell: pwsh
+        run: |
+          $version = '1.4.328.1'
+          $sdkInstaller = Join-Path $env:RUNNER_TEMP 'vulkan-sdk.exe'
+          curl.exe --fail --location --retry 5 --output $sdkInstaller "https://sdk.lunarg.com/sdk/download/$version/windows/vulkan_sdk.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-FileHash $sdkInstaller -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'a8675df6d538079c2a719a9373994948091db785b48f142e024254e76348d16c') { throw 'Vulkan SDK checksum mismatch' }
+          $sdk = "C:\VulkanSDK\$version"
+          $p = Start-Process $sdkInstaller -ArgumentList @('--root', $sdk, '--accept-licenses', '--default-answer', '--confirm-command', 'install') -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Vulkan SDK installer failed: $($p.ExitCode)" }
+          $env:VULKAN_SDK = $sdk
+          $env:PATH = "$sdk\Bin;$env:PATH"
+          cmake -S packaging/vulkan -B build/vulkan -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build/vulkan --config Release --parallel 2 --target studio-whisper-vulkan
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $output = & build/vulkan/Release/studio-whisper-vulkan.exe --version
+          if ($LASTEXITCODE -ne 0 -or $output -ne 'studio-whisper-vulkan protocol 2') { throw 'Vulkan worker launch failed' }
 
       - name: Compilar la app (PyInstaller)
         run: >
@@ -199,7 +223,11 @@ jobs:
 
       - name: Juntar
         shell: bash
-        run: cp dist/agente-mcp.exe dist/AgenteClases/
+        run: |
+          cp dist/agente-mcp.exe dist/AgenteClases/
+          mkdir -p dist/AgenteClases/vulkan
+          cp build/vulkan/Release/studio-whisper-vulkan.exe dist/AgenteClases/vulkan/
+          cp build/vulkan/_deps/whisper_cpp-src/LICENSE dist/AgenteClases/vulkan/LICENSE-whisper.cpp.txt
 
       - name: Prueba rápida del .exe
         shell: bash
@@ -260,16 +288,42 @@ jobs:
           QT_QUICK_BACKEND: software
         run: |
           $target = Join-Path $env:RUNNER_TEMP "Estudio-installed"
+          $programs = [Environment]::GetFolderPath('Programs')
+          $desktop = [Environment]::GetFolderPath('DesktopDirectory')
+          New-Item -ItemType Directory -Force $programs, $desktop | Out-Null
+          $legacyLinks = @((Join-Path $programs 'Estudio Hub.lnk'), (Join-Path $desktop 'Estudio Hub.lnk'))
+          foreach ($link in $legacyLinks) { Set-Content -LiteralPath $link 'legacy shortcut' }
           $installer = Get-ChildItem dist\Estudio-*-instalador.exe | Select-Object -First 1
           $args = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=""',('/DIR="' + $target + '"'))
           $p = Start-Process $installer.FullName -ArgumentList $args -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw "Installer exit $($p.ExitCode)" }
+          foreach ($link in $legacyLinks) { if (Test-Path -LiteralPath $link) { throw "Legacy shortcut was not removed: $link" } }
+          if (-not (Test-Path (Join-Path $programs 'Estudio.lnk'))) { throw "Main Start menu shortcut missing" }
+          $worker = Join-Path $target 'vulkan\studio-whisper-vulkan.exe'
+          if (-not (Test-Path $worker)) { throw 'Vulkan worker missing from installed application' }
+          $output = & $worker --version
+          if ($LASTEXITCODE -ne 0 -or $output -ne 'studio-whisper-vulkan protocol 2') { throw 'Installed Vulkan worker failed to launch' }
           $app = Start-Process (Join-Path $target "AgenteClases.exe") -ArgumentList "--smoke-qt" -PassThru
           if (-not $app.WaitForExit(120000)) { $app.Kill(); throw "Installed Qt startup timed out" }
           if ($app.ExitCode -ne 0 -or -not (Test-Path "$env:AGENTE_CLASES_DATOS\qt-smoke.ok")) {
             Get-Content "$env:AGENTE_CLASES_DATOS\qt-smoke-errors.txt" -ErrorAction SilentlyContinue
             Get-Content "$env:AGENTE_CLASES_DATOS\error.log" -ErrorAction SilentlyContinue
             throw "Installed Qt application failed"
+          }
+
+      - name: Test real Whisper from the installed Windows application
+        shell: pwsh
+        env:
+          AGENTE_CLASES_DATOS: ${{ runner.temp }}\whisper-smoke-data
+          ESTUDIO_QT_SMOKE: "1"
+        run: |
+          $exe = Join-Path $env:RUNNER_TEMP "Estudio-installed\AgenteClases.exe"
+          foreach ($offline in @('0', '1')) {
+            $env:HF_HUB_OFFLINE = $offline
+            $p = Start-Process $exe -ArgumentList "--smoke-whisper" -PassThru
+            if (-not $p.WaitForExit(600000)) { $p.Kill(); throw "Whisper smoke timed out" }
+            Get-Content "$env:AGENTE_CLASES_DATOS\whisper-smoke.log" -ErrorAction SilentlyContinue
+            if ($p.ExitCode -ne 0 -or -not (Test-Path "$env:AGENTE_CLASES_DATOS\whisper-smoke.ok")) { throw "Whisper failed (offline=$offline)" }
           }
 
       - name: Test packaged Windows installer launch
@@ -302,7 +356,7 @@ jobs:
   linux:
     needs: preparar
     runs-on: ubuntu-22.04  # una glibc antigua: así el AppImage funciona en más distribuciones
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -320,7 +374,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libportaudio2 xvfb libfuse2 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 \
             libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libegl1 libnss3 \
-            libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2 libxkbfile1 libgl1 libxkbcommon0 libdbus-1-3 libwayland-client0 libwayland-egl1
+            libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2 libxkbfile1 libgl1 libxkbcommon0 libdbus-1-3 libwayland-client0 libwayland-egl1 libvulkan-dev
 
       - name: Dependencias
         run: |
@@ -333,6 +387,8 @@ jobs:
           python tests/test_linux.py
           python tests/test_resumen.py
           python tests/test_whisper_download_auth.py
+          python tests/test_model_preparation.py
+          python tests/test_cuda_runtime.py
           python tests/test_chatgpt.py
           python tests/test_local_panel.py
           python tests/test_recording_summary_contract.py
@@ -361,6 +417,22 @@ jobs:
       - name: Icono
         run: python packaging/generar_imagenes.py
 
+      - name: Build optional Vulkan worker (Linux)
+        run: |
+          version=1.4.328.1
+          sdk_archive="$RUNNER_TEMP/vulkan-sdk.tar.xz"
+          curl --fail --location --retry 5 --output "$sdk_archive" "https://sdk.lunarg.com/sdk/download/$version/linux/vulkansdk-linux-x86_64-$version.tar.xz"
+          echo "241e75b56c91c0d210ed07a7c638ec05a3e5b0e4c66ba9f0ba0f102d823ad6bf  $sdk_archive" | sha256sum --check
+          tar -xf "$sdk_archive" -C "$RUNNER_TEMP"
+          export VULKAN_SDK="$RUNNER_TEMP/$version/x86_64"
+          export PATH="$VULKAN_SDK/bin:$PATH"
+          export LD_LIBRARY_PATH="$VULKAN_SDK/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          cmake -S packaging/vulkan -B build/vulkan -DCMAKE_BUILD_TYPE=Release -DCMAKE_SKIP_RPATH=ON \
+            -DVulkan_INCLUDE_DIR="$VULKAN_SDK/include" -DVulkan_LIBRARY=/usr/lib/x86_64-linux-gnu/libvulkan.so \
+            -DVulkan_GLSLC_EXECUTABLE="$VULKAN_SDK/bin/glslc"
+          cmake --build build/vulkan --parallel 2 --target studio-whisper-vulkan
+          env -u LD_LIBRARY_PATH build/vulkan/studio-whisper-vulkan --version | grep -Fx 'studio-whisper-vulkan protocol 2'
+
       - name: Compilar la app (PyInstaller)
         run: >
           pyinstaller --noconfirm --clean --windowed
@@ -386,6 +458,12 @@ jobs:
           --hidden-import linux_desktop
           --hidden-import comprobar
           agente/app.py
+
+      - name: Bundle Vulkan worker
+        run: |
+          mkdir -p dist/Estudio/vulkan
+          cp build/vulkan/studio-whisper-vulkan dist/Estudio/vulkan/
+          cp build/vulkan/_deps/whisper_cpp-src/LICENSE dist/Estudio/vulkan/LICENSE-whisper.cpp.txt
 
       - name: Montar el AppImage
         run: |
@@ -415,6 +493,12 @@ jobs:
           echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  appimagetool" | sha256sum --check
           chmod +x appimagetool
           ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir "Estudio-$v-x86_64.AppImage"
+
+      - name: Test Vulkan worker inside AppImage
+        run: |
+          ./Estudio-*-x86_64.AppImage --appimage-extract 'usr/lib/estudio/vulkan/*'
+          squashfs-root/usr/lib/estudio/vulkan/studio-whisper-vulkan --version | grep -Fx 'studio-whisper-vulkan protocol 2'
+          rm -rf squashfs-root
 
       - name: Prueba rápida del servidor MCP
         env:
@@ -447,6 +531,17 @@ jobs:
             cat "$AGENTE_CLASES_DATOS/error.log" 2>/dev/null || true
             echo "Estudio Qt no ha llegado a cargar"; exit 1
           fi
+
+      - name: Test real Whisper inside the AppImage
+        env:
+          AGENTE_CLASES_DATOS: ${{ runner.temp }}/whisper-smoke-data
+          ESTUDIO_QT_SMOKE: "1"
+        run: |
+          for offline in 0 1; do
+            HF_HUB_OFFLINE=$offline timeout 600 ./Estudio-*-x86_64.AppImage --appimage-extract-and-run --smoke-whisper || { cat "$AGENTE_CLASES_DATOS/whisper-smoke.log"; exit 1; }
+            cat "$AGENTE_CLASES_DATOS/whisper-smoke.log"
+            test -f "$AGENTE_CLASES_DATOS/whisper-smoke.ok"
+          done
 
       - name: Prueba de la búsqueda de actualizaciones (sin versión nueva no abre nada)
         env:
