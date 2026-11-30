@@ -96,15 +96,18 @@ function layer(host){
   svgNode('path',{d:'M0 49 C-9 24 11 15 34 22 C46 -8 68 -8 85 12 C115 -1 150 13 174 29 C205 10 227 29 216 48 C208 65 25 68 4 57Z'},c);
   svgNode('path',{opacity:'.6',d:'M43 58 C36 45 58 38 78 43 C95 25 113 31 126 43 C145 18 174 30 180 49 C216 43 232 58 217 70 C190 84 67 83 48 73Z'},c);clouds.push(c);
  }
- for(let i=0;i<80;i++){let x=rand(i+300)*1200,y=rand(i+400)*650;let d=svgNode('path',{d:'M'+x+' '+y+' l-3 12',stroke:'#9baec3','stroke-width':1,opacity:.22,class:'weather-drop'},rain);d.style.animationDelay=(-rand(i+500)*1.5)+'s'}
+ for(let i=0;i<180;i++){let x=rand(i+300)*1200,y=rand(i+400)*650;let d=svgNode('path',{d:'M'+x+' '+y+' l-5 21','stroke-width':1.65,'stroke-linecap':'round',opacity:.65,class:'weather-drop'},rain);d.style.animationDelay=(-rand(i+500)*1.5)+'s'}
  for(let i=0;i<50;i++){let d=svgNode('circle',{cx:rand(i+600)*1200,cy:rand(i+700)*650,r:1+rand(i+800)*2,fill:'#c4d2e3',opacity:.4,class:'weather-flake'},snow);d.style.animationDelay=(-rand(i+900)*8)+'s'}
  const result={clouds,rain,snow};layers.set(host,result);return result;
 }
 function atmosphere(host,alt,w,dark){
  if(!host)return;const l=layer(host),c=Math.max(.22,clamp((w?.cloud_cover||0)/100)),code=w?.weather_code||0;
- const color=dark?'#a1afc5':'#8299b1';
- l.clouds.forEach((g,i)=>{g.setAttribute('fill',color);g.setAttribute('opacity',clamp(c*10-i)*(dark?.19:.24));g.style.setProperty('--speed',Math.max(25,110-(w?.wind_speed_10m||0)*2)+'s')});
- l.rain.style.display=(code>=51&&code<=67||code>=80&&code<=82||code>=95)?'':'none';
+ const wet=(code>=51&&code<=67||code>=80&&code<=82||code>=95);
+ const color=dark?'#a1afc5':wet?'#647e9c':'#ffffff';
+ l.rain.setAttribute('stroke',dark?'#b4cbe6':'#42688f');
+ l.rain.setAttribute('opacity',dark?'.65':'.8');
+ l.clouds.forEach((g,i)=>{g.setAttribute('fill',color);g.setAttribute('opacity',clamp(c*10-i)*(dark?.19:wet?.43:.83));g.style.setProperty('--speed',Math.max(25,110-(w?.wind_speed_10m||0)*2)+'s')});
+ l.rain.style.display=wet?'':'none';
  l.snow.style.display=(code>=71&&code<=77||code===85||code===86)?'':'none';
 }
 function controls(){
