@@ -90,7 +90,7 @@ function layer(host){
  const resize=()=>div.style.setProperty('--weather-width',document.documentElement.clientWidth+'px');resize();window.addEventListener('resize',resize,{passive:true});
  const stars=svgNode('g',{},svg),clouds=[],rain=svgNode('g',{},svg),snow=svgNode('g',{},svg);
  const rand=i=>{let x=Math.sin(i*129.1+7)*43758.5;return x-Math.floor(x)};
- for(let i=0;i<110;i++){const star=svgNode('circle',{cx:rand(i+1200)*1200,cy:rand(i+1400)*650,r:.45+rand(i+1600)*.85,fill:'#e5efff',opacity:.25+rand(i+1800)*.65,class:'weather-star'},stars);star.style.animationDelay=(-rand(i+2000)*9)+'s';star.style.animationDuration=(5+rand(i+2200)*8)+'s';}
+ for(let i=0;i<75;i++){const star=svgNode('circle',{cx:rand(i+1200)*1200,cy:rand(i+1400)*650,r:.45+rand(i+1600)*.85,fill:'#e5efff',opacity:.15+rand(i+1800)*.45,class:'weather-star'},stars);star.style.animationDelay=(-rand(i+2000)*9)+'s';star.style.animationDuration=(5+rand(i+2200)*8)+'s';}
  for(let i=0;i<10;i++){
   const scale=.55+rand(i+17)*.9;
   const g=svgNode('g',{transform:'translate(-400 '+(25+rand(i+22)*300)+')'},svg);
