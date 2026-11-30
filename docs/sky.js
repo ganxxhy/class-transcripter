@@ -93,7 +93,7 @@ function layer(host){
  for(let i=0;i<75;i++){const star=svgNode('circle',{cx:rand(i+1200)*1200,cy:rand(i+1400)*650,r:.45+rand(i+1600)*.85,fill:'#e5efff',opacity:.15+rand(i+1800)*.45,class:'weather-star'},stars);star.style.animationDelay=(-rand(i+2000)*9)+'s';star.style.animationDuration=(7+rand(i+2200)*11)+'s';}
  for(let i=0;i<10;i++){
   const scale=.55+rand(i+17)*.9;
-  const g=svgNode('g',{transform:'translate(-400 '+(25+rand(i+22)*540)+')'},svg);
+  const g=svgNode('g',{transform:'translate(-400 '+(25+rand(i+22)*460)+')'},svg);
   const c=svgNode('g',{class:'weather-cloud',opacity:0},g);c.style.animationDelay='calc(var(--speed,300s) * -'+(i===0?.28:i===1?.7:rand(i+6))+')';
   const shape=svgNode('g',{transform:'scale('+scale+')'},c);
   svgNode('path',{d:'M0 49 C-9 24 11 15 34 22 C46 -8 68 -8 85 12 C115 -1 150 13 174 29 C205 10 227 29 216 48 C208 65 25 68 4 57Z'},shape);
