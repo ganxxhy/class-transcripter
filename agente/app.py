@@ -138,6 +138,10 @@ def main(args=None):
         return 0
     from desktop_qt.launch import run
     result = run(args)
+    if result == 76:
+        from desktop_qt.update_dialog import launch_app
+        launch_app("--setup")
+        return 0
     if result == 75:
         from desktop_qt.update_dialog import launch_app
         launch_app("--buscar-actualizacion", "--forzar", "--reopen-after-update")

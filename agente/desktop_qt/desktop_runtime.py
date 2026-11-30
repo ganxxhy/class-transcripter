@@ -1,6 +1,7 @@
 """Qt desktop shell; desktop notifications remain independent of the Linux tray."""
 from concurrent.futures import ThreadPoolExecutor
 import sys
+from threading import Event
 import time
 
 from PySide6.QtCore import QObject, QTimer, Qt, Signal, Slot
@@ -10,7 +11,7 @@ from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 from . import desktop_integration as integration
 
 
-def available_update():
+def available_update(*, download=False, report=lambda text: None, announce=lambda version: None, cancelled=lambda: False):
     from version import VERSION
     if str(VERSION).endswith("-dev") or str(VERSION).startswith("0.0."):
         return ""
@@ -18,7 +19,24 @@ def available_update():
     info = actualizacion.buscar()
     actualizacion.revisar_panel(info)
     skipped = actualizacion._ajuste("version_saltada")
-    return info["version"] if info and info["version"] != skipped and actualizacion.es_mas_nueva(info["version"]) else ""
+    if not info or info["version"] == skipped or not actualizacion.es_mas_nueva(info["version"]):
+        report("")
+        return ""
+    version = info["version"]
+    announce(version)
+    report(f"Estudio {version} disponible")
+    if download and getattr(sys, "frozen", False) and info.get("sha256"):
+        from .update_cache import stage
+        from nucleo.config import RUTA_DATOS
+        try:
+            stage(RUTA_DATOS, info, actualizacion._verificar_descarga,
+                  lambda done, total: report(f"Descargando Estudio {version} · {int(100*done/total)} %"), cancelled)
+            report(f"Estudio {version} descargado · listo para instalar")
+        except Exception as error:
+            if not cancelled():
+                actualizacion._registrar_error(error)
+                report(f"Estudio {version} disponible · descarga pendiente")
+    return version
 
 
 class DesktopRuntime(QObject):
@@ -26,6 +44,7 @@ class DesktopRuntime(QObject):
     probeResult = Signal(bool)
     updateResult = Signal(str)
     notesResult = Signal(str, str)
+    updateProgress = Signal(str)
     def __init__(self, app, window, controller, icon):
         super().__init__(app)
         self.window, self.controller, self.icon = window, controller, icon
@@ -40,6 +59,9 @@ class DesktopRuntime(QObject):
         self.tracker = integration.EventTracker()
         self._last_probe = -1e20
         self._last_update = -1e20
+        self._update_cancel = Event()
+        self._update_future = None
+        self._update_prefs = None
         self._notes_started = False
         self._pending_notes = None
         self.destination = ("Inicio", "")
@@ -52,6 +74,7 @@ class DesktopRuntime(QObject):
         self.delivery.connect(self._delivered)
         self.probeResult.connect(self._probe_completed)
         self.updateResult.connect(self._update_available)
+        self.updateProgress.connect(controller.setUpdateStatus)
         self.notesResult.connect(self._queue_notes)
         for key, text, callback in (
             ("show", "Mostrar Estudio", self.restore),
@@ -209,12 +232,19 @@ class DesktopRuntime(QObject):
             version, notes = self._pending_notes
             self._pending_notes = None
             self.controller.release_notes(version, notes)
-        if self.controller.desktop["notifications"] and self.controller.desktop["categories"]["update"] and now - self._last_update >= 21600:
+        prefs = (self.controller.desktop["checkUpdates"], self.controller.desktop["downloadUpdates"])
+        if prefs != self._update_prefs:
+            self._update_cancel.set()
+            self._last_update = -1e20
+            self._update_prefs = prefs
+        if prefs[0] and now - self._last_update >= 21600 and (self._update_future is None or self._update_future.done()):
             self._last_update = now
-            def update_done(f):
-                if not self._closed and not f.cancelled() and f.exception() is None:
-                    self.updateResult.emit(f.result())
-            self.update_worker.submit(available_update).add_done_callback(update_done)
+            self._update_cancel = Event()
+            cancel = self._update_cancel
+            self._update_future = self.update_worker.submit(available_update, download=prefs[1],
+                report=lambda text: self.updateProgress.emit(text) if not self._closed and not cancel.is_set() else None,
+                announce=lambda version: self.updateResult.emit(version) if not self._closed and not cancel.is_set() else None,
+                cancelled=cancel.is_set)
         events = self.tracker.observe(state, model, model_fresh=self._model_fresh or self.tracker.classes is None)
         self._model_fresh = False
         for event in events:
@@ -273,4 +303,5 @@ class DesktopRuntime(QObject):
         self.timer.stop()
         self.tray.hide()
         self.worker.shutdown(wait=True, cancel_futures=True)
+        self._update_cancel.set()
         self.update_worker.shutdown(wait=False, cancel_futures=True)

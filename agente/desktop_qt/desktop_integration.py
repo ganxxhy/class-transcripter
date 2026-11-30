@@ -20,6 +20,8 @@ def preferences(cfg):
     return {"close": close if close in CLOSE_MODES else "tray",
             "startup": start if start in START_MODES else "window",
             "notifications": a.get("jornada_notifications", True) is True,
+            "checkUpdates": a.get("jornada_check_updates", True) is True,
+            "downloadUpdates": a.get("jornada_download_updates", True) is True,
             "backgroundOnly": a.get("jornada_notify_background", True) is True,
             "categories": {k: (a.get("jornada_notify_"+k, v) is True) for k, v in CATEGORIES.items()}}
 
@@ -32,6 +34,8 @@ def save_preference(cfg, key, value):
         a["jornada_start_window"] = value
     elif key in ("notifications", "backgroundOnly") and isinstance(value, bool):
         a["jornada_notifications" if key == "notifications" else "jornada_notify_background"] = value
+    elif key in ("checkUpdates", "downloadUpdates") and isinstance(value, bool):
+        a["jornada_check_updates" if key == "checkUpdates" else "jornada_download_updates"] = value
     elif key in CATEGORIES and isinstance(value, bool):
         a["jornada_notify_"+key] = value
     else:

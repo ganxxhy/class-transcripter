@@ -81,10 +81,34 @@ def run(args):
             QMessageBox.information(None, "Estudio", "Ya hay una instancia de Estudio abierta.")
             return 1
         first_run = not config.existe()
+        registration = desktop_integration.LoginRegistration(root / "app.py", data_dir)
+        if smoke:
+            # Also exercise the actual bundled first-run QML, with no microphone,
+            # downloads, login registration, or changes to the isolated config.
+            from desktop_qt.setup_wizard import SetupController, create_setup_window
+            wizard = SetupController(config, registration, SESSION, existing=not first_run)
+            wizard_engine = None
+            try:
+                wizard_engine, wizard_window, wizard_warnings = create_setup_window(wizard, fonts)
+                for step in range(9):
+                    wizard.show_step(step)
+                    app.processEvents()
+                if wizard_warnings or not wizard_window.isVisible():
+                    raise RuntimeError("Setup QML smoke failed: " + "\n".join(wizard_warnings))
+                wizard_window.hide()
+            finally:
+                wizard.shutdown()
+                if wizard_engine is not None:
+                    delete(wizard_engine)
+        if not smoke and (first_run or "--setup" in args):
+            from desktop_qt.setup_wizard import run_setup
+            completed = run_setup(config, registration, SESSION, existing=not first_run, fonts=fonts)
+            if first_run and not completed:
+                return 0
+
         if not smoke:
             config.escribir_puntero()
             if first_run:
-                # Store initial defaults only after the actual QML window loads.
                 if sys.platform.startswith("linux") and data_dir is None:
                     import linux_desktop
                     linux_desktop.install(autostart=False)
@@ -95,7 +119,7 @@ def run(args):
                 linux_desktop.refresh_if_stale()
         session = RecordingService()
         controller = DesktopController(session, config, SESSION, device_choices=DEVICE_CHOICES,
-                                       login_registration=desktop_integration.LoginRegistration(root / "app.py", data_dir))
+                                       login_registration=registration)
         engine = QQmlApplicationEngine()
         engine.addImageProvider("jornada-icons", IconProvider())
         desktop = None
@@ -158,10 +182,7 @@ def run(args):
             if not server.listen(name):
                 session.log("No se pudo habilitar la activación de la instancia existente.")
             server.newConnection.connect(incoming)
-            if first_run:
-                config.guardar(config.vacia())
-                QTimer.singleShot(0, window.showWelcome)
-            elif "--desktop-autostart" in args or "--inicio" in args:
+            if not first_run and ("--desktop-autostart" in args or "--inicio" in args):
                 desktop.startup()
             elif page != "Inicio":
                 QTimer.singleShot(0, lambda: route(page))
@@ -172,7 +193,7 @@ def run(args):
             controller.quitReady.connect(quit_window)
             controller.start()
             code = app.exec()
-            return 75 if controller.update_after_exit else code
+            return 75 if controller.update_after_exit else 76 if controller.setup_after_exit else code
         finally:
             server.close()
             if desktop is not None:

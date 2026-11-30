@@ -67,6 +67,7 @@ jobs:
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
           python tests/test_qt_desktop.py
           python tests/test_native_entry.py
+          python tests/test_setup_and_updates.py
           python tests/test_hub_launchers.py
           python tests/test_interfaces.py
           python tests/test_vulkan_transcription.py
@@ -144,6 +145,7 @@ jobs:
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
           python tests/test_qt_desktop.py
           python tests/test_native_entry.py
+          python tests/test_setup_and_updates.py
           python tests/test_hub_launchers.py
           python tests/test_interfaces.py
           python tests/test_vulkan_transcription.py
@@ -197,6 +199,8 @@ jobs:
           --icon packaging/build/icono.ico
           --paths agente
           --add-data "agente/desktop_qt/Main.qml;desktop_qt"
+          --add-data "agente/desktop_qt/Setup.qml;desktop_qt"
+          --add-data "agente/desktop_qt/ActivityPanel.qml;desktop_qt"
           --add-data "agente/desktop_qt/icons;desktop_qt/icons"
           --add-data "agente/desktop_qt/assets;desktop_qt/assets"
           --add-data "agente/fonts;fonts"
@@ -395,6 +399,7 @@ jobs:
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
           python tests/test_qt_desktop.py
           python tests/test_native_entry.py
+          python tests/test_setup_and_updates.py
           python tests/test_hub_launchers.py
           python tests/test_interfaces.py
           python tests/test_vulkan_transcription.py
@@ -439,6 +444,8 @@ jobs:
           --name Estudio
           --paths agente
           --add-data "agente/desktop_qt/Main.qml:desktop_qt"
+          --add-data "agente/desktop_qt/Setup.qml:desktop_qt"
+          --add-data "agente/desktop_qt/ActivityPanel.qml:desktop_qt"
           --add-data "agente/desktop_qt/icons:desktop_qt/icons"
           --add-data "agente/desktop_qt/assets:desktop_qt/assets"
           --add-data "agente/fonts:fonts"

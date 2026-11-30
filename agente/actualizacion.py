@@ -17,7 +17,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import threading
 import urllib.request
 
@@ -260,67 +259,45 @@ class UpdateJob:
     def _descargar_e_instalar(self):
         e = self._estado
         try:
-            url = self._info.get("instalador")
-            if not url:
+            if not self._info.get("instalador"):
                 raise RuntimeError("Esta versión no tiene instalador.")
-            if ES_LINUX:
-                return self._actualizar_appimage(url)
-            update_directory = tempfile.mkdtemp(prefix="Estudio-update-")
-            destino = os.path.join(update_directory, f"Estudio-{self._info['version']}-instalador.exe")
-            req = urllib.request.Request(url, headers={"User-Agent": "AgenteClases"})
-            with urllib.request.urlopen(req, timeout=60) as r, open(destino + ".part", "wb") as f:
-                e["total"] = int(r.headers.get("Content-Length") or e["total"] or 0)
-                while True:
-                    bloque = r.read(256 * 1024)
-                    if not bloque:
-                        break
-                    f.write(bloque)
-                    e["hecho"] += len(bloque)
-            _verificar_descarga(destino + ".part", self._info)
-            os.replace(destino + ".part", destino)
+            if not self._info.get("sha256"):
+                raise RuntimeError("La versión no tiene un checksum verificable. Consulta GitHub.")
+            if ES_LINUX and not os.environ.get("APPIMAGE"):
+                raise RuntimeError("Estás ejecutando Estudio desde el código: actualiza con git pull.")
+            def progress(done, total):
+                e.update(hecho=done, total=total)
+            from desktop_qt.update_cache import stage
+            path = stage(config.RUTA_DATOS, self._info, _verificar_descarga, progress)
             e["estado"] = "instalando"
-            log_path = os.path.join(update_directory, "install.log")
-            try:
-                process = launch_windows_installer(destino, log_path)
+            if ES_LINUX:
+                self._actualizar_appimage(path)
+            else:
+                log_path = str(path.parent / "install.log")
+                process = launch_windows_installer(str(path), log_path)
                 check_installer_start(process)
-            except Exception as error:
-                raise RuntimeError(
-                    f"{error}. Ejecuta manualmente: {destino}. Registro: {log_path}"
-                ) from error
             e["estado"] = "listo"
         except Exception as ex:
             e["estado"] = "error"
             e["error"] = str(ex)[:1500]
 
-    def _actualizar_appimage(self, url):
-        """Linux: download next to the current AppImage, make it executable, swap it in and relaunch."""
-        e = self._estado
-        actual = os.environ.get("APPIMAGE")
-        if not actual:
-            self.abrir_web()  # running from source: there is nothing to replace
-            raise RuntimeError("Estás ejecutando Estudio desde el código: actualiza con git pull.")
+    def _actualizar_appimage(self, staged):
+        """Copy the verified payload next to the running AppImage, then replace atomically."""
+        import shutil
+        actual = os.environ["APPIMAGE"]
         parte = actual + ".part"
-        req = urllib.request.Request(url, headers={"User-Agent": "AgenteClases"})
         try:
-            with urllib.request.urlopen(req, timeout=60) as r, open(parte, "wb") as f:
-                e["total"] = int(r.headers.get("Content-Length") or e["total"] or 0)
-                while True:
-                    bloque = r.read(256 * 1024)
-                    if not bloque:
-                        break
-                    f.write(bloque)
-                    e["hecho"] += len(bloque)
+            shutil.copyfile(staged, parte)
             _verificar_descarga(parte, self._info)
             os.chmod(parte, 0o755)
-            e["estado"] = "instalando"
-            os.replace(parte, actual)  # the running copy keeps its own inode, so this is safe
+            os.replace(parte, actual)
         except PermissionError:
             raise RuntimeError("No puedo escribir en la carpeta del AppImage. Descarga la versión nueva a mano.")
         finally:
             if os.path.exists(parte):
                 os.remove(parte)
         self.relaunch_path = actual
-        e["estado"] = "listo"
+
 
 def _ventana(info, modo):
     from desktop_qt.update_dialog import show_update

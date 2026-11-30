@@ -17,12 +17,11 @@ Descarga `Estudio-…-x86_64.AppImage`, hazlo ejecutable (`chmod +x Estudio-*.Ap
 - En GNOME hace falta la extensión AppIndicator para ver el icono junto al reloj; si no, la ventana se minimiza.
 - Si no tienes la app de escritorio de Claude (en Linux no hay una versión oficial confirmada), puedes hacer los resúmenes con tu cuenta de ChatGPT o con una clave de API (Ajustes → Resúmenes e inteligencia artificial). El panel «Mis clases» se conecta con las versiones de la comunidad que usen `~/.config/Claude`.
 
-La primera vez que abras la app, la bienvenida te lleva a las secciones nativas para:
+La primera vez que abras la app, un asistente nativo Qt Quick/QML, con el diseño Jornada y un calendario semanal editable, previo a la ventana principal te permite configurar tu perfil, asignaturas y horario (a mano o mediante JSON), micrófono, grabación, modelo y aceleración, proveedor de IA, apariencia, inicio con el sistema, cierre, notificaciones y actualizaciones. Puedes omitir pasos, retomar el asistente y cambiar todos los ajustes después. El cielo del asistente recorre una mañana, una tarde y una noche ilustrativas a medida que avanzas; las preferencias explícitas de tema y acento prevalecen y la aplicación principal utiliza la posición solar real.
 
-1. Poner tu nombre y configurar tu perfil; se solicita permiso antes de activar la escucha.
-2. Añadir tus asignaturas y tu horario (a mano o leyendo una captura con Claude).
-3. Elegir el micrófono y probarlo.
-4. Decidir cómo hacer los resúmenes: con tu cuenta de Claude Pro o Max, con tu cuenta de ChatGPT Plus o Pro (si es compatible con el uso del plan), con una clave de API o con un modelo compatible con OpenAI (Ollama, LM Studio, Cloudflare…).
+En instalaciones nuevas, Estudio arranca con la sesión mostrando la ventana y se minimiza a la bandeja al cerrar (a la barra de tareas si no hay bandeja). El tema y el acento siguen el cielo. La escucha automática está desactivada y requiere horario y permiso; los resúmenes automáticos están activados, pero no se solicitan hasta configurar un proveedor. Las preferencias existentes se conservan al actualizar.
+
+Las actualizaciones oficiales se comprueban al iniciar y cada seis horas. La descarga automática, activada por defecto, prepara un archivo verificado mediante SHA-256 sin instalarlo. Puedes desactivar la comprobación, la descarga o las notificaciones por separado; instalar requiere confirmación y que no haya tareas en curso. Las compilaciones de desarrollo y CI no se actualizan automáticamente.
 
 Puedes minimizar Estudio a la bandeja, si tu escritorio la ofrece, y activar la escucha según tu horario después de confirmar el permiso para grabar. El inicio de sesión y la escucha automática son preferencias independientes.
 
@@ -85,7 +84,7 @@ Esta opción es independiente de `openai`, el proveedor de API. Utiliza el flujo
 1. Abre Estudio y, en el paso «¿Cómo quieres los resúmenes?» (o Ajustes → Configurar proveedor de resúmenes / cuenta de ChatGPT), selecciona «Con mi cuenta de ChatGPT».
 2. Pulsa «Continuar con ChatGPT». Inicia sesión en tu navegador habitual, autoriza Estudio y concede permiso para utilizar tu plan.
 3. Vuelve a Estudio, selecciona un modelo del catálogo de tu cuenta y guarda los ajustes.
-4. Al terminar la siguiente clase, Estudio transcribe el audio con Whisper. Puedes generar el resumen manualmente o activar los resúmenes automáticos (desactivados por defecto). Abre «Mis clases» para consultar los apuntes y la transcripción por asignatura.
+4. Al terminar la siguiente clase, Estudio transcribe el audio con Whisper. Puedes generar el resumen manualmente o utilizar los resúmenes automáticos (activados por defecto en instalaciones nuevas; configurables). Abre «Mis clases» para consultar los apuntes y la transcripción por asignatura.
 
 Puedes cambiar de cuenta, volver a autorizarla o desconectarla desde los ajustes. Las grabaciones y los apuntes no se borran al cambiar de proveedor. El visor de ChatGPT es local: no crea conversaciones en tu historial de ChatGPT ni publica un artefacto de Claude. La sincronización móvil del panel de Claude sigue siendo exclusiva de ese panel. El visor local está integrado en la interfaz Qt de Estudio. «Asignaturas y horario» abre el calendario semanal; para modificarlo, entra en «Ajustes → Editar asignaturas y horario», sin volver a configurar la cuenta ni el micrófono.
 

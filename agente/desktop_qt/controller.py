@@ -56,6 +56,7 @@ class DesktopController(QObject):
         self._visible = True
         self._exit_pending = False
         self.update_after_exit = False
+        self.setup_after_exit = False
         self._closed = False
         self._ready = False
         self._last_model = 0.0
@@ -367,6 +368,7 @@ class DesktopController(QObject):
             if kind == "exit":
                 self._exit_pending = False
                 self.update_after_exit = False
+                self.setup_after_exit = False
         elif result:
             if "desktop" in result:
                 self._desktop_update(result["desktop"])
@@ -855,38 +857,9 @@ class DesktopController(QObject):
 
     @Slot(str, str, str, str, str)
     def saveProvider(self, provider, mode, model, base_url, key):
+        from .provider_settings import apply_provider
         def edit(cfg):
-            a = cfg["ajustes"]
-            if provider not in ("claude", "gemini", "openai", "chatgpt"):
-                raise ValueError("Proveedor no válido.")
-            if mode not in ("off", "account", "api"):
-                raise ValueError("Modo no válido.")
-            if mode == "off":
-                # Claude account mode prevents ambient API keys from silently enabling inference.
-                a.update(proveedor="claude", resumen_modo="cuenta")
-                return
-            if provider == "chatgpt":
-                status = self.chat.status()
-                if not status.get("connected") or not model.strip():
-                    raise ValueError("Conecta ChatGPT y selecciona un modelo autorizado.")
-                a.update(proveedor=provider, resumen_modo="chatgpt", modelo_chatgpt=model.strip(), chatgpt_account_id=status["active"])
-            elif mode == "account" and provider == "claude":
-                a.update(proveedor="claude", resumen_modo="cuenta")
-            elif mode == "api" and provider in ("claude", "gemini", "openai"):
-                if not model.strip():
-                    raise ValueError("Introduce el modelo.")
-                a.update(proveedor=provider, resumen_modo="clave")
-                a[{"claude": "modelo_resumen", "gemini": "modelo_gemini", "openai": "modelo_openai"}[provider]] = model.strip()
-                if provider == "openai":
-                    from urllib.parse import urlparse
-                    url = urlparse(base_url.strip())
-                    if url.scheme not in ("http", "https") or not url.netloc or url.username or url.password:
-                        raise ValueError("Introduce una URL HTTP o HTTPS válida sin credenciales.")
-                    a["openai_base_url"] = base_url.strip()
-                if key.strip():
-                    a[{"claude": "anthropic_api_key", "gemini": "gemini_api_key", "openai": "openai_api_key"}[provider]] = key.strip()
-            else:
-                raise ValueError("Modo no compatible con ese proveedor.")
+            apply_provider(cfg, self.chat, provider, mode, model, base_url, key)
         self._action(lambda: self._edit_config(edit), refresh_settings=True, note="Proveedor guardado.")
 
     @Slot(str)
@@ -950,9 +923,21 @@ class DesktopController(QObject):
             return {**self._collect(full=True, note=note), "updateVersion": info["version"] if newer else ""}
         self._submit("action", collect_update, action=True)
 
+    @Slot(str)
+    def setUpdateStatus(self, text):
+        self._desktop_update({"updateStatus": text})
+
+    @Slot()
+    def requestSetup(self):
+        if self.busy or self._snapshot.get("loading") or self._snapshot.get("active") or self._snapshot.get("draining") or self._summary_running or getattr(self.session, "automatic_summary_pending", lambda: False)():
+            self.message.emit("Espera a que terminen las tareas antes de abrir el asistente.", True)
+            return
+        self.setup_after_exit = True
+        self.stopAndExit()
+
     @Slot()
     def requestUpdate(self):
-        if self.busy or self._snapshot.get("active") or self._snapshot.get("draining") or self._summary_running or getattr(self.session, "automatic_summary_pending", lambda: False)():
+        if self.busy or self._snapshot.get("loading") or self._snapshot.get("active") or self._snapshot.get("draining") or self._summary_running or getattr(self.session, "automatic_summary_pending", lambda: False)():
             self.message.emit("Espera a que terminen las grabaciones, transcripciones y resúmenes antes de actualizar.", True)
             return
         self.update_after_exit = True

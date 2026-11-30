@@ -55,7 +55,6 @@ es.InstallingLabel=Esto tarda un par de minutos.
 
 [Tasks]
 Name: "escritorio"; Description: "Crear un acceso directo en el escritorio"
-Name: "inicio"; Description: "Iniciar Estudio con Windows; la grabación requiere permiso"; Flags: unchecked
 
 [Files]
 Source: "..\dist\AgenteClases\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -68,9 +67,6 @@ Type: files; Name: "{app}\hub.ico"
 [Icons]
 Name: "{userprograms}\{#Nombre}"; Filename: "{app}\{#Exe}"
 Name: "{userdesktop}\{#Nombre}"; Filename: "{app}\{#Exe}"; Tasks: escritorio
-
-[Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "AgenteClases"; ValueData: """{app}\{#Exe}"" --desktop-autostart"; Flags: uninsdeletevalue; Tasks: inicio; Check: not EsActualizacion
 
 [Run]
 Filename: "{app}\{#Exe}"; Parameters: "--registrar-mcp"; StatusMsg: "Conectando con la app de Claude…"; Flags: runhidden waituntilterminated; Check: not IsSmokeInstall

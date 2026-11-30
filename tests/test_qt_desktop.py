@@ -654,7 +654,9 @@ class QtSmokeTests(unittest.TestCase):
                 window.setProperty("page", "Ajustes")
                 QTest.qWait(50)
                 # Hybrid systems expose both acceleration options; AMD-only enables Vulkan.
+                controller._ready = True
                 controller._snapshot["loading"] = False
+                controller.busyChanged.emit()
                 controller.changed.emit()
                 for vendors, enabled in ((["amd"], (False, False, True)), (["intel", "nvidia"], (True, True, True)), ([], (False, False, False))):
                     controller._settings["hardware"] = {

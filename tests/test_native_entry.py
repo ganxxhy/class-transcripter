@@ -47,7 +47,7 @@ class NativeEntryTests(unittest.TestCase):
 
     def test_packaging_contract(self):
         workflow = (ROOT / '.github/workflows/compilar.yml').read_text(encoding='utf-8')
-        for path in ('agente/desktop_qt/Main.qml', 'agente/desktop_qt/icons', 'agente/desktop_qt/assets', 'agente/fonts'):
+        for path in ('agente/desktop_qt/Main.qml', 'agente/desktop_qt/Setup.qml', 'agente/desktop_qt/ActivityPanel.qml', 'agente/desktop_qt/icons', 'agente/desktop_qt/assets', 'agente/fonts'):
             self.assertEqual(workflow.count(path), 2)
         self.assertEqual(workflow.count('--smoke-qt'), 3)
         self.assertIn('Build optional Vulkan worker (Windows)', workflow)

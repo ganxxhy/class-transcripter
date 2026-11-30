@@ -133,7 +133,6 @@ ApplicationWindow {
         else if (name === "exit") quitDialog.open()
         else navigate(name)
     }
-    function showWelcome() { welcomeDialog.open() }
     function navigate(p) {
         if (page !== p) {
             backend.closeClass()
@@ -823,49 +822,24 @@ ApplicationWindow {
                         }
                     }
                 }
-                Rectangle {
+                ActivityPanel {
                     id: statusPanel
                     objectName: "statusPanel"
-                    Layout.fillWidth: true
-                    Layout.topMargin: 5
-                    implicitHeight: statusContent.implicitHeight + 24
-                    radius: 14
+                    Layout.fillWidth: true; Layout.topMargin: 5
+                    paletteData: win.theme; uiFamily: uiFont
                     color: win.activelyRecording ? win.recordBg : win.surface
+                    quick: win.quickStatusPanel
+                    kind: win.activityKind; activityLabel: win.activityLabel; description: win.activityDescription
+                    dotColor: win.darkTheme ? win.activityStyle.foreground : win.activityKind === "idle" ? win.mute : win.activityKind === "auto" ? win.teal : win.activityKind === "recording" || win.activityKind === "error" ? win.dangerColor : win.activityKind === "transcription" ? "#087EA4" : win.warningColor
+                    nextClassText: dash.nextClass && dash.nextClass.subject ? "Próxima franja · " + win.nextClassText : win.nextClassText
+                    modelText: (cfg.model ? "Whisper: "+cfg.model : "Whisper local") + (cfg.localSummaries && cfg.providerName ? " · "+cfg.providerName : cfg.providerName ? " · Sin IA local" : "")
+                    primaryText: win.primaryStatusAction; secondaryText: win.secondaryStatusAction
+                    primaryEnabled: !win.activityClassId || !backend.busy
+                    secondaryEnabled: rec.active ? !backend.busy : win.activityKind !== "idle" || !dash.schedule.length || win.canStart
+                    secondaryDanger: !!rec.active
+                    onPrimaryRequested: win.openStatusPrimary()
+                    onSecondaryRequested: win.openStatusSecondary()
                     property Item shadowItem: SoftShadow { parent: statusPanel; opacity: win.darkTheme ? .65 : .55 }
-                    ColumnLayout {
-                        id: statusContent
-                        anchors.fill: parent; anchors.margins: 12; spacing: 6
-                        RowLayout {
-                            Layout.fillWidth: true; spacing: 7
-                            Rectangle { width: 8; height: 8; radius: 4; color: win.darkTheme ? win.activityStyle.foreground : win.activityKind === "idle" ? win.mute : win.activityKind === "auto" ? win.teal : win.activityKind === "recording" || win.activityKind === "error" ? win.dangerColor : win.activityKind === "transcription" ? "#087EA4" : win.warningColor }
-                            Body { text: win.activityLabel; font.weight: Font.DemiBold; Layout.fillWidth: true; font.pixelSize: 13 }
-                        }
-                        Small { text: win.activityDescription; Layout.fillWidth: true; maximumLineCount: 2; elide: Text.ElideRight }
-                        Small {
-                            visible: win.quickStatusPanel && (win.activityKind === "idle" || win.activityKind === "auto")
-                            text: dash.nextClass && dash.nextClass.subject ? "Próxima franja · " + win.nextClassText : win.nextClassText
-                            Layout.fillWidth: true; maximumLineCount: 3; elide: Text.ElideRight
-                        }
-                        Small {
-                            visible: win.quickStatusPanel && (win.activityKind === "idle" || win.activityKind === "auto")
-                            text: (cfg.model ? "Whisper: "+cfg.model : "Whisper local") + (cfg.localSummaries && cfg.providerName ? " · "+cfg.providerName : cfg.providerName ? " · Sin IA local" : "")
-                            Layout.fillWidth: true; maximumLineCount: 2; elide: Text.ElideRight; font.pixelSize: 11
-                        }
-                        JButton {
-                            objectName: "statusPrimaryAction"
-                            text: win.primaryStatusAction; primary: win.quickStatusPanel && win.activityKind === "idle"
-                            implicitHeight: 32; Layout.fillWidth: true; enabled: !win.activityClassId || !backend.busy
-                            onClicked: win.openStatusPrimary()
-                        }
-                        JButton {
-                            objectName: "statusSecondaryAction"
-                            visible: win.quickStatusPanel
-                            text: win.secondaryStatusAction; subtle: true; danger: !!rec.active
-                            implicitHeight: 30; Layout.fillWidth: true; font.pixelSize: 12
-                            enabled: rec.active ? !backend.busy : win.activityKind !== "idle" || !dash.schedule.length || win.canStart
-                            onClicked: win.openStatusSecondary()
-                        }
-                    }
                 }
             }
         }
@@ -1032,6 +1006,17 @@ ApplicationWindow {
         ColumnLayout {
             spacing: 15
             PageTitle { label: dash.greeting+(dash.name ? ", "+dash.name.split(" ")[0] : ""); description: dash.today.length+" clases en tu horario de hoy · "+dash.pending.length+" tareas y exámenes pendientes." }
+            Card {
+                visible: !backend.busy && (!dash.name || !dash.schedule.length || cfg.localSummaries === false)
+                Layout.fillWidth: true
+                Section { symbol: "settings"; label: "Completa tu configuración" }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Small { Layout.fillWidth: true; text: [!dash.name ? "Perfil" : "", !dash.schedule.length ? "Horario" : "", cfg.localSummaries === false ? "Proveedor de IA (opcional)" : ""].filter(function(t){return t !== ""}).join(" · ") }
+                    JButton { text: "Abrir asistente"; enabled: win.canEdit && !rec.loading; onClicked: backend.requestSetup() }
+                }
+            }
+
             RowLayout {
                 Layout.fillWidth: true; spacing: 13
                 Card {
@@ -1770,10 +1755,22 @@ ApplicationWindow {
                 Small { Layout.fillWidth: true; visible: !win.desktopPrefs.loginSupported; text: "No se puede configurar el inicio automático en este sistema." }
                 Separator {}
                 RowLayout {
+                    JButton { text: "Abrir asistente de configuración"; enabled: win.canEdit && !rec.loading; onClicked: backend.requestSetup() }
                     JButton { text: "Buscar actualizaciones"; enabled: !backend.busy; onClicked: backend.checkUpdates() }
                     JButton { text: "GitHub"; symbol: "github"; onClicked: Qt.openUrlExternally("https://github.com/ganxxhy/class-transcripter") }
                     JButton { text: "Salir de Estudio"; danger: true; onClicked: quitDialog.open() }
                 }
+            }
+            Card {
+                Layout.fillWidth: true
+                Section { symbol: "settings"; label: "Actualizaciones" }
+                DesktopSwitch { preference: "checkUpdates"; text: "Comprobar actualizaciones automáticamente"; checked: !!win.desktopPrefs.checkUpdates; enabled: !backend.busy }
+                Small { Layout.fillWidth: true; text: "Al iniciar y cada seis horas. Las builds de prueba no se actualizan." }
+                DesktopSwitch { preference: "update"; text: "Notificar nuevas versiones"; checked: !!win.desktopPrefs.categories.update; enabled: !backend.busy && !!win.desktopPrefs.notifications }
+                DesktopSwitch { preference: "downloadUpdates"; text: "Descargar actualizaciones automáticamente"; checked: !!win.desktopPrefs.downloadUpdates; enabled: !backend.busy && !!win.desktopPrefs.checkUpdates }
+                Small { Layout.fillWidth: true; text: "La instalación requiere confirmación y que Estudio no tenga trabajos pendientes." }
+                Small { Layout.fillWidth: true; visible: !!win.desktopPrefs.updateStatus; text: win.desktopPrefs.updateStatus || "" }
+                JButton { text: "Buscar / instalar actualización"; enabled: !backend.busy; onClicked: backend.checkUpdates() }
             }
             Card {
                 id: notificationCard
@@ -1782,7 +1779,7 @@ ApplicationWindow {
                 DesktopSwitch { preference: "notifications"; text: "Activar notificaciones del sistema"; checked: !!win.desktopPrefs.notifications; enabled: !backend.busy }
                 Small { Layout.fillWidth: true; text: !win.desktopPrefs.notificationChecked ? "La disponibilidad depende del servicio de notificaciones del escritorio." : win.desktopPrefs.notificationAvailable ? "Servicio de notificaciones disponible." : "No se ha podido contactar con el servicio de notificaciones. Los avisos internos y el registro siguen disponibles." }
                 Repeater {
-                    model: [{key:"recording",label:"Inicio y fin de grabación"},{key:"transcription",label:"Transcripciones completadas"},{key:"summary",label:"Resúmenes disponibles"},{key:"upcoming",label:"Próximas clases (5 minutos antes)"},{key:"error",label:"Errores importantes"},{key:"warning",label:"Advertencias técnicas"},{key:"update",label:"Actualizaciones disponibles"}]
+                    model: [{key:"recording",label:"Inicio y fin de grabación"},{key:"transcription",label:"Transcripciones completadas"},{key:"summary",label:"Resúmenes disponibles"},{key:"upcoming",label:"Próximas clases (5 minutos antes)"},{key:"error",label:"Errores importantes"},{key:"warning",label:"Advertencias técnicas"}]
                     DesktopSwitch {
                         required property var modelData
                         preference: modelData.key; text: modelData.label
@@ -2014,21 +2011,6 @@ ApplicationWindow {
             Small { text: "Termina cualquier grabación, transcripción o resumen antes de actualizar."; Layout.fillWidth: true }
         }
         onAccepted: backend.requestUpdate()
-    }
-    JDialog {
-        id: welcomeDialog
-        title: "Te damos la bienvenida a Estudio"
-        modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(640,win.width-40)
-        standardButtons: Dialog.Ok
-        contentItem: ColumnLayout {
-            spacing: 10
-            Body { text: "Configura tu perfil, las asignaturas y el horario, selecciona el micrófono y, si quieres, conecta un proveedor de IA. Puedes hacerlo desde la misma ventana."; Layout.fillWidth: true }
-            Body { text: "Antes de grabar, asegúrate de contar con permiso del profesorado y cumplir las normas de tu universidad. El audio se procesa localmente. Los resúmenes automáticos están desactivados de forma predeterminada."; Layout.fillWidth: true }
-            JButton { text: "Configurar perfil"; primary: true; Layout.fillWidth: true; onClicked: { welcomeDialog.close(); win.openSettings("profile") } }
-            JButton { text: "Configurar asignaturas y horario"; Layout.fillWidth: true; onClicked: { welcomeDialog.close(); win.navigate("Horario") } }
-            JButton { text: "Elegir micrófono"; Layout.fillWidth: true; onClicked: { welcomeDialog.close(); win.navigate("Grabaciones") } }
-            JButton { text: "Configurar proveedor de IA"; Layout.fillWidth: true; onClicked: { welcomeDialog.close(); win.openSettings("ai") } }
-        }
     }
     JDialog {
         id: importDialog

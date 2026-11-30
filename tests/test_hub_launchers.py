@@ -56,12 +56,14 @@ class HubLauncherTests(unittest.TestCase):
 
     def test_windows_shortcut_contract(self):
         installer = (ROOT / "packaging" / "instalador.iss").read_text(encoding="utf-8")
-        icons = installer.split("[Icons]", 1)[1].split("[Registry]", 1)[0]
+        icons = installer.split("[Icons]", 1)[1].split("[Run]", 1)[0]
         self.assertNotIn("Estudio Hub", icons)
         self.assertNotIn('Parameters: "--hub"', icons)
         self.assertIn(r'{userprograms}\Estudio Hub.lnk', installer)
         self.assertIn(r'{userdesktop}\Estudio Hub.lnk', installer)
         self.assertEqual(requested_page(["--hub"]), "Clases")
+        self.assertNotIn('Tasks: inicio', installer)
+        self.assertIn('Parameters: "--quitar-inicio"', installer)
 
 
 if __name__ == "__main__":
