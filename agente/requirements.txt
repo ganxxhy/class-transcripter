@@ -1,4 +1,4 @@
-faster-whisper>=1.1
+faster-whisper>=1.2  # explicit anonymous model downloads (use_auth_token=False)
 sounddevice>=0.4.6
 numpy<2.6  # the optional OpenVINO runtime (2026.4.1) requires numpy<2.6
 anthropic>=2.13

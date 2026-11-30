@@ -122,7 +122,7 @@ def download_openvino_model(directory, settings=None, log=print, downloader=_sna
             target, ProgressReporter(MODEL_BYTES, log, "el modelo de voz"), stop), daemon=True)
         watcher.start()
         try:
-            downloader(repo_id=REPO, revision=REVISION, local_dir=str(target))
+            downloader(repo_id=REPO, revision=REVISION, local_dir=str(target), token=False)
         finally:
             stop.set()
             watcher.join()

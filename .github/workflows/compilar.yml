@@ -58,6 +58,7 @@ jobs:
           python tests/test_horario.py
           python tests/test_linux.py
           python tests/test_resumen.py
+          python tests/test_whisper_download_auth.py
           python tests/test_chatgpt.py
           python tests/test_local_panel.py
           python tests/test_hub_launchers.py
@@ -128,6 +129,7 @@ jobs:
         run: |
           python tests/test_horario.py
           python tests/test_resumen.py
+          python tests/test_whisper_download_auth.py
           python tests/test_chatgpt.py
           python tests/test_local_panel.py
           python tests/test_hub_launchers.py
@@ -299,6 +301,7 @@ jobs:
           python tests/test_horario.py
           python tests/test_linux.py
           python tests/test_resumen.py
+          python tests/test_whisper_download_auth.py
           python tests/test_chatgpt.py
           python tests/test_local_panel.py
           python tests/test_hub_launchers.py

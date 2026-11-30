@@ -65,6 +65,8 @@ class RecordingEngine:
         self._stream = None
         self._wav = None
         self.cargando_modelo = False
+        self.model_load_failed = False
+        self.transcription_failed = False
         self.microfono_actual = ""
 
     # ---------- modelo ----------
@@ -73,7 +75,9 @@ class RecordingEngine:
             self.cargando_modelo = True
             try:
                 self.transcriptor.cargar()
+                self.model_load_failed = False
             except Exception as e:
+                self.model_load_failed = True
                 self.log(f"Error cargando el modelo de voz: {e}")
             finally:
                 self.cargando_modelo = False
@@ -89,6 +93,7 @@ class RecordingEngine:
         self.modo, self.asig_manual = modo, asignatura
         self._capture_stopped.clear()
         self._abrir_stream(self.cfg["ajustes"].get("microfono"))
+        self.transcription_failed = False
         self.activo = True
         self._hilo_trans = threading.Thread(target=self._bucle_transcripcion, daemon=True)
         self._hilo_trans.start()
@@ -288,6 +293,7 @@ class RecordingEngine:
                 segs = self.transcriptor.transcribir(audio, offset)
             except Exception as e:
                 failed_classes.add(cid)
+                self.transcription_failed = True
                 self.log(f"Error transcribiendo: {e}")
                 continue
             # Si se acumulan más de ~4 min de audio sin transcribir, el modelo es demasiado lento aquí
