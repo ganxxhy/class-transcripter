@@ -104,6 +104,153 @@ def transcription_segments(record):
     return result
 
 
+def task_date_bucket(value, today):
+    """Classify dates relative to the local calendar, without assuming completion."""
+    try:
+        due = date.fromisoformat(value)
+    except (ValueError, TypeError):
+        return "undated"
+    delta = (due - today).days
+    return "past" if delta < 0 else "today" if delta == 0 else "week" if delta < 7 else "later"
+
+
+def task_groups(tasks, subjects):
+    """Keep every task, including records without a current subject, in one group."""
+    groups = {"subject:" + s["id"]: {"key": "subject:" + s["id"],
+              "name": s["name"], "color": s["color"], "tasks": [], "exams": []}
+              for s in subjects}
+    for item in tasks:
+        sid = item.get("subjectId") or ""
+        key = "subject:" + sid
+        if key not in groups:
+            groups[key] = {"key": key, "name": item["subject"] + " (sin asignatura actual)" if sid else "Sin asignatura",
+                           "color": item["color"], "tasks": [], "exams": []}
+        groups[key]["exams" if item["type"] == "examen" else "tasks"].append(item)
+    return sorted(groups.values(), key=lambda g: (g["key"] == "subject:", normalized(g["name"]), g["key"]))
+
+
+STATISTICS_RANGES = ("7d", "28d", "90d", "all")
+
+
+def statistics_range(cfg):
+    value = cfg.get("ajustes", {}).get("jornada_statistics_range", "28d")
+    return value if value in STATISTICS_RANGES else "28d"
+
+
+def save_statistics_range(cfg, value):
+    if value not in STATISTICS_RANGES:
+        raise ValueError("Elige un periodo de estadísticas válido.")
+    settings = cfg.setdefault("ajustes", {})
+    settings["jornada_statistics_range"] = value
+    settings.pop("jornada_statistics_view", None)
+
+
+def statistics_overview(classes, today, selected):
+    """One date window for chart, KPIs and subject distribution.
+
+    Historic dates use the stored class date, not the current timetable.
+    Buckets are calendar weeks/months (partial at the window boundaries).
+    """
+    dated = []
+    for entry in classes:
+        try:
+            day = date.fromisoformat(entry["date"])
+        except (ValueError, TypeError, KeyError):
+            continue
+        if day <= today:
+            dated.append((day, entry))
+    length = {"7d": 7, "28d": 28, "90d": 90}.get(selected)
+    start = today - timedelta(days=length-1) if length else min((d for d, _ in dated), default=today)
+    rows = [(d, e) for d, e in dated if d >= start]
+    grain = "day" if selected == "7d" else "week" if length else "month"
+    if not length and (today.year-start.year)*12+today.month-start.month >= 24:
+        grain = "year"
+    def seconds(entry):
+        return max(0, entry["seconds"])
+    total = sum(seconds(e) for _, e in rows)
+    def period_total(first, last):
+        return sum(seconds(e) for d,e in dated if first <= d <= last)
+    buckets = []
+    cursor = start
+    while cursor <= today:
+        if grain == "day":
+            next_day = cursor + timedelta(days=1)
+            label = cursor.strftime("%d/%m")
+        elif grain == "week":
+            next_day = cursor + timedelta(days=7-cursor.weekday())
+            label = cursor.strftime("%d/%m")
+        elif grain == "month":
+            next_day = date(cursor.year + (cursor.month == 12), cursor.month % 12 + 1, 1)
+            label = MONTHS[cursor.month-1][:3] + " " + str(cursor.year)[-2:]
+        else:
+            next_day = date(cursor.year+1, 1, 1)
+            label = str(cursor.year)
+        last = min(today, next_day-timedelta(days=1))
+        buckets.append({"start": cursor, "end": last, "label": label, "seconds": 0, "classes": 0})
+        cursor = next_day
+    # Assign in O(n log b) rather than scanning history separately per bucket.
+    from bisect import bisect_right
+    boundaries = [b["start"] for b in buckets]
+    subjects, active = {}, {}
+    for day, entry in rows:
+        secs = seconds(entry)
+        b = buckets[bisect_right(boundaries, day)-1]
+        b["seconds"] += secs
+        b["classes"] += 1
+        if secs:
+            active[day] = active.get(day, 0) + secs
+        key = entry["subjectId"] or ""
+        g = subjects.setdefault(key, {"id": key, "name": entry["subject"], "color": entry["color"], "seconds": 0, "classes": 0})
+        g["seconds"] += secs
+        g["classes"] += 1
+    for b in buckets:
+        first, last = b.pop("start"), b.pop("end")
+        b["date"] = first.isoformat()
+        b["detail"] = first.strftime("%d/%m/%Y") if first == last else first.strftime("%d/%m/%Y") + " – " + last.strftime("%d/%m/%Y")
+        b["duration"] = duration(b["seconds"])
+    ranked = sorted(subjects.values(), key=lambda x: (-x["seconds"], normalized(x["name"]), x["id"]))
+    for g in ranked:
+        g["duration"] = duration(g["seconds"])
+        g["percent"] = g["seconds"]*100/total if total else 0
+    peak = max(active, key=lambda d: (active[d], d)) if active else None
+    previous = period_total(start-timedelta(days=length), start-timedelta(days=1)) if length else None
+    week_start = today-timedelta(days=today.weekday())
+    month_start = today.replace(day=1)
+    return {"totalSeconds": total, "duration": duration(total), "classCount": len(rows),
+            "readyCount": sum(e["ready"] for _,e in rows), "activeDays": len(active),
+            "average": duration(total/len(active)) if active else "", "grain": grain,
+            "buckets": buckets, "subjects": ranked, "start": start.isoformat(), "end": today.isoformat(),
+            "previousDuration": duration(previous) if previous is not None else "",
+            "previousPercent": round((total-previous)*100/previous) if previous else None,
+            "bestDay": peak.strftime("%d/%m/%Y") if peak else "", "bestDuration": duration(active[peak]) if peak else "",
+            "weekDuration": duration(period_total(week_start,today)), "monthDuration": duration(period_total(month_start,today)),
+            "missingDateCount": len(classes)-len(dated)}
+
+
+def daily_statistics(classes, today):
+    """Use the same transcribed durations as the weekly overview."""
+    days = [(today - timedelta(days=i)).isoformat() for i in range(27, -1, -1)]
+    totals = dict.fromkeys(days, 0)
+    subjects = {}
+    for entry in classes:
+        if entry["date"] not in totals:
+            continue
+        seconds = max(0, entry["seconds"])
+        totals[entry["date"]] += seconds
+        if not seconds:
+            continue
+        sid = entry["subjectId"] or ""
+        group = subjects.setdefault(sid, {"id": sid, "name": entry["subject"],
+                                         "color": entry["color"], "seconds": 0})
+        group["seconds"] += seconds
+    daily = [{"date": day, "label": date.fromisoformat(day).strftime("%d/%m"),
+              "seconds": totals[day], "duration": duration(totals[day])} for day in days]
+    ranked = sorted(subjects.values(), key=lambda item: (-item["seconds"], normalized(item["name"]), item["id"]))
+    for item in ranked:
+        item["duration"] = duration(item["seconds"])
+    return daily, ranked
+
+
 def dashboard(cfg, records, completed, now=None, *, zone="", capturing_id=None):
     now = now or datetime.now().astimezone()
     today = now.date().isoformat()
@@ -127,7 +274,8 @@ def dashboard(cfg, records, completed, now=None, *, zone="", capturing_id=None):
                 continue
             key = f"{record['id']}~{i}"
             tasks.append({"key": key, "classId": record["id"], "title": item["titulo"], "detail": item.get("detalle") or "", "date": item.get("fecha_iso") or "",
-                          "type": item.get("tipo", "aviso"), "label": TYPES.get(item.get("tipo"), "Aviso"), "subject": entry["subject"], "color": entry["color"], "done": key in completed})
+                          "dateBucket": task_date_bucket(item.get("fecha_iso"), now.date()),
+                          "type": item.get("tipo", "aviso"), "label": TYPES.get(item.get("tipo"), "Aviso"), "subject": entry["subject"], "subjectId": entry["subjectId"], "color": entry["color"], "done": key in completed})
     classes.sort(key=lambda c: c["id"], reverse=True)
     tasks.sort(key=lambda t: (t["done"], t["date"] or "9999", t["title"].lower()))
     for i, slot in enumerate(cfg["horario"]):
@@ -179,29 +327,73 @@ def dashboard(cfg, records, completed, now=None, *, zone="", capturing_id=None):
         end = start + timedelta(days=7)
         secs = sum(c["seconds"] for c in classes if start.isoformat() <= c["date"] < end.isoformat())
         stats.append({"label": start.strftime("%d/%m"), "seconds": secs, "duration": duration(secs)})
+    daily, by_subject = daily_statistics(classes, now.date())
+    scheduled_seconds = sum((h["endMin"] - h["startMin"]) * 60 for h in schedule)
     pending = [t for t in tasks if not t["done"] and t["type"] in ("examen", "trabajo", "entrega")]
+    # Subject cards and their detail page share one set of metrics. The
+    # chronological class list remains intact, including orphaned records.
+    for subject in subjects:
+        sid = subject["id"]
+        matching = [c for c in classes if c["subjectId"] == sid]
+        following = [c for c in candidates if c[2]["subjectId"] == sid]
+        subject["classCount"] = len(matching)
+        subject["readyCount"] = sum(c["ready"] for c in matching)
+        subject["duration"] = duration(sum(c["seconds"] for c in matching))
+        subject["pendingCount"] = sum(t["subjectId"] == sid and t["type"] != "examen" for t in pending)
+        subject["examCount"] = sum(t["subjectId"] == sid and t["type"] == "examen" for t in pending)
+        subject["nextClass"] = {}
+        if following:
+            delta, _, slot = min(following, key=lambda x: (x[0], x[1]))
+            subject["nextClass"] = {**slot, "date": (now.date() + timedelta(days=delta)).isoformat(),
+                                    "dayText": "Hoy" if delta == 0 else "Mañana" if delta == 1 else slot["dayLabel"]}
     return {"name": (cfg.get("perfil") or {}).get("nombre", ""), "studies": (cfg.get("perfil") or {}).get("estudios", ""), "subjects": subjects,
-            "classes": classes, "tasks": tasks, "pending": pending, "today": today_slots, "schedule": schedule, "current": current or {}, "upcoming": upcoming or {}, "nextClass": next_class,
+            "classes": classes, "tasks": tasks, "taskGroups": task_groups(tasks, subjects), "pending": pending, "today": today_slots, "schedule": schedule, "current": current or {}, "upcoming": upcoming or {}, "nextClass": next_class,
             "greeting": "Buenos días" if now.hour < 13 else "Buenas tardes" if now.hour < 21 else "Buenas noches", "dateLabel": f"{DAY_LABELS[now.weekday()]}, {now.day} de {MONTHS[now.month-1]}",
             "appearance": preferences(cfg), "autoSummaries": automatic_summaries(cfg), "sky": sky_state(now, cfg.get("ajustes", {}).get("jornada_sky_city", "auto"), zone, cfg.get("ajustes", {}).get("jornada_sky_ip"), preferences(cfg)["weatherMode"]), "timeLabel": now.strftime("%H:%M"), "nowMin": now_min, "todayIndex": now.weekday(), "stats": stats, "totalDuration": duration(recorded),
-            "readyCount": sum(c["ready"] for c in classes), "weekDuration": stats[-1]["duration"]}
+            "readyCount": sum(c["ready"] for c in classes), "weekDuration": stats[-1]["duration"],
+            "statisticsRange": statistics_range(cfg), "statisticsOverview": statistics_overview(classes, now.date(), statistics_range(cfg)),
+            "dailyStats": daily, "subjectStats": by_subject,
+            "plannedWeekDuration": duration(scheduled_seconds), "plannedWeekSeconds": scheduled_seconds,
+            "withoutSummaryCount": sum(not c["active"] and not c["transcribing"] and not c["ready"] and c["status"] != "Sin texto" for c in classes)}
+
+
+def _summary_blocks(record):
+    """Use the stored summary schema, not headings parsed out of prose."""
+    summary = record.get("resumen") or {}
+    if not summary.get("resumen"):
+        return []
+    blocks = [("summary", "Resumen de la clase", "doc", summary["resumen"])]
+    if summary.get("puntos_clave"):
+        blocks.append(("keyPoints", "Puntos clave", "list", "\n".join(f"- {p}" for p in summary["puntos_clave"])))
+    if summary.get("conceptos"):
+        blocks.append(("concepts", "Conceptos", "book", "\n".join(f"- **{p.get('termino', '')}**: {p.get('explicacion', '')}" for p in summary["conceptos"] if isinstance(p, dict))))
+    if summary.get("tareas"):
+        blocks.append(("tasks", "Tareas", "check", "\n".join(f"- {p}" for p in summary["tareas"])))
+    if summary.get("destacados"):
+        blocks.append(("highlights", "Destacados", "calendar", "\n".join(f"- {p.get('titulo', '')} · {p.get('fecha_iso') or 'Sin fecha'} — {p.get('detalle', '')}" for p in summary["destacados"] if isinstance(p, dict))))
+    return blocks
 
 
 def class_document(record):
+    blocks = _summary_blocks(record)
+    if not blocks:
+        return ""
     summary = record.get("resumen") or {}
     title = summary.get("titulo") or record.get("nombre_asignatura") or "Clase"
     lines = [f"# {title}", "", f"{record.get('nombre_asignatura', '')} · {record.get('fecha', '')}", ""]
-    if summary.get("resumen"):
-        lines += [summary["resumen"], ""]
-    if summary.get("puntos_clave"):
-        lines += ["## Puntos clave", ""] + [f"- {p}" for p in summary["puntos_clave"]] + [""]
-    if summary.get("conceptos"):
-        lines += ["## Conceptos", ""] + [f"- **{p.get('termino', '')}**: {p.get('explicacion', '')}" for p in summary["conceptos"] if isinstance(p, dict)] + [""]
-    if summary.get("tareas"):
-        lines += ["## Tareas", ""] + [f"- {p}" for p in summary["tareas"]] + [""]
-    if summary.get("destacados"):
-        lines += ["## Destacados", ""] + [f"- {p.get('titulo', '')} · {p.get('fecha_iso') or 'Sin fecha'} — {p.get('detalle', '')}" for p in summary["destacados"] if isinstance(p, dict)] + [""]
-    return "\n".join(lines).strip() if summary.get("resumen") else ""
+    for key, label, _, body in blocks:
+        if key != "summary":
+            lines += [f"## {label}", ""]
+        if body:
+            lines.append(body)
+        lines.append("")
+    return "\n".join(lines).strip()
+
+
+def summary_sections(record):
+    """Independent, escaped reading cards; the complete export stays unchanged."""
+    return [{"key": key, "label": label, "icon": icon, "html": printable_html(body)}
+            for key, label, icon, body in _summary_blocks(record) if body.strip()]
 
 
 def transcription_text(record):

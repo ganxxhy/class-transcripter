@@ -136,21 +136,23 @@ def scroll_accent(accent, sky, fallback):
     """Keep the accent hue, adjusting its tone only for visibility over the sky.
 
     Use a conservative channel bound for the full gradient and its translucent
-    accent-tinted track (maximum opacity 14%).
+    sky-ink-tinted track (maximum opacity 30%).
     """
     stops = [sky.get(key, fallback["sidebar"]) for key in ("top", "middle", "bottom")]
     dark = bool(sky.get("dark", fallback["dark"]))
     target = sky.get("ink", fallback["ink"])
     rgb = _rgb(accent)
+    track_ink = _rgb(target)
+    target = "#FFFFFF" if dark else "#000000"
     goal = _rgb(target)
     channels = [tuple(c) for c in map(_rgb, stops)]
-    channels += [tuple(a * .86 + b * .14 for a, b in zip(c, rgb)) for c in channels]
+    channels += [tuple(a * .70 + b * .30 for a, b in zip(c, track_ink)) for c in channels]
     bound = _luminance(tuple((max if dark else min)(c) for c in zip(*channels)))
     for step in range(101):
         candidate = _hex(tuple(a + (b - a) * step / 100 for a, b in zip(rgb, goal)))
         foreground = _luminance(_rgb(candidate))
         ratio = (max(foreground, bound) + .05) / (min(foreground, bound) + .05)
-        if ratio >= 3.05 and (foreground > bound if dark else foreground < bound):
+        if ratio >= 3.25 and (foreground > bound if dark else foreground < bound):
             return candidate
     return target
 
@@ -158,13 +160,23 @@ def scroll_accent(accent, sky, fallback):
 def palette(prefs, system_dark, system_accent, sky):
     dark = prefs["theme"] == "dark" or (prefs["theme"] == "system" and system_dark) or (prefs["theme"] == "sky" and bool(sky.get("dark")))
     if dark:
-        base = {"ink": "#F2F5FA", "muted": "#B4C4D8", "surface": "#18253A", "paper": "#111D30",
+        base = {"ink": "#F2F5FA", "muted": "#D6E0EE", "surface": "#18253A", "paper": "#111D30",
                 "sidebar": "#152237", "line": "#33455E", "border": "#50627A", "hover": "#253750",
-                "disabled": "#273448", "danger": "#FF9B9E", "teal": "#6AC7BC"}
+                "disabled": "#273448", "danger": "#FFB5B8", "teal": "#6AC7BC",
+                "secondary": "#394B63", "disclosure": "#101B2D",
+                "secondaryHover": "#3D4F68", "secondaryPressed": "#40536D",
+                "control": "#3B4D65", "controlHover": "#3E5069", "controlPressed": "#40536D",
+                "quickAction": "#40536D", "quickActionHover": "#435872",
+                "quickActionPressed": "#475C78", "switchOff": "#748398"}
     else:
-        base = {"ink": "#0D2340", "muted": "#54657B", "surface": "#FFFFFF", "paper": "#F5F9FE",
-                "sidebar": "#F0F5FC", "line": "#E1EAF4", "border": "#CBD6E3", "hover": "#E9F1FC",
-                "disabled": "#E5EAF1", "danger": "#B42334", "teal": "#0E9F8E"}
+        base = {"ink": "#0D2340", "muted": "#354760", "surface": "#FFFFFF", "paper": "#F5F9FE",
+                "sidebar": "#F0F5FC", "line": "#E1EAF4", "border": "#BFCDDE", "hover": "#E9F1FC",
+                "disabled": "#E5EAF1", "danger": "#A21F31", "teal": "#0E9F8E",
+                "secondary": "#EAF1F9", "disclosure": "#C6D6E7",
+                "secondaryHover": "#E0EAF5", "secondaryPressed": "#D6E4F2",
+                "control": "#E4EDF9", "controlHover": "#DCE7F4", "controlPressed": "#D3E2F2",
+                "quickAction": "#D0DEF0", "quickActionHover": "#C8D9EE",
+                "quickActionPressed": "#BFD3EB", "switchOff": "#748398"}
     solar_alt = sky.get("altitude", 20)
     system_available = isinstance(system_accent, str) and bool(re.fullmatch(r"#[0-9a-fA-F]{6}", system_accent))
     effective_accent = prefs["accent"] if prefs["accent"] != "system" or system_available else "solar"
@@ -203,5 +215,24 @@ def palette(prefs, system_dark, system_accent, sky):
         if all(contrast(candidate,bg) >= 4.5 for bg in backgrounds):
             base["accentInk"] = candidate
             break
+    # Icons and keyboard focus on interactive fills need their own safe ink.
+    # The chosen accent itself and the primary button are unchanged.
+    control_fills = [base[k] for k in ("surface", "secondary", "secondaryHover",
+                                     "secondaryPressed", "disclosure", "control",
+                                     "controlHover", "controlPressed", "disabled",
+                                     "quickAction", "quickActionHover", "quickActionPressed")]
+    for step in range(101):
+        candidate = _hex(tuple(a + (b-a)*step/100 for a,b in zip(_rgb(base["accentInk"]),target_rgb)))
+        if all(contrast(candidate, bg) >= 4.5 for bg in control_fills):
+            base["controlAccentInk"] = candidate
+            break
+    else:
+        base["controlAccentInk"] = target
+    selected_mix = .22 if dark else .13
+    base["selected"] = _hex(tuple(a + (b-a)*selected_mix for a,b in zip(fill, _rgb(raw))))
+    base["selectedInk"] = _accessible(base["accentInk"], base["selected"], target)
+    base["scrollTrackInk"] = sky.get("ink", base["ink"])
+    base["scrollTrackOpacity"] = .24
+    base["scrollTrackActiveOpacity"] = .30
     base["scrollAccent"] = scroll_accent(raw, sky, base)
     return base

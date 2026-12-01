@@ -103,9 +103,19 @@ def prepare_model(name, report, log, *, recheck=False):
     repo = MODEL_REPOSITORIES.get(name, name)
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
         raise ValueError(f"Modelo Whisper no reconocido: {name}")
+    from .model_storage import current_cache
+    from .file_lock import try_file_lock
+    root = current_cache(create=True)
+    with try_file_lock(str(root / ".estudio-maintenance.lock")) as acquired:
+        if not acquired:
+            raise RuntimeError("Hay otra operación de modelos en curso.")
+        return _prepare_repo(name, repo, report, log, recheck, root)
+
+
+def _prepare_repo(name, repo, report, log, recheck, root):
     from huggingface_hub import HfApi, hf_hub_download, snapshot_download
     try:
-        cached = Path(snapshot_download(repo, local_files_only=True, token=False, allow_patterns=PATTERNS))
+        cached = Path(snapshot_download(repo, cache_dir=str(root), local_files_only=True, token=False, allow_patterns=PATTERNS))
     except Exception:
         cached = None
     if cached is not None and not recheck and not missing_files(cached):
@@ -114,7 +124,7 @@ def prepare_model(name, report, log, *, recheck=False):
     report("checking", f"Consultando {name}…", None)
     # Resolve the current branch through the official cache API, which maintains refs/main.
     # Only the small configuration file is requested at this stage.
-    directory = Path(snapshot_download(repo, token=False, allow_patterns=["config.json"]))
+    directory = Path(snapshot_download(repo, cache_dir=str(root), token=False, allow_patterns=["config.json"]))
     info = HfApi().model_info(repo, revision=directory.name, files_metadata=True, token=False)
     if not info.sha or info.sha != directory.name:
         raise RuntimeError("Hugging Face no devolvió una revisión coherente del modelo.")
@@ -133,7 +143,7 @@ def prepare_model(name, report, log, *, recheck=False):
         broken = directory is not None and os.path.lexists(directory / filename)
         report("downloading", f"{filename} ({index}/{len(ordered)})", None)
         log(f"Descargando archivo de Whisper: {filename} ({index}/{len(ordered)})")
-        kwargs = dict(repo_id=repo, filename=filename, revision=info.sha, token=False,
+        kwargs = dict(repo_id=repo, cache_dir=str(root), filename=filename, revision=info.sha, token=False,
                       tqdm_class=progress_class(report, filename, index, len(ordered)))
         if broken:
             log(f"Reparando archivo de Whisper incompleto o inaccesible: {filename}")

@@ -21,11 +21,6 @@ Rectangle {
     property bool primaryEnabled: true
     property bool secondaryEnabled: true
     property bool secondaryDanger: false
-    readonly property color selectedColor: {
-        var a = Qt.color(paletteData.surface), b = Qt.color(paletteData.accent)
-        var t = paletteData.dark ? .22 : .13
-        return Qt.rgba(a.r+(b.r-a.r)*t, a.g+(b.g-a.g)*t, a.b+(b.b-a.b)*t, 1)
-    }
     readonly property bool showDetails: quick && (kind === "idle" || kind === "auto")
     signal primaryRequested()
     signal secondaryRequested()
@@ -46,7 +41,7 @@ Rectangle {
         property bool primary: false
         property bool subtle: false
         property bool danger: false
-        readonly property color buttonFill: !enabled ? panel.paletteData.disabled : primary ? (down ? panel.paletteData.accentPressed : hovered ? panel.paletteData.accentHover : panel.paletteData.accent) : down ? panel.selectedColor : hovered ? panel.paletteData.hover : subtle ? "transparent" : panel.paletteData.paper
+        readonly property color buttonFill: !enabled ? panel.paletteData.disabled : primary ? (down ? panel.paletteData.accentPressed : hovered ? panel.paletteData.accentHover : panel.paletteData.accent) : down ? panel.paletteData.secondaryPressed : hovered ? panel.paletteData.secondaryHover : subtle ? "transparent" : panel.paletteData.secondary
         readonly property color buttonInk: !enabled ? panel.paletteData.muted : primary ? panel.paletteData.onAccent : danger ? panel.paletteData.danger : panel.paletteData.ink
         font.family: panel.uiFamily
         font.pixelSize: 13
@@ -63,7 +58,7 @@ Rectangle {
         }
         background: Rectangle {
             radius: 11; color: action.buttonFill
-            border.color: action.visualFocus ? panel.paletteData.accentInk : "transparent"
+            border.color: action.visualFocus ? panel.paletteData.controlAccentInk : "transparent"
             border.width: action.visualFocus ? 2 : 0
         }
     }

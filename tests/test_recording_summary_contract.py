@@ -44,6 +44,28 @@ class RecordingSummaryContractTests(unittest.TestCase):
                 repository.actualizar.assert_not_called()
             self.assertFalse(any("Error cerrando clase" in line for line in logs), logs)
 
+    def test_live_transcript_keeps_all_persisted_fragments_and_class_identity(self):
+        repository = Mock()
+        transcriber = Mock()
+        transcriber.transcribir.side_effect = lambda audio, offset: [{"ini": offset, "fin": offset+1, "texto": str(offset)}]
+        cfg = {"ajustes": {}}
+        with patch.object(bootstrap, "cargar", return_value=cfg), patch.object(bootstrap, "build_transcriber", return_value=transcriber):
+            engine = bootstrap.build_motor(log=lambda _: None, repository=repository)
+        engine._reset_live_transcript("current", "Matemáticas")
+        for n in range(80):
+            engine.cola_trans.put(("frag", "current", None, n))
+        engine.cola_trans.put(("frag", "previous", None, 100))
+        engine.cola_trans.put(("fin",))
+        with patch.object(engine, "guardar_estado"):
+            engine._bucle_transcripcion()
+        cid, subject, segments = engine.live_transcript()
+        self.assertEqual((cid, subject), ("current", "Matemáticas"))
+        self.assertEqual([s["ini"] for s in segments], list(range(80)))
+        self.assertEqual(repository.anadir_segmentos.call_count, 81)
+        engine._reset_live_transcript("next", "Web")
+        engine._append_live_segments("current", segments)
+        self.assertEqual(engine.live_transcript(), ("next", "Web", []))
+
     def test_close_schedules_summary_with_same_repository(self):
         self.run_close()
 

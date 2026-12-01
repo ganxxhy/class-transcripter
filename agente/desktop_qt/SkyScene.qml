@@ -55,11 +55,14 @@ Item {
                 readonly property bool lunar: index===1
                 readonly property var position: (lunar ? scene.bodies.moon : scene.bodies.sun) || ({})
                 width: Math.max(32,Math.min(64,scenery.width*.07)); height: width
-                x: (position.x || .5)*scenery.width-width/2
-                y: (position.y || .5)*scenery.height-height/2
+                objectName: lunar ? "moonOrb" : "sunOrb"
+                // Bind to the current ephemeris directly. Animating screen
+                // coordinates also animates initial layout, resize and setup
+                // time jumps, making the orb fly in from outside the window.
+                // Real-time samples move only by the elapsed astronomical time.
+                x: (position.x === undefined ? .5 : position.x)*scenery.width-width/2
+                y: (position.y === undefined ? .5 : position.y)*scenery.height-height/2
                 opacity: Math.max(0,Math.min(1,((position.altitude === undefined ? -90 : position.altitude)+3)/6)) * (1-scene.cover*.86)*scene.visibilityFactor*(lunar ? .85 : .95)
-                Behavior on x { enabled: scene.moving; NumberAnimation { duration: 1200 } }
-                Behavior on y { enabled: scene.moving; NumberAnimation { duration: 1200 } }
                 Behavior on opacity { enabled: scene.moving; NumberAnimation { duration: 800 } }
                 Repeater {
                     model: 5

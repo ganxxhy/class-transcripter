@@ -66,6 +66,17 @@ class TranscriptorFalso:
 
 
 class ContratosTest(unittest.TestCase):
+    def setUp(self):
+        # The legacy module stores its paths at import time. Isolate these
+        # contracts even when another suite has activated SQLite in its profile.
+        from infrastructure.file_lock import FileLock
+        root = self.enterContext(tempfile.TemporaryDirectory())
+        data = os.path.join(root, "datos")
+        self.enterContext(patch.multiple(almacen, RUTA_DATOS=data,
+                                         DIR_CLASES=os.path.join(data, "clases"),
+                                         RUTA_ESTADO=os.path.join(data, "estado.json"),
+                                         _lock=FileLock(os.path.join(data, ".storage.lock"))))
+
     def test_resumen_inyectado(self):
         repo = RepositorioFalso()
         with patch.object(resumen, "cargar", return_value={"ajustes": {}}), \
@@ -142,7 +153,10 @@ class ContratosTest(unittest.TestCase):
                   "cid=sys.argv[1]; "
                   "[(almacen.anadir_segmentos(cid, [{'ini': i, 'fin': i+1, 'texto': 'test'}])) "
                   "for i in range(20)]")
-        processes = [subprocess.Popen([sys.executable, "-c", source, cid]) for _ in range(3)]
+        # Test modules may set the environment after config was imported. Use
+        # the parent's actual storage root, not a later module's environment.
+        env = {**os.environ, "AGENTE_CLASES_DATOS": os.path.dirname(almacen.RUTA_DATOS)}
+        processes = [subprocess.Popen([sys.executable, "-c", source, cid], env=env) for _ in range(3)]
         try:
             for process in processes:
                 self.assertEqual(process.wait(timeout=60), 0)

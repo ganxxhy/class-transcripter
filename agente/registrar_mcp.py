@@ -1,13 +1,15 @@
 """Añade el servidor MCP "agente_clases" a la configuración de la app de escritorio de Claude,
 para que el hub "Mis clases" pueda leer las clases de este ordenador.
 
-Se usa desde el instalador (AgenteClases.exe --registrar-mcp) o a mano (python registrar_mcp.py).
+Optional integration; registration is only performed on explicit request.
 """
 import glob
 import json
 import os
 import shutil
 import sys
+import tempfile
+from pathlib import Path
 
 RAIZ = os.path.dirname(os.path.abspath(__file__))
 
@@ -50,36 +52,69 @@ def configs_claude():
     return candidatas
 
 
+def _read_config(path):
+    if not path.exists():
+        return {}
+    with path.open(encoding="utf-8-sig") as handle:
+        cfg = json.load(handle)
+    if not isinstance(cfg, dict) or not isinstance(cfg.get("mcpServers", {}), dict):
+        raise ValueError("Invalid Claude configuration")
+    return cfg
+
+
+def status():
+    """Read actual registration instead of assuming that a preference was applied."""
+    available = registered = matching = invalid = 0
+    for path in dict.fromkeys(Path(p) for p in configs_claude()):
+        if not path.parent.is_dir():
+            continue
+        available += 1
+        try:
+            entry = _read_config(path).get("mcpServers", {}).get("agente_clases")
+            if entry is not None:
+                registered += 1
+                matching += entry == entrada()
+        except (OSError, ValueError, TypeError):
+            invalid += 1
+    return {"available": available, "registered": registered, "matching": matching, "invalid": invalid}
+
+
 def registrar(log=print, quitar=False):
-    """Devuelve cuántas configuraciones se han tocado. Con quitar=True lo elimina (desinstalar)."""
-    hechas = 0
-    for ruta in configs_claude():
-        if not os.path.isdir(os.path.dirname(ruta)):
+    """Change only the Estudio server entry; leave invalid files untouched."""
+    changes = 0
+    for path in dict.fromkeys(Path(p) for p in configs_claude()):
+        if not path.parent.is_dir() or (quitar and not path.exists()):
             continue
-        cfg = {}
-        if os.path.exists(ruta):
-            try:
-                with open(ruta, encoding="utf-8") as f:
-                    cfg = json.load(f)
-            except Exception as e:
-                log(f"No toco {ruta}: no es JSON válido ({e})")
-                continue
-            if not quitar:
-                shutil.copy2(ruta, ruta + ".antes-agente-clases")
-        elif quitar:
+        try:
+            cfg = _read_config(path)
+        except (OSError, ValueError, TypeError) as error:
+            log(f"No toco {path}: {error}")
             continue
-        servidores = cfg.setdefault("mcpServers", {})
+        servers = cfg.setdefault("mcpServers", {})
         if quitar:
-            if "agente_clases" not in servidores:
+            if "agente_clases" not in servers:
                 continue
-            servidores.pop("agente_clases")
+            servers.pop("agente_clases")
         else:
-            servidores["agente_clases"] = entrada()
-        with open(ruta, "w", encoding="utf-8") as f:
-            json.dump(cfg, f, ensure_ascii=False, indent=2)
-        log(f"{'Quitado de' if quitar else 'Registrado en'} {ruta}")
-        hechas += 1
-    return hechas
+            entry = entrada()
+            if servers.get("agente_clases") == entry:
+                continue
+            servers["agente_clases"] = entry
+        fd, tmp = tempfile.mkstemp(prefix=".estudio-mcp-", dir=path.parent)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(cfg, handle, ensure_ascii=False, indent=2)
+            if path.exists():
+                backup = path.with_name(path.name + ".antes-agente-clases")
+                if not backup.exists():
+                    shutil.copy2(path, backup)
+                shutil.copymode(path, tmp)
+            os.replace(tmp, path)
+        finally:
+            Path(tmp).unlink(missing_ok=True)
+        log(f"{'Quitado de' if quitar else 'Registrado en'} {path}")
+        changes += 1
+    return changes
 
 
 if __name__ == "__main__":

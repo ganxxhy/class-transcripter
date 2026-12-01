@@ -1,5 +1,6 @@
 """First-run Qt Quick window. Draft edits never start the recording engine."""
 import copy
+import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import sys
@@ -54,6 +55,7 @@ class SetupController(QObject):
         self.future = None
         self._on_worker_result = None
         self.worker_progress = ''
+        self.worker_kind = ''
         self._blocking_job = False
         self.mics_checked = self.hardware_checked = False
         self.mics = []
@@ -65,6 +67,7 @@ class SetupController(QObject):
         self.mic_name = ''
         self.chat_models = []
         self.provider_form = self._provider_form()
+        self.mcp = self._mcp_status()
         self._refresh_theme()
         self.poll = QTimer(self)
         self.poll.setInterval(100)
@@ -77,6 +80,45 @@ class SetupController(QObject):
         self.clock.setInterval(30000)
         self.clock.timeout.connect(self._refresh_theme)
         self.clock.start()
+
+    def _mcp_status(self):
+        isolated = bool(os.environ.get("AGENTE_CLASES_DATOS") or getattr(self.registration, 'isolated', False))
+        if isolated:
+            return {'available': 0, 'registered': 0, 'invalid': 0, 'isolated': True}
+        import registrar_mcp
+        return {**registrar_mcp.status(), 'isolated': False}
+
+    def _apply_mcp(self):
+        if 'jornada_setup_mcp_requested' not in self.a:
+            return
+        desired = self.a['jornada_setup_mcp_requested']
+        if not isinstance(desired, bool):
+            raise ValueError('Preferencia MCP no válida.')
+        status = self._mcp_status()
+        if status['isolated'] or status['invalid'] or (not status['available'] and desired):
+            raise ValueError('No se puede modificar la integración MCP de forma segura. Revisa las opciones de IA.')
+        import registrar_mcp
+        registrar_mcp.registrar(log=lambda *_: None, quitar=not desired)
+        self.mcp = self._mcp_status()
+        if (desired and self.mcp['registered'] != self.mcp['available']) or (not desired and self.mcp['registered']):
+            raise RuntimeError('No se ha podido aplicar la integración MCP.')
+
+    @Slot(bool)
+    def chooseModelLocation(self, reset):
+        if self.existing:
+            self.report('Cambia la ubicación desde Ajustes para poder trasladar los modelos existentes.', True)
+            return
+        try:
+            from infrastructure.model_storage import private_cache
+            selected = '' if reset else QFileDialog.getExistingDirectory(None, 'Carpeta para los modelos de Estudio')
+            if not reset and not selected:
+                return
+            candidate = {**self.a, 'whisper_cache_parent': selected}
+            private_cache(self.config.RUTA_DATOS, candidate)
+            self.a['whisper_cache_parent'] = selected
+            self.report()
+        except Exception as exc:
+            self.report(exc, True)
 
     def _provider_form(self):
         provider = self.a.get('proveedor')
@@ -121,7 +163,10 @@ class SetupController(QObject):
             mic_items.append((selected, str(selected) + (' (no disponible)' if self.mics_checked else '')))
         avatar = profile.avatar_path(self.config.RUTA_DATOS, cfg['perfil'].get('jornada_avatar'))
         return {'step': self.step, 'steps': list(STEPS), 'busy': self.future is not None,
-                'status': self.status, 'error': self.error, 'existing': self.existing,
+                'status': self.status, 'error': self.error, 'existing': self.existing, 'workerKind': self.worker_kind, 'micsChecked': self.mics_checked,
+                'mcp': self.mcp, 'mcpEnabled': self.a.get('jornada_setup_mcp_requested', bool(self.mcp['registered'])),
+                'modelLocation': a.get('whisper_cache_parent', ''),
+                'startMargin': a.get('margen_inicio_min',5), 'breakMargin': a.get('margen_descanso_min',15), 'endMargin': a.get('margen_fin_min',10),
                 'name': cfg['perfil'].get('nombre',''), 'studies': cfg['perfil'].get('estudios',''),
                 'avatar': QUrl.fromLocalFile(str(avatar)).toString() if avatar else '',
                 'subjects': dashboard['subjects'], 'schedule': dashboard['schedule'], 'todayIndex': dashboard['todayIndex'],
@@ -135,7 +180,7 @@ class SetupController(QObject):
                 'theme': visual['theme'], 'accent': visual['accent'], 'panel': visual['statusPanel'],
                 **{key: visual[key] for key in appearance.SKY_DEFAULTS},
                 'city': a.get('jornada_sky_city','auto'), 'cities': choices([('auto','Automática según zona horaria')] + ([('ip','Ubicación por IP guardada')] if a.get('jornada_sky_ip') else []) + [(c,c) for c in sky.CITIES]),
-                'login': self.login, 'loginSupported': self.registration.supported,
+                'login': self.login, 'loginSupported': self.registration.supported, 'loginIsolated': bool(getattr(self.registration, 'isolated', False)),
                 'trayAvailable': QSystemTrayIcon.isSystemTrayAvailable(), 'desktop': prefs}
 
     def report(self, text='', error=False):
@@ -155,6 +200,12 @@ class SetupController(QObject):
                 if key == 'autoListen' and value and not setup_state.valid_schedule(self.cfg):
                     raise ValueError('Configura primero un horario válido.')
                 self.a[{'saveAudio':'guardar_audio','autoListen':'jornada_auto_listen','autoSummaries':'jornada_auto_summaries'}[key]] = value
+            elif key in ('startMargin','breakMargin','endMargin') and type(value) in (int,float) and int(value)==value and 0 <= value <= 120:
+                self.a[{'startMargin':'margen_inicio_min','breakMargin':'margen_descanso_min','endMargin':'margen_fin_min'}[key]] = int(value)
+            elif key == 'mcpEnabled' and isinstance(value,bool):
+                if self.mcp['isolated'] or self.mcp['invalid'] or not self.mcp['available']:
+                    raise ValueError('Integración MCP no disponible.')
+                self.a['jornada_setup_mcp_requested'] = value
             elif key == 'microphone':
                 self.stopMic()
                 self.a['microfono'] = value if value != '' else None
@@ -260,10 +311,11 @@ class SetupController(QObject):
                 self.persist(); self.report('Foto de perfil seleccionada.')
             except Exception as exc: self.report(exc,True)
 
-    def work(self, fn, on_result, *, blocking=False):
+    def work(self, fn, on_result, *, blocking=False, kind=""):
         if self.future is not None or self._closed: return
         self.worker_progress = ''
         self._on_worker_result = on_result
+        self.worker_kind = kind
         self._blocking_job = blocking
         self.future = self.executor.submit(fn)
         self.report('Trabajando…')
@@ -275,6 +327,7 @@ class SetupController(QObject):
             return
         future, self.future = self.future, None
         callback, self._on_worker_result = self._on_worker_result, None
+        self.worker_kind = ""
         self._blocking_job = False
         if self._closed: return
         try:
@@ -290,7 +343,7 @@ class SetupController(QObject):
             selected = self.a.get('microfono')
             if isinstance(selected,int):
                 self.a['microfono'] = next((x['nombre'] for x in devices if x['indice']==selected),selected)
-        self.work(lambda: microfonos(True),apply)
+        self.work(lambda: microfonos(True),apply,kind="mics")
 
     @Slot()
     def testMic(self):
@@ -329,7 +382,7 @@ class SetupController(QObject):
         def apply(result):
             self.vendors,self.vulkan_available,self.vulkan_text = result
             self.hardware_checked = True
-        self.work(detect,apply)
+        self.work(detect,apply,kind="hardware")
 
     @Slot(str)
     def installAcceleration(self,kind):
@@ -364,7 +417,7 @@ class SetupController(QObject):
             if not self.chat.status().get('connected'): self.chat.sign_in('')
             return self.chat.models()
         def apply(models): self.chat_models = models
-        self.work(connect,apply,blocking=True)
+        self.work(connect,apply,blocking=True,kind="chatModels")
 
     @Slot()
     def detectLocation(self):
@@ -406,7 +459,18 @@ class SetupController(QObject):
             if direction>0 and self.step==5: self._save_provider()
             self.stopMic()
             if direction>0 and self.step==8:
-                setup_state.commit(self.config,self.registration,self.cfg,self.login)
+                final_cfg = copy.deepcopy(self.cfg)
+                final_cfg['ajustes'].pop('jornada_setup_mcp_requested', None)
+                setup_state.commit(self.config,self.registration,final_cfg,self.login)
+                # External integration is attempted only after the local settings
+                # are committed. A failure is visible and can be retried.
+                try:
+                    self._apply_mcp()
+                except Exception as exc:
+                    self.mcp = self._mcp_status()
+                    self.persist()
+                    self.report('Preferencias guardadas. No se pudo aplicar MCP: ' + str(exc), True)
+                    return
                 self._closed = True
                 self.finished.emit(True); return
             self.show_step(self.step + direction)
@@ -457,7 +521,7 @@ def create_setup_window(controller, fonts=None):
     return engine,engine.rootObjects()[0],warnings
 
 
-def run_setup(config,registration,chat,existing=False,fonts=None):
+def run_setup(config,registration,chat,existing=False,fonts=None,activation_router=None):
     from shiboken6 import delete
     from .title_bar import bind_title_bar
     controller = SetupController(config,registration,chat,existing)
@@ -465,6 +529,9 @@ def run_setup(config,registration,chat,existing=False,fonts=None):
     try:
         engine,window,_ = create_setup_window(controller,fonts)
         bind_title_bar(window,controller)
+        if activation_router is not None:
+            from .single_instance import restore_window
+            activation_router.attach_setup(lambda: restore_window(window))
         result = [False]
         loop = QEventLoop()
         def finish(accepted):
@@ -476,5 +543,7 @@ def run_setup(config,registration,chat,existing=False,fonts=None):
         window.hide()
         return result[0]
     finally:
+        if activation_router is not None:
+            activation_router.detach_setup()
         controller.shutdown()
         if engine is not None: delete(engine)

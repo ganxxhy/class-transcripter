@@ -56,7 +56,12 @@ class RecordingEngine:
         self.clase_muestras = 0
         self.nivel = 0.0
         self.estado_texto = "Parado"
-        self.ultimas_lineas = []
+        # Only the current (or most recently closed) class is displayed live.
+        # Late fragments for earlier classes still go to the repository.
+        self._live_lock = threading.Lock()
+        self._live_class = ""
+        self._live_subject = ""
+        self._live_segments = []
         self.cola_audio = queue.Queue()
         self.cola_trans = queue.Queue()
         self._hilo_trans = None
@@ -103,6 +108,7 @@ class RecordingEngine:
         self.modo, self.asig_manual = modo, asignatura
         self._capture_stopped.clear()
         self._abrir_stream(self.cfg["ajustes"].get("microfono"))
+        self._reset_live_transcript()
         self.transcription_failed = False
         self.activo = True
         self._hilo_trans = threading.Thread(target=self._bucle_transcripcion, daemon=True)
@@ -187,12 +193,28 @@ class RecordingEngine:
             return None, "", f"En espera · próxima clase {n} a las {prox['inicio']}"
         return None, "", "En espera · no quedan clases hoy en tu horario"
 
+    def _reset_live_transcript(self, cid="", subject=""):
+        with self._live_lock:
+            self._live_class = cid
+            self._live_subject = subject
+            self._live_segments = []
+
+    def live_transcript(self):
+        """Return a consistent snapshot; timestamps are relative to the class."""
+        with self._live_lock:
+            return self._live_class, self._live_subject, list(self._live_segments)
+
+    def _append_live_segments(self, cid, segments):
+        with self._live_lock:
+            if cid == self._live_class:
+                self._live_segments.extend(dict(segment) for segment in segments)
+
     def _abrir_clase(self, asig, aula):
         nombre = self.subject_name(self.cfg, asig)
         self.clase_id = self.repositorio.crear_clase(asig, nombre, self.modo, aula=aula)
         self.clase_asig = asig
         self.clase_muestras = 0
-        self.ultimas_lineas = []
+        self._reset_live_transcript(self.clase_id, nombre)
         self.log(f"Nueva clase: {nombre}")
         if self.cfg["ajustes"].get("guardar_audio"):
             self._wav = self.open_wave(self.clase_id, SR)
@@ -319,7 +341,7 @@ class RecordingEngine:
                     failed_classes.add(cid)
                     self.log(f"Error guardando transcripción {cid}: {error}")
                     continue
-                self.ultimas_lineas = (self.ultimas_lineas + [s["texto"] for s in segs])[-40:]
+                self._append_live_segments(cid, segs)
         if not self.activo:
             self.estado_texto = "Parado"
             self.guardar_estado()

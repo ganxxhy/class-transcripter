@@ -2,9 +2,12 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Window
+import QtQuick.Effects
 
 ApplicationWindow {
     id: win
+    property int modalDepth: 0
+    readonly property bool modalBlur: modalDepth > 0
     objectName: "setupWindow"
     visible: true
     width: 1080; height: 740
@@ -24,20 +27,27 @@ ApplicationWindow {
     property color sidebar: theme.sidebar
     property color line: theme.line
     property color inputBorder: theme.border
-    property color hoverColor: theme.hover
+    property color hoverColor: theme.controlHover
+    readonly property color secondaryColor: theme.secondary
+    readonly property color secondaryHover: theme.secondaryHover
+    readonly property color secondaryPressed: theme.secondaryPressed
+    readonly property color controlInk: theme.controlAccentInk
+    readonly property color disclosureColor: theme.disclosure
+    readonly property color controlColor: theme.control
+    readonly property color pressedColor: theme.controlPressed
     property color disabledColor: theme.disabled
-    property color blue: theme.accentInk
+    property color blue: cardPreview && effectiveCardOpacity < (theme.cardOpacity || 87)/100 ? win.ink : theme.accentInk
     property color accent: theme.accent
     property color accentForeground: theme["onAccent"]
     property color accentHover: theme.accentHover
     property color accentPressed: theme.accentPressed
     property color dangerColor: theme.danger
-    property color selectedColor: blend(surface,accent,darkTheme ? .22 : .13)
+    property color selectedColor: theme.selected
     palette.window: win.sidebar
     palette.windowText: win.ink
     palette.base: win.surface
     palette.text: win.ink
-    palette.button: win.surface
+    palette.button: win.secondaryColor
     palette.buttonText: win.ink
     palette.highlight: win.accent
     palette.highlightedText: win.accentForeground
@@ -52,7 +62,15 @@ ApplicationWindow {
     property var dayKeys: ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"]
     property var icons: ["sun", "book", "calendar", "mic", "cpu", "doc", "sun", "settings", "check"]
     property var descriptions: ["Todo lo que necesitas para aprovechar tus clases.", "Tu nombre, tus estudios y una foto opcional.", "Organiza tu semana y añade tus asignaturas.", "Elige tu entrada de audio y comprueba el sonido.", "Prepara Whisper y aprovecha el hardware de tu equipo.", "Decide cómo quieres generar tus apuntes.", "Elige cómo se verá Estudio durante el día.", "Configura cómo se comportará Estudio en tu escritorio.", "Revisa tus preferencias y empieza a utilizar Estudio."]
-    onClosing: function(event) { event.accepted = setup.cancel() }
+    property bool confirmedClose: false
+    onClosing: function(event) {
+        if (!confirmedClose) { event.accepted = false; exitConfirm.open(); return }
+        event.accepted = setup.cancel()
+        confirmedClose = false
+    }
+    readonly property var cardPreview: win.form.step === 6 && pageLoader.item ? pageLoader.item.cardPreview : null
+    readonly property int cardSpacing: cardPreview ? cardPreview.previewSpacing : (win.form.cardSpacing || 20)
+    readonly property real effectiveCardOpacity: cardPreview ? cardPreview.previewOpacity : (win.theme.cardOpacity || 87)/100
     function editSubject(subject) {
         subjectEdit.sid=subject ? subject.id : ""
         subjectName.text=subject ? subject.name : ""
@@ -74,8 +92,8 @@ ApplicationWindow {
         property string symbol: "home"
         property color tint: win.blue
         source: symbol ? "image://jornada-icons/"+symbol+"/"+String(tint).slice(1) : ""
-        sourceSize.width: 22
-        sourceSize.height: 22
+        readonly property int rasterSize: symbol === "github" ? 32 : 22
+        sourceSize: Qt.size(rasterSize, rasterSize)
         fillMode: Image.PreserveAspectFit
         width: 19
         height: 19
@@ -107,7 +125,8 @@ ApplicationWindow {
         property bool danger: false
         property bool subtle: false
         property string symbol: ""
-        readonly property color buttonFill: !enabled ? win.disabledColor : primary ? (down ? win.accentPressed : hovered ? win.accentHover : win.accent) : down ? win.selectedColor : hovered ? win.hoverColor : subtle ? "transparent" : win.paper
+        readonly property int symbolSize: symbol === "github" ? 22 : 16
+        readonly property color buttonFill: !enabled ? win.disabledColor : primary ? (down ? win.accentPressed : hovered ? win.accentHover : win.accent) : down ? win.secondaryPressed : hovered ? win.secondaryHover : subtle ? "transparent" : win.secondaryColor
         readonly property color buttonInk: !enabled ? win.mute : primary ? win.accentForeground : danger ? win.dangerColor : win.ink
         font.family: uiFont
         font.pixelSize: 13
@@ -118,13 +137,13 @@ ApplicationWindow {
         padding: 8
         contentItem: RowLayout {
             spacing: 7
-            JIcon { symbol: action.symbol; visible: action.symbol !== ""; tint: action.primary ? action.buttonInk : !action.enabled ? win.mute : action.danger ? win.dangerColor : win.blue; Layout.preferredWidth: 16; Layout.preferredHeight: 16 }
-            Label { objectName: "buttonLabel"; text: action.text; color: action.buttonInk; font: action.font; horizontalAlignment: Text.AlignHCenter; Layout.fillWidth: true; textFormat: Text.PlainText }
+            JIcon { symbol: action.symbol; visible: action.symbol !== ""; tint: action.primary ? action.buttonInk : !action.enabled ? win.mute : action.danger ? win.dangerColor : win.controlInk; Layout.preferredWidth: action.symbolSize; Layout.preferredHeight: action.symbolSize; Layout.alignment: Qt.AlignVCenter }
+            Label { objectName: "buttonLabel"; text: action.text; color: action.buttonInk; font: action.font; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; Layout.fillWidth: true; textFormat: Text.PlainText }
         }
         background: Rectangle {
             radius: 11
             color: action.buttonFill
-            border.color: action.visualFocus ? win.blue : "transparent"
+            border.color: action.visualFocus ? win.controlInk : "transparent"
             border.width: action.visualFocus ? 2 : 0
         }
         opacity: enabled ? 1 : .65
@@ -143,7 +162,7 @@ ApplicationWindow {
         selectionColor: win.accent; selectedTextColor: win.accentForeground
         padding: 12
         opacity: enabled ? 1 : .55
-        background: Rectangle { radius: 11; color: win.paper; border.color: area.activeFocus ? win.blue : win.line; border.width: area.activeFocus ? 2 : 1 }
+        background: Rectangle { radius: 11; color: win.paper; border.color: area.activeFocus ? win.blue : win.inputBorder; border.width: area.activeFocus ? 2 : 1 }
     }
     component JCheck : CheckBox {
         id: check
@@ -158,7 +177,7 @@ ApplicationWindow {
         }
         contentItem: Label { text: check.text; color: check.enabled ? win.ink : win.mute; font: check.font; leftPadding: check.indicator.width+check.spacing; verticalAlignment: Text.AlignVCenter; opacity: check.enabled ? 1 : 0.8 }
         opacity: enabled ? 1 : .55
-        background: Rectangle { radius: 9; color: check.enabled && check.hovered ? win.paper : "transparent" }
+        background: Rectangle { radius: 9; color: check.enabled && check.hovered ? win.hoverColor : "transparent" }
     }
     component DesktopSwitch : Switch {
         id: desktopSwitch
@@ -170,12 +189,12 @@ ApplicationWindow {
         indicator: Rectangle {
             x: desktopSwitch.leftPadding; y: (desktopSwitch.height-height)/2
             width: 42; height: 24; radius: 12
-            color: desktopSwitch.checked ? win.accent : "#748398"
+            color: desktopSwitch.checked ? win.accent : win.theme.switchOff
             border.width: desktopSwitch.visualFocus ? 2 : 0; border.color: win.blue
             Rectangle { width: 18; height: 18; radius: 9; y: 3; x: 3 + 18*desktopSwitch.visualPosition; color: desktopSwitch.checked ? win.accentForeground : "white"; Behavior on x { NumberAnimation { duration: 120 } } }
         }
         contentItem: Label { text: desktopSwitch.text; color: desktopSwitch.enabled ? win.ink : win.mute; font: desktopSwitch.font; leftPadding: desktopSwitch.indicator.width+desktopSwitch.spacing; verticalAlignment: Text.AlignVCenter; wrapMode: Text.Wrap; textFormat: Text.PlainText }
-        background: Rectangle { radius: 9; color: desktopSwitch.enabled && desktopSwitch.hovered ? win.paper : "transparent" }
+        background: Rectangle { radius: 9; color: desktopSwitch.enabled && desktopSwitch.hovered ? win.hoverColor : "transparent" }
     }
     component JCombo : ComboBox {
         id: combo
@@ -188,7 +207,12 @@ ApplicationWindow {
             strokeColor: win.mute
         }
         opacity: enabled ? 1 : .55
-        background: Rectangle { radius: 11; color: combo.enabled ? win.surface : win.disabledColor; border.color: combo.visualFocus || combo.popup.visible ? win.blue : win.inputBorder; border.width: combo.visualFocus || combo.popup.visible ? 2 : 1 }
+        background: Rectangle {
+            radius: 11
+            color: !combo.enabled ? win.disabledColor : combo.down || combo.popup.visible ? win.pressedColor : combo.hovered ? win.hoverColor : win.controlColor
+            // No persistent outline; retain the keyboard-only focus indicator.
+            border.color: win.controlInk; border.width: combo.visualFocus ? 2 : 0
+        }
         delegate: ItemDelegate {
             id: option
             required property int index
@@ -197,24 +221,129 @@ ApplicationWindow {
             opacity: enabled ? 1 : .55
             text: combo.textAt(index); implicitHeight: 36; highlighted: enabled && combo.highlightedIndex===index
             contentItem: Label { text: option.text; color: option.enabled ? win.ink : win.mute; font: combo.font; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter }
-            background: Rectangle { radius: 8; color: !option.enabled ? "transparent" : option.highlighted || option.hovered ? win.selectedColor : option.index===combo.currentIndex ? win.hoverColor : "transparent" }
+            background: Rectangle { radius: 8; color: !option.enabled ? "transparent" : option.highlighted || option.hovered ? win.pressedColor : option.index===combo.currentIndex ? win.controlColor : "transparent" }
         }
         popup: Popup {
             popupType: Popup.Item
             y: combo.height+4; width: combo.width; padding: 5
             height: Math.min(280, list.contentHeight+10, win.height-50)
             contentItem: ListView { id: list; clip: true; model: combo.popup.visible ? combo.delegateModel : null; currentIndex: combo.highlightedIndex; ScrollIndicator.vertical: ScrollIndicator {} }
-            background: Rectangle { radius: 13; color: win.surface; border.color: win.inputBorder }
+            background: Rectangle { radius: 13; color: win.paper; border.width: 0 }
+        }
+    }
+    component JSpin : SpinBox {
+        id: spin
+        implicitWidth: 168; implicitHeight: 40
+        leftPadding: 40; rightPadding: 40; topPadding: 2; bottomPadding: 2
+        opacity: enabled ? 1 : .55
+        background: Item {
+            // Only the editable number is outlined, like other text fields.
+            Rectangle {
+                x: spin.leftPadding; y: 2
+                width: Math.max(0, parent.width-spin.leftPadding-spin.rightPadding)
+                height: parent.height-4; radius: 9
+                color: spin.enabled ? win.surface : win.disabledColor
+                border.color: spin.activeFocus ? win.blue : win.inputBorder
+                border.width: spin.activeFocus ? 2 : 1
+            }
+        }
+        contentItem: TextInput {
+            text: spin.textFromValue(spin.value,spin.locale); color: win.ink
+            selectionColor: win.accent; selectedTextColor: win.accentForeground
+            horizontalAlignment: Qt.AlignHCenter; verticalAlignment: Qt.AlignVCenter
+            readOnly: !spin.editable; validator: spin.validator
+            inputMethodHints: Qt.ImhFormattedNumbersOnly
+            font: spin.font; clip: true
+        }
+        up.indicator: Rectangle {
+            x: spin.width-width; y: 2; width: 34; height: spin.height-4; radius: 9
+            color: spin.up.pressed ? win.pressedColor : spin.up.hovered ? win.hoverColor : win.controlColor
+            opacity: spin.enabled && spin.value < spin.to ? 1 : .45
+            Text { anchors.centerIn: parent; text: "+"; color: win.controlInk; font.pixelSize: 20; font.weight: Font.DemiBold }
+        }
+        down.indicator: Rectangle {
+            x: 0; y: 2; width: 34; height: spin.height-4; radius: 9
+            color: spin.down.pressed ? win.pressedColor : spin.down.hovered ? win.hoverColor : win.controlColor
+            opacity: spin.enabled && spin.value > spin.from ? 1 : .45
+            Text { anchors.centerIn: parent; text: "−"; color: win.controlInk; font.pixelSize: 20; font.weight: Font.DemiBold }
+        }
+    }
+    component AdvancedOptions : Rectangle {
+        id: advanced
+        default property alias content: advancedBody.data
+        property string description: ""
+        property bool expanded: false
+        Layout.fillWidth: true
+        radius: 12; color: win.disclosureColor; border.width: 0
+        implicitHeight: advancedLayout.implicitHeight + 20
+        ColumnLayout {
+            id: advancedLayout
+            anchors.fill: parent; anchors.margins: 10; spacing: 10
+            Button {
+                id: advancedHeader
+                Layout.fillWidth: true; implicitHeight: advancedHeaderContent.implicitHeight+12
+                onClicked: advanced.expanded = !advanced.expanded
+                background: Rectangle { radius: 8; color: advancedHeader.down ? win.pressedColor : advancedHeader.hovered ? win.hoverColor : "transparent"; border.width: advancedHeader.visualFocus ? 2 : 0; border.color: win.controlInk }
+                contentItem: RowLayout {
+                    id: advancedHeaderContent
+                    ColumnLayout {
+                        Layout.fillWidth: true; spacing: 3
+                        Body { text: "Opciones avanzadas"; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                        Small { text: advanced.description; Layout.fillWidth: true }
+                    }
+                    Chevron { strokeColor: win.mute; expanded: advanced.expanded; Layout.alignment: Qt.AlignVCenter }
+                }
+            }
+            Rule { visible: advanced.expanded }
+            ColumnLayout { id: advancedBody; Layout.fillWidth: true; spacing: 10; visible: advanced.expanded }
+        }
+    }
+    component SkeletonBlock : Rectangle {
+        id: skeleton
+        property int lines: 4
+        Layout.fillWidth: true
+        implicitHeight: 20 + lines*30
+        radius: 14
+        color: win.paper
+        // Keep the panel background stable; only the placeholder lines pulse.
+        property real pulse: 0
+        SequentialAnimation on pulse {
+            loops: Animation.Infinite
+            running: skeleton.visible && win.visible && win.visibility !== Window.Minimized
+            NumberAnimation { from: 0; to: 1; duration: 1050; easing.type: Easing.InOutSine }
+            NumberAnimation { from: 1; to: 0; duration: 1050; easing.type: Easing.InOutSine }
+        }
+        Column {
+            id: skeletonColumnBody
+            anchors.fill: parent; anchors.margins: 16; spacing: 12
+            Repeater {
+                model: skeleton.lines
+                Rectangle {
+                    required property int index
+                    width: index === skeleton.lines - 1 ? skeletonColumnBody.width*0.58 : skeletonColumnBody.width
+                    height: index === 0 ? 16 : 12
+                    radius: 6
+                    color: win.blend(win.paper, win.line, 0.32 + skeleton.pulse * 0.15)
+                }
+            }
         }
     }
     component JDialog : Dialog {
         id: panel
         popupType: Popup.Item
         padding: 20
-        background: Rectangle { color: win.surface; radius: 20; border.color: win.line }
+        property bool countedModal: false
+        onVisibleChanged: {
+            var next = visible && modal
+            if (next !== countedModal) {
+                win.modalDepth = Math.max(0, win.modalDepth + (next ? 1 : -1))
+                countedModal = next
+            }
+        }
+        background: Rectangle { color: win.surface; radius: 20; border.width: 0; SoftShadow {} }
         header: Label { text: panel.title; color: win.ink; font.family: displayFont; font.pixelSize: 21; font.weight: Font.DemiBold; padding: 20; bottomPadding: 5; wrapMode: Text.Wrap }
         footer: DialogButtonBox { spacing: 9; padding: 16; alignment: Qt.AlignRight; delegate: JButton { primary: DialogButtonBox.buttonRole === DialogButtonBox.AcceptRole } background: Rectangle { color: "transparent" } }
-        Overlay.modal: Rectangle { color: "#660D2340" }
+        Overlay.modal: Rectangle { color: win.darkTheme ? "#99152237" : "#99F0F5FC" }
         Component.onCompleted: {
             var ok = standardButton(Dialog.Ok); if (ok) ok.text = "Aceptar"
             var save = standardButton(Dialog.Save); if (save) save.text = "Guardar"
@@ -235,7 +364,7 @@ ApplicationWindow {
         id: card
         default property alias content: body.data
         property int inset: 20
-        color: win.surface; radius: 18
+        color: Qt.rgba(win.surface.r,win.surface.g,win.surface.b,win.effectiveCardOpacity); radius: 18
         border.width: 0
         implicitHeight: body.implicitHeight + 2*inset
         implicitWidth: body.implicitWidth + 2*inset
@@ -283,9 +412,25 @@ ApplicationWindow {
         property string label: ""
         property string description: ""
         Layout.fillWidth: true; spacing: 5
-        Head { text: parent.label; Layout.fillWidth: true; font.pixelSize: 28 }
-        Hint { text: parent.description; font.pixelSize: 14 }
+        Head { text: parent.label; Layout.fillWidth: true; font.pixelSize: 28; color: win.solar.ink }
+        Hint { text: parent.description; font.pixelSize: 14; color: win.solar.muted }
     }
+    ThemeTransition {
+        id: themeTransition
+        objectName: "themeTransition"
+        anchors.fill: setupScene
+        scene: setupScene
+        incoming: setup.appearance
+        motion: win.form.skyMotion !== false && win.visible && win.visibility !== Window.Minimized
+        onPaletteReady: function(value) { win.theme = value }
+    }
+    Item {
+        id: setupScene
+        anchors.fill: parent
+        layer.enabled: win.modalBlur && GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
+        // Full-size source texture, moderate blur, and a separate translucent tint.
+        layer.smooth: true
+        layer.effect: MultiEffect { blurEnabled: true; blurMax: 28; blur: .82; autoPaddingEnabled: false }
     SkyScene {
         objectName: "setupSkyScene"
         anchors.fill: parent; skyState: win.solar
@@ -309,7 +454,7 @@ ApplicationWindow {
             spacing: setupLayout.height < 600 ? 6 : 7
             RowLayout {
                 Layout.fillWidth: true; spacing: 10
-                JIcon { symbol: "sun"; Layout.preferredWidth: 43; Layout.preferredHeight: 43; sourceSize.width: 64; sourceSize.height: 64 }
+                JIcon { symbol: "sun"; Layout.preferredWidth: 43; Layout.preferredHeight: 43; sourceSize: Qt.size(64, 64) }
                 ColumnLayout { Layout.fillWidth: true; spacing: 1
                     Head { text: "Estudio"; color: win.solar.ink; font.pixelSize: 25 }
                     Small { text: "Configuración inicial"; color: win.solar.muted }
@@ -323,13 +468,13 @@ ApplicationWindow {
                     Layout.fillWidth: true; implicitHeight: 38; radius: 13
                     color: index===win.form.step ? win.surface : "transparent"
                     RowLayout {
-                        anchors.fill: parent; anchors.margins: 7; spacing: 8
+                        id: stepRow; anchors.fill: parent; anchors.leftMargin: 7; anchors.rightMargin: 7; spacing: 8
                         Rectangle {
-                            Layout.preferredWidth: 28; Layout.preferredHeight: 28; radius: 14
+                            Layout.preferredWidth: 28; Layout.preferredHeight: 28; Layout.alignment: Qt.AlignVCenter; radius: 14
                             color: index===win.form.step ? win.accent : win.blend(Qt.color(win.solar.top),Qt.color(win.solar.ink),.12)
                             Text { anchors.centerIn: parent; text: index<win.form.step ? "✓" : String(index+1); color: index===win.form.step ? win.accentForeground : win.solar.ink; font.family: monoFont; font.pixelSize: 12; font.bold: true }
                         }
-                        Label { Layout.fillWidth: true; text: modelData; color: index===win.form.step ? win.ink : win.solar.ink; wrapMode: Text.Wrap; font.pixelSize: 13; font.weight: index===win.form.step ? Font.DemiBold : Font.Normal }
+                        Label { Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter; verticalAlignment: Text.AlignVCenter; text: modelData; color: index===win.form.step ? win.ink : win.solar.ink; wrapMode: Text.Wrap; font.pixelSize: 13; font.weight: index===win.form.step ? Font.DemiBold : Font.Normal }
                     }
                 }
             }
@@ -362,7 +507,7 @@ ApplicationWindow {
                     radius: 11
                     color: exitButton.down ? win.blend(exitButton.raisedFill, win.ink, .13) : exitButton.hovered ? win.blend(exitButton.raisedFill, win.ink, .07) : exitButton.raisedFill
                     border.color: exitButton.visualFocus ? win.blue : win.blend(exitBackground.color, win.ink, win.darkTheme ? .32 : .22)
-                    border.width: exitButton.visualFocus ? 2 : 1
+                    border.width: exitButton.visualFocus ? 2 : 0
                     property Item shadowItem: BorderImage {
                         objectName: "setupExitShadow"
                         parent: exitBackground; anchors.fill: parent
@@ -383,15 +528,9 @@ ApplicationWindow {
             anchors.left: navigation.right; anchors.leftMargin: 12
             anchors.right: parent.right; anchors.rightMargin: 12
             anchors.top: parent.top; anchors.bottom: parent.bottom
-            radius: 24; color: win.surface
-            // Match the radius and nine-slice margins of the outer panel.
-            // A card shadow has a different corner geometry.
-            property Item shadowItem: BorderImage {
-                parent: panel; anchors.fill: parent; anchors.margins: -32; z: -1
-                source: win.darkTheme ? "assets/setup-shadow-dark.png" : "assets/setup-shadow-light.png"
-                border.left: 64; border.right: 64; border.top: 64; border.bottom: 64
-                horizontalTileMode: BorderImage.Stretch; verticalTileMode: BorderImage.Stretch
-            }
+            radius: 24
+            // Individual cards provide contrast directly over the sky; no second opaque surface.
+            color: "transparent"
             ColumnLayout {
                 id: panelBody
                 anchors.fill: parent; anchors.topMargin: 8; anchors.bottomMargin: 3; spacing: 0
@@ -403,9 +542,25 @@ ApplicationWindow {
                     contentWidth: width; contentHeight: content.implicitHeight+32
                     readonly property bool hasOverflow: contentHeight > height + 1
                     boundsBehavior: Flickable.StopAtBounds
+                    WheelHandler {
+                        target: null
+                        acceptedDevices: PointerDevice.Mouse
+                        acceptedModifiers: Qt.NoModifier
+                        orientation: Qt.Vertical
+                        enabled: scroll.hasOverflow
+                        onWheel: function(event) {
+                            // One conventional wheel notch is 120 angle units.
+                            // Preserve pixel-precise input without multiplying it.
+                            var delta = event.pixelDelta.y || event.angleDelta.y * 90 / 120
+                            if (!delta) { event.accepted = false; return }
+                            scroll.cancelFlick()
+                            scroll.contentY = Math.max(0, Math.min(scroll.contentHeight-scroll.height, scroll.contentY-delta))
+                            event.accepted = true
+                        }
+                    }
                     ColumnLayout {
                         id: content; x: 17; y: 14; width: Math.max(0,scroll.width-34); spacing: 18
-                        Small { text: "PASO "+("0"+(win.form.step+1)).slice(-2)+" / 09"; font.family: monoFont; color: win.blue }
+                        Small { text: "PASO "+("0"+(win.form.step+1)).slice(-2)+" / 09"; font.family: monoFont; color: win.solar.ink }
                         Heading { label: win.form.steps[win.form.step]; description: win.descriptions[win.form.step] }
                         Loader {
                             id: pageLoader; objectName: "setupPage"; Layout.fillWidth: true
@@ -419,13 +574,17 @@ ApplicationWindow {
                     Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 8
                     radius: 10; color: win.paper; visible: win.form.status!=="" || win.form.busy; implicitHeight: statusRow.implicitHeight+14
                     RowLayout { id: statusRow; anchors.fill: parent; anchors.margins: 7; anchors.leftMargin: 24; anchors.rightMargin: 24
-                        BusyIndicator { running: win.form.busy; visible: running; Layout.preferredWidth: 26; Layout.preferredHeight: 26 }
+                        BusyIndicator { running: win.form.busy && !((win.form.workerKind === "mics" && !win.form.micsChecked) || (win.form.workerKind === "hardware" && !win.form.hardwareChecked) || (win.form.workerKind === "chatModels" && !win.form.chatModels.length)); visible: running; Layout.preferredWidth: 26; Layout.preferredHeight: 26 }
                         Small { objectName: "setupStatus"; Layout.fillWidth: true; text: win.form.status; color: win.form.error ? win.dangerColor : win.ink }
                     }
                 }
-                Rectangle { Layout.fillWidth: true; Layout.leftMargin: 16; Layout.rightMargin: 16; color: win.line; implicitHeight: 1 }
-                RowLayout {
-                    Layout.fillWidth: true; Layout.margins: 17; spacing: 10
+                Rectangle {
+                    Layout.fillWidth: true; Layout.margins: 8
+                    radius: 14; color: win.surface
+                    implicitHeight: footerControls.implicitHeight+18
+                    RowLayout {
+                        id: footerControls
+                        anchors.fill: parent; anchors.margins: 9; spacing: 10
                     JButton { objectName: "setupBack"; text: "Anterior"; enabled: win.form.step>0 && !win.form.busy; onClicked: setup.advance(-1) }
                     Item {
                         Layout.fillWidth: true; Layout.minimumWidth: 0; implicitHeight: 4
@@ -436,6 +595,7 @@ ApplicationWindow {
                     }
                     JButton { objectName: "setupSkip"; text: "Ya lo haré luego"; subtle: true; visible: win.form.step>0 && win.form.step<8; enabled: !win.form.busy; onClicked: setup.skip() }
                     JButton { objectName: "setupNext"; text: win.form.step===8 ? "Empezar a utilizar Estudio" : "Continuar"; primary: true; enabled: !win.form.busy; onClicked: setup.advance(1) }
+                    }
                 }
             }
         }
@@ -451,23 +611,24 @@ ApplicationWindow {
             // scroll.y is relative to panelBody, not panel.
             y: panel.y + panelBody.y + scroll.y + 6
             height: Math.max(0, scroll.height - 12)
-            width: 10; padding: 2; z: 2
+            width: 12; padding: 1.5; z: 2
             hoverEnabled: true; interactive: true
             policy: scroll.hasOverflow ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
             visible: scroll.hasOverflow
-            contentItem: Rectangle { implicitWidth: 6; radius: 3; color: win.theme.scrollAccent; opacity: setupBar.pressed || setupBar.hovered || setupBar.active ? 1 : .78 }
-            background: Rectangle { radius: 5; color: win.accent; opacity: .12 }
+            contentItem: Rectangle { objectName: "setupScrollThumb"; implicitWidth: 9; radius: width/2; color: win.theme.scrollAccent; opacity: setupBar.pressed || setupBar.hovered || setupBar.active ? 1 : .78 }
+            background: Item { Rectangle { objectName: "setupScrollTrack"; anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.top; anchors.bottom: parent.bottom; width: 10; radius: 5; color: win.theme.scrollTrackInk; opacity: setupBar.hovered || setupBar.pressed ? win.theme.scrollTrackActiveOpacity : win.theme.scrollTrackOpacity } }
         }
         Component.onCompleted: scroll.ScrollBar.vertical = setupBar
     }
+    } // setupScene
     Component {
         id: welcomePage
         ColumnLayout {
-            spacing: 16
+            spacing: win.cardSpacing
             Rectangle {
-                Layout.fillWidth: true; implicitHeight: 154; radius: 18; color: win.paper
+                Layout.fillWidth: true; implicitHeight: 154; radius: 18; color: Qt.rgba(win.surface.r,win.surface.g,win.surface.b,win.effectiveCardOpacity)
                 RowLayout { anchors.fill: parent; anchors.margins: 20; spacing: 18
-                    JIcon { symbol: "sun"; Layout.preferredWidth: 78; Layout.preferredHeight: 78; sourceSize.width: 112; sourceSize.height: 112 }
+                    JIcon { symbol: "sun"; Layout.preferredWidth: 78; Layout.preferredHeight: 78; sourceSize: Qt.size(112, 112) }
                     ColumnLayout { Layout.fillWidth: true; spacing: 8
                         Head { Layout.fillWidth: true; text: "Tus clases, organizadas."; font.pixelSize: 26 }
                         Body { Layout.fillWidth: true; text: "Graba, transcribe y convierte tus clases en apuntes con Estudio." }
@@ -477,12 +638,12 @@ ApplicationWindow {
             Card { Layout.fillWidth: true; Section { symbol: "mic"; label: "Transcripción local" } Hint { text: "El audio se procesa en tu equipo. Solo se conserva si decides guardar las grabaciones." } }
             Card { Layout.fillWidth: true; Section { symbol: "doc"; label: "Inteligencia artificial opcional" } Hint { text: "Si eliges un servicio externo, el texto puede enviarse al proveedor y consumir sus límites o créditos." } }
             Info { symbol: "shield-alert"; warning: true; message: "Antes de grabar, asegúrate de contar con permiso del profesorado y cumplir las normas de tu universidad. Estudio te pedirá confirmación antes de activar la escucha." }
-            Hint { text: "Puedes saltar pasos, cerrar el asistente y retomarlo después. Todo se puede modificar desde Ajustes." }
+            Hint { text: "Puedes saltar pasos, cerrar el asistente y retomarlo después. Todo se puede modificar desde Ajustes."; color: win.solar.muted }
         }
     }
     Component {
         id: profilePage
-        ColumnLayout { spacing: 16
+        ColumnLayout { spacing: win.cardSpacing
             Card {
                 Layout.fillWidth: true
                 Section { symbol: "book"; label: "Tu perfil" }
@@ -503,7 +664,7 @@ ApplicationWindow {
     Component {
         id: schedulePage
         ColumnLayout {
-            spacing: 16
+            spacing: win.cardSpacing
             Card {
                 Layout.fillWidth: true
                 Section { symbol: "doc"; label: "Importar asignaturas y horario con IA" }
@@ -583,7 +744,7 @@ ApplicationWindow {
                                     x: 2; width: dayColumn.width-4; y: (modelData.startMin-calendarCard.startHour*60)/60*calendarCard.hourHeight+1
                                     height: Math.max(12,(modelData.endMin-modelData.startMin)/60*calendarCard.hourHeight-2); padding: 5
                                     Accessible.name: modelData.subject+" "+modelData.start+" a "+modelData.end
-                                    background: Rectangle { radius: 6; color: win.blend(win.surface,Qt.color(slotButton.modelData.color),win.darkTheme ? .23 : .18); border.color: slotButton.visualFocus ? win.blue : "transparent"; border.width: slotButton.visualFocus ? 2 : 0
+                                    background: Rectangle { radius: 6; color: win.blend(win.surface,Qt.color(slotButton.modelData.color),(win.darkTheme ? .23 : .18) + (slotButton.down ? .08 : slotButton.hovered ? .04 : 0)); border.color: slotButton.visualFocus ? win.blue : "transparent"; border.width: slotButton.visualFocus ? 2 : 0
                                         Rectangle { anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom; width: 3; radius: 2; color: slotButton.modelData.color }
                                     }
                                     contentItem: Label { text: slotButton.modelData.subject; color: win.ink; font.pixelSize: 11; font.weight: Font.DemiBold; elide: Text.ElideRight; wrapMode: Text.Wrap; maximumLineCount: 2; verticalAlignment: Text.AlignVCenter }
@@ -600,10 +761,11 @@ ApplicationWindow {
     }
     Component {
         id: micPage
-        ColumnLayout { spacing: 16
+        ColumnLayout { spacing: win.cardSpacing
             Card { Layout.fillWidth: true
                 Section { symbol: "mic"; label: "Entrada de audio" }
-                Choice { setting: "microphone"; model: win.form.microphones; selected: win.form.microphone; enabled: !win.form.micTesting }
+                SkeletonBlock { objectName: "setupMicSkeleton"; lines: 2; visible: win.form.workerKind === "mics" && !win.form.micsChecked }
+                Choice { setting: "microphone"; model: win.form.microphones; selected: win.form.microphone; visible: !(win.form.workerKind === "mics" && !win.form.micsChecked); enabled: !win.form.micTesting }
                 RowLayout { Layout.fillWidth: true
                     JButton { text: "Detectar micrófonos"; enabled: !win.form.micTesting; onClicked: setup.detectMics() }
                     JButton { objectName: "setupTestMic"; text: win.form.micTesting ? "Terminar prueba" : "Probar micrófono"; primary: true; onClicked: setup.testMic() }
@@ -626,12 +788,31 @@ ApplicationWindow {
                 Hint { text: "Desactivado por defecto para ahorrar espacio. Las transcripciones se conservan." }
                 DesktopSwitch { objectName: "setupAutoListen"; preference: "autoListen"; text: "Activar escucha automática al abrir Estudio"; checked: win.form.autoListen; enabled: win.form.scheduleValid }
                 Hint { text: win.form.scheduleValid ? "Se pedirá permiso antes de activar el micrófono." : "Configura un horario antes de activar esta opción." }
+                AdvancedOptions {
+                    description: "Márgenes de grabación automática (minutos)"
+                    GridLayout {
+                        Layout.fillWidth: true; columns: width>=535 ? 3 : 1; columnSpacing: 8; rowSpacing: 8
+                        Repeater {
+                            model: [{key:"startMargin",label:"Antes de clase"},{key:"breakMargin",label:"Descanso"},{key:"endMargin",label:"Después de clase"}]
+                            Rectangle {
+                                required property var modelData
+                                Layout.fillWidth: true; Layout.preferredWidth: 1; radius: 10; color: win.surface
+                                implicitHeight: marginFields.implicitHeight+16
+                                ColumnLayout {
+                                    id: marginFields; anchors.fill: parent; anchors.margins: 8; spacing: 5
+                                    Small { text: modelData.label; Layout.alignment: Qt.AlignHCenter }
+                                    JSpin { from: 0; to: 120; editable: true; value: win.form[modelData.key]; Layout.fillWidth: true; Layout.maximumWidth: 168; Layout.alignment: Qt.AlignHCenter; onValueModified: setup.setValue(modelData.key,value) }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
     Component {
         id: transcriptionPage
-        ColumnLayout { spacing: 16
+        ColumnLayout { spacing: win.cardSpacing
             Card { Layout.fillWidth: true
                 Section { symbol: "mic"; label: "Modelo de voz" }
                 FieldLabel { text: "Modelo Whisper" }
@@ -640,12 +821,23 @@ ApplicationWindow {
                 FieldLabel { text: "Dispositivo de transcripción" }
                 Choice { setting: "device"; model: win.form.devices; selected: win.form.device }
                 Hint { text: "Automático utiliza un acelerador preparado o CPU. Vulkan se selecciona expresamente." }
+                AdvancedOptions {
+                    description: "Ubicación de los modelos Whisper"
+                    Body { Layout.fillWidth: true; text: win.form.modelLocation || "Carpeta de datos de Estudio" }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        JButton { text: "Elegir carpeta"; enabled: !win.form.existing; onClicked: setup.chooseModelLocation(false) }
+                        JButton { text: "Restablecer"; subtle: true; enabled: !win.form.existing && !!win.form.modelLocation; onClicked: setup.chooseModelLocation(true) }
+                    }
+                    Hint { text: win.form.existing ? "Para trasladar modelos existentes, usa Ajustes." : "Se creará una caché privada al preparar el modelo. No se modificarán otras cachés." }
+                }
             }
             Card { Layout.fillWidth: true
                 RowLayout { Layout.fillWidth: true; Section { symbol: "cpu"; label: "Aceleración de hardware"; Layout.fillWidth: true } JButton { text: "Comprobar hardware"; onClicked: setup.detectHardware() } }
-                Hint { text: win.form.hardwareChecked ? "GPU detectadas: "+(win.form.vendors.length ? win.form.vendors.join(", ").toUpperCase() : "ninguna compatible; CPU disponible") : "Detectando aceleradores…" }
+                SkeletonBlock { objectName: "setupHardwareSkeleton"; lines: 3; visible: win.form.workerKind === "hardware" && !win.form.hardwareChecked }
+                Hint { visible: !(win.form.workerKind === "hardware" && !win.form.hardwareChecked); text: win.form.hardwareChecked ? "GPU detectadas: "+(win.form.vendors.length ? win.form.vendors.join(", ").toUpperCase() : "ninguna compatible; CPU disponible") : "Detectando aceleradores…" }
                 Repeater { model: [{key:"cuda",title:"NVIDIA · CUDA / cuDNN",help:"Bibliotecas opcionales para GPU NVIDIA.",vendor:"nvidia"},{key:"openvino",title:"Intel · OpenVINO",help:"Runtime y modelo para GPU Intel.",vendor:"intel"},{key:"vulkan",title:"AMD / Intel · Vulkan",help:win.form.vulkanText,vendor:"amd"}]
-                    ColumnLayout { required property var modelData; Layout.fillWidth: true; spacing: 5
+                    ColumnLayout { required property var modelData; Layout.fillWidth: true; spacing: 5; visible: !(win.form.workerKind === "hardware" && !win.form.hardwareChecked)
                         Rule {}
                         RowLayout { Layout.fillWidth: true
                             ColumnLayout { Layout.fillWidth: true; FieldLabel { text: modelData.title } Hint { text: modelData.help || "GPU integrada o dedicada." } }
@@ -659,17 +851,18 @@ ApplicationWindow {
     }
     Component {
         id: aiPage
-        ColumnLayout { spacing: 16
+        ColumnLayout { spacing: win.cardSpacing
             Card { Layout.fillWidth: true
                 Section { symbol: "doc"; label: "Resúmenes automáticos" }
                 DesktopSwitch { preference: "autoSummaries"; text: "Generar resúmenes automáticamente"; checked: win.form.autoSummaries }
-                Hint { text: "Solo se enviará texto al proveedor configurado. Un servicio externo puede consumir tokens o cuota." }
+                Hint { text: "Desactivado por defecto. Si lo activas, se enviará texto al proveedor configurado y puede consumir tokens o cuota." }
             }
             Card { Layout.fillWidth: true
                 Section { symbol: "settings"; label: "Proveedor de inteligencia artificial" }
-                Choice { id: providerChoice; setting: "provider"; selected: win.form.provider; model: [{value:"off",label:"Sin proveedor local / panel externo de Claude"},{value:"chatgpt",label:"Cuenta de ChatGPT"},{value:"claude",label:"Claude API"},{value:"gemini",label:"Gemini API"},{value:"openai",label:"Servidor compatible con OpenAI"}] }
+                Choice { id: providerChoice; setting: "provider"; selected: win.form.provider; model: [{value:"off",label:"Sin proveedor de resúmenes"},{value:"chatgpt",label:"Cuenta de ChatGPT"},{value:"claude",label:"Claude API"},{value:"gemini",label:"Gemini API"},{value:"openai",label:"Servidor compatible con OpenAI"}] }
                 ColumnLayout { Layout.fillWidth: true; visible: win.form.provider==="chatgpt"
                     JButton { text: "Conectar ChatGPT / consultar modelos"; primary: true; onClicked: setup.connectChat() }
+                    SkeletonBlock { objectName: "setupChatModelsSkeleton"; lines: 2; visible: win.form.workerKind === "chatModels" && !win.form.chatModels.length }
                     FieldLabel { text: "Modelos autorizados"; visible: win.form.chatModels.length>0 }
                     Choice { setting: "aiModel"; selected: win.form.aiModel; model: win.form.chatModels; visible: win.form.chatModels.length>0 }
                 }
@@ -682,6 +875,11 @@ ApplicationWindow {
                     JField { id: keyField; Layout.fillWidth: true; visible: win.form.provider!=="chatgpt"; echoMode: TextInput.Password; placeholderText: "Opcional si ya está configurada"; onTextEdited: setup.setValue("apiKey",text); property string selectedProvider: win.form.provider; onSelectedProviderChanged: text="" }
                 }
                 Info { message: "No es necesario conectar una cuenta para transcribir tus clases. Puedes configurar el proveedor más adelante." }
+                AdvancedOptions {
+                    description: "Integración opcional con Claude Desktop (MCP)"
+                    DesktopSwitch { preference: "mcpEnabled"; text: "Permitir que Claude Desktop consulte mis clases"; checked: win.form.mcpEnabled; enabled: !win.form.mcp.isolated && !win.form.mcp.invalid && !!win.form.mcp.available }
+                    Hint { text: win.form.mcp.isolated ? "No disponible en perfiles aislados." : win.form.mcp.invalid ? "La configuración de Claude no es válida; no se modificará." : !win.form.mcp.available ? "Claude Desktop no detectado." : "Independiente del proveedor de resúmenes. Se aplicará al finalizar; reinicia Claude después." }
+                }
             }
         }
     }
@@ -689,8 +887,9 @@ ApplicationWindow {
         id: appearancePage
         ColumnLayout {
             property alias weatherPreview: setupSkyOptions.previewWeather
-            spacing: 16
-            Card { Layout.fillWidth: true
+            property alias cardPreview: setupSkyOptions
+            spacing: win.cardSpacing
+            Card { objectName: "setupAppearanceCard"; Layout.fillWidth: true
                 Section { symbol: "sun"; label: "Tema y color de acento" }
                 FieldLabel { text: "Tema" }
                 Choice { setting: "theme"; selected: win.form.theme; model: [{value:"sky",label:"Según el cielo"},{value:"system",label:"Según el sistema"},{value:"light",label:"Claro"},{value:"dark",label:"Oscuro"}] }
@@ -748,10 +947,11 @@ ApplicationWindow {
     }
     Component {
         id: systemPage
-        ColumnLayout { spacing: 16
+        ColumnLayout { spacing: win.cardSpacing
             Card { Layout.fillWidth: true
                 Section { symbol: "settings"; label: "Comportamiento de la aplicación" }
                 DesktopSwitch { preference: "login"; text: "Iniciar Estudio al iniciar sesión"; checked: win.form.login; enabled: win.form.loginSupported }
+                Hint { visible: !win.form.loginSupported; text: win.form.loginIsolated ? "No disponible en instancias aisladas de desarrollo: evita crear registros de inicio de prueba." : "El sistema no permite configurar el inicio automático." }
                 FieldLabel { text: "Al iniciar con el sistema" }
                 Choice { setting: "startup"; selected: win.form.desktop.startup; enabled: win.form.login; disabledIndexes: win.form.trayAvailable ? [] : [1]; model: [{value:"window",label:"Mostrar ventana"},{value:"tray",label:win.form.trayAvailable?"Iniciar en la bandeja":"Bandeja (no disponible)"},{value:"minimize",label:"Minimizado en la barra de tareas"}] }
                 FieldLabel { text: "Al cerrar la ventana" }
@@ -777,16 +977,16 @@ ApplicationWindow {
     }
     Component {
         id: finishPage
-        ColumnLayout { spacing: 16
-            Rectangle { Layout.fillWidth: true; implicitHeight: 105; color: win.paper; radius: 17
+        ColumnLayout { spacing: win.cardSpacing
+            Rectangle { Layout.fillWidth: true; implicitHeight: 105; color: Qt.rgba(win.surface.r,win.surface.g,win.surface.b,win.effectiveCardOpacity); radius: 17
                 RowLayout { anchors.fill: parent; anchors.margins: 16
-                    JIcon { symbol: "check"; Layout.preferredWidth: 52; Layout.preferredHeight: 52; sourceSize.width: 64; sourceSize.height: 64 }
+                    JIcon { symbol: "check"; Layout.preferredWidth: 52; Layout.preferredHeight: 52; sourceSize: Qt.size(64, 64) }
                     ColumnLayout { Layout.fillWidth: true; Head { text: "¡Todo preparado!" } Hint { text: "Puedes revisar cualquier paso o entrar en Estudio." } }
                 }
             }
             Card { Layout.fillWidth: true
                 Section { symbol: "settings"; label: "Tus preferencias" }
-                Repeater { model: [{label:"Perfil",value:win.form.name||"Pendiente"},{label:"Horario",value:win.form.schedule.length+" franjas"},{label:"Modelo",value:win.form.model+" · "+win.form.device},{label:"Grabaciones automáticas",value:win.form.autoListen?"Activadas":"Desactivadas"},{label:"Resúmenes automáticos",value:win.form.autoSummaries?"Activados":"Desactivados"},{label:"Proveedor",value:win.form.provider==="off"?"Sin proveedor local":win.form.provider},{label:"Inicio con el sistema",value:win.form.login?"Activado":"Desactivado"},{label:"Actualizaciones",value:win.form.desktop.downloadUpdates?"Descarga automática":"Descarga manual"}]
+                Repeater { model: [{label:"Perfil",value:win.form.name||"Pendiente"},{label:"Horario",value:win.form.schedule.length ? win.form.schedule.length + (win.form.schedule.length===1 ? " franja" : " franjas") : "Sin franjas programadas"},{label:"Modelo",value:win.form.model+" · "+win.form.device},{label:"Grabaciones automáticas",value:win.form.autoListen?"Activadas":"Desactivadas"},{label:"Resúmenes automáticos",value:win.form.autoSummaries?"Activados":"Desactivados"},{label:"Proveedor",value:win.form.provider==="off"?"Sin proveedor de resúmenes":win.form.provider},{label:"Integración MCP",value:win.form.mcpEnabled?"Activada":"Desactivada"},{label:"Inicio con el sistema",value:win.form.login?"Activado":"Desactivado"},{label:"Actualizaciones",value:win.form.desktop.downloadUpdates?"Descarga automática":"Descarga manual"}]
                     RowLayout { required property var modelData; Layout.fillWidth: true; Body { text: modelData.label; Layout.fillWidth: true } Body { text: modelData.value; color: win.blue; font.weight: Font.DemiBold; Layout.maximumWidth: 220 } }
                 }
             }
@@ -866,6 +1066,12 @@ ApplicationWindow {
             RowLayout { Layout.fillWidth: true; Item { Layout.fillWidth: true } JButton { text: "Cancelar"; onClicked: importDialog.close() } JButton { objectName: "setupConfirmScheduleImport"; text: "Importar"; primary: true; enabled: importText.text.trim()!==""; onClicked: { if(setup.importSchedule(importText.text)) { importText.clear(); importDialog.close() } } } }
         }
         footer: Item { implicitHeight: 0 }
+    }
+    JDialog {
+        id: exitConfirm; objectName: "setupExitConfirm"
+        title: "¿Salir de la configuración?"; modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(460,win.width-40); standardButtons: Dialog.Ok | Dialog.Cancel
+        contentItem: Body { text: win.form.existing ? "Los cambios que no hayas confirmado no se aplicarán." : "Guardaremos un borrador de tus preferencias para que puedas continuar más adelante." }
+        onAccepted: { win.confirmedClose = true; win.close() }
     }
     JDialog {
         id: accelerationConfirm; property string kind: ""; title: "Preparar aceleración"; modal: true; anchors.centerIn: Overlay.overlay; width: 460; standardButtons: Dialog.Ok | Dialog.Cancel

@@ -26,7 +26,7 @@ class SetupTests(unittest.TestCase):
     def test_new_defaults_are_not_global_migration(self):
         fresh=setup_state.new_configuration(config)
         a=fresh['ajustes']
-        self.assertTrue(a['jornada_auto_summaries'])
+        self.assertFalse(a['jornada_auto_summaries'])
         self.assertFalse(a['jornada_auto_listen'])
         self.assertEqual((a['jornada_ui_theme'],a['jornada_ui_accent']),('sky','solar'))
         self.assertEqual((a['jornada_close'],a['jornada_start_window']),('tray','window'))
@@ -130,6 +130,27 @@ class SetupTests(unittest.TestCase):
 
 
 class CacheTests(unittest.TestCase):
+    def test_cleanup_managed_updates_only_and_respects_download_lock(self):
+        from infrastructure.file_lock import try_file_lock
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            directory = root / "updates"
+            directory.mkdir()
+            final = directory / ("Estudio-1.2.3-" + "a" * 64 + ".exe")
+            partial = final.with_suffix(".exe.part")
+            other = directory / "keep.exe"
+            for path in (final, partial, other):
+                path.write_bytes(b"data")
+            self.assertEqual(update_cache.inventory(root)["count"], 2)
+            with try_file_lock(str(directory / "download.lock")) as acquired:
+                self.assertTrue(acquired)
+                with self.assertRaises(RuntimeError):
+                    update_cache.clean(root)
+            self.assertEqual(update_cache.clean(root), 2)
+            self.assertTrue(other.is_file())
+            self.assertEqual(update_cache.inventory(root)["count"], 0)
+
+
     def info(self):
         return {'version':'9.0.1','sha256':hashlib.sha256(b'abc').hexdigest(),'tamano':3,
                 'instalador':'https://github.com/ganxxhy/class-transcripter/releases/download/v9.0.1/Estudio-9.0.1-instalador.exe'}
@@ -174,11 +195,28 @@ class WizardSourceTests(unittest.TestCase):
         qml = (root / 'Setup.qml').read_text(encoding='utf-8')
         for name in set(re.findall(r"\bsetup\.([A-Za-z_]\w*)\s*\(", qml)):
             self.assertIn(name, methods)
-        self.assertIn('onClosing: function(event) { event.accepted = setup.cancel() }', qml)
+        self.assertIn('event.accepted = setup.cancel()', qml)
+        self.assertIn('exitConfirm.open()', qml)
         self.assertIn('model: 7', qml)
         self.assertIn('QtQuick', qml)
         self.assertNotIn('QtWebEngine', qml)
 
+
+    def test_setup_applies_shared_card_design_and_initial_loading_placeholders(self):
+        root=ROOT/'agente'/'desktop_qt'
+        qml=(root/'Setup.qml').read_text(encoding='utf-8')
+        for name in ('setupMicSkeleton','setupHardwareSkeleton','setupChatModelsSkeleton','setupExitConfirm'):
+            self.assertIn(f'objectName: "{name}"',qml)
+        self.assertIn('win.theme.cardOpacity',qml)
+        self.assertIn('spacing: win.cardSpacing',qml)
+        self.assertIn('blurMax: 28; blur: .82',qml)
+        self.assertIn('layer.smooth: true',qml)
+        self.assertIn('win.effectiveCardOpacity',qml)
+        self.assertIn('cardPreview.previewSpacing',qml)
+        self.assertIn('setup.chooseModelLocation(false)',qml)
+        self.assertIn('preference: "mcpEnabled"',qml)
+        self.assertIn('border.width: exitButton.visualFocus ? 2 : 0',qml)
+        self.assertNotIn('Sin proveedor local / panel externo de Claude',qml)
 
     def test_setup_shadow_assets_fade_to_transparent_edges(self):
         from PIL import Image
@@ -272,7 +310,7 @@ class WizardSmokeTests(unittest.TestCase):
             try:
                 engine,window,warnings = create_setup_window(wizard)
                 self.assertEqual(len(wizard.state['steps']),9)
-                self.assertTrue(wizard.state['autoSummaries'])
+                self.assertFalse(wizard.state['autoSummaries'])
                 self.assertTrue(wizard.state['login'])
                 self.assertTrue(wizard.state['desktop']['downloadUpdates'])
                 self.assertFalse(wizard.state['autoListen'])
@@ -289,18 +327,39 @@ class WizardSmokeTests(unittest.TestCase):
                 self.assertEqual(wizard.sky['phase'], 'Media mañana')
                 wizard.advance(-1); QTest.qWait(20)
                 self.assertEqual(wizard.sky['phase'], 'Mañana')
-                wizard.show_step(8); QTest.qWait(20)
+                transition = window.findChild(QObject, 'themeTransition')
+                self.assertIsNotNone(transition)
+                wizard.show_step(8)
+                self.assertTrue(transition.property('transitioning'), 'solar palette should start the fade')
+                self.assertFalse(window.property('darkTheme'), 'keep the original palette while capturing the previous frame')
+                # Observe an actual intermediate opacity, not just the end state.
+                for _ in range(60):
+                    QTest.qWait(20)
+                    if 0 < transition.property('previousOpacity') < 0.99:
+                        break
+                self.assertGreater(transition.property('previousOpacity'), 0)
+                self.assertLess(transition.property('previousOpacity'), 0.99)
+                self.assertTrue(window.property('darkTheme'))
+                QTest.qWait(1100)
+                self.assertFalse(transition.property('transitioning'))
+                self.assertEqual(transition.property('previousOpacity'), 0)
                 self.assertTrue(window.property('darkTheme'))
                 self.assertEqual(wizard.sky['phase'], 'Noche')
+                wizard.setValue('skyMotion', False)
+                wizard.setValue('theme', 'light')
+                self.assertFalse(window.property('darkTheme'))
+                self.assertFalse(transition.property('transitioning'))
+                self.assertEqual(transition.property('previousOpacity'), 0)
+                wizard.setValue('skyMotion', True)
                 wizard.setValue('theme','light'); wizard.setValue('accent','jornada')
                 for step in (0,6,8):
-                    wizard.show_step(step); QTest.qWait(20)
+                    wizard.show_step(step); QTest.qWait(1100)
                     self.assertFalse(window.property('darkTheme'))
                     self.assertEqual(wizard.appearance['accent'], '#2563EB')
-                wizard.setValue('theme','sky'); wizard.setValue('accent','solar')
+                wizard.setValue('theme','sky'); wizard.setValue('accent','solar'); QTest.qWait(1100)
                 self.assertTrue(window.property('darkTheme'))
                 for theme in ('light','dark'):
-                    wizard.setValue('theme',theme)
+                    wizard.setValue('theme',theme); QTest.qWait(1100)
                     self.assertEqual(window.property('darkTheme'),theme=='dark')
                     for width, height in ((1080, 740), (850, 610)):
                         window.resize(width, height); QTest.qWait(40)
@@ -365,6 +424,16 @@ class WizardSmokeTests(unittest.TestCase):
                 for width, height in ((850, 610), (1080, 740), (850, 610)):
                     window.resize(width, height); QTest.qWait(60)
                     self.assertTrue(bar.isVisible())
+                    thumb = bar.findChild(QQuickItem, 'setupScrollThumb')
+                    track = bar.findChild(QQuickItem, 'setupScrollTrack')
+                    self.assertIsNotNone(thumb)
+                    self.assertIsNotNone(track)
+                    self.assertAlmostEqual(thumb.width(), 9, delta=.5)
+                    self.assertAlmostEqual(track.width(), 10, delta=.5)
+                    expected_opacity = 1 if any(bar.property(k) for k in ("pressed", "hovered", "active")) else .78
+                    self.assertAlmostEqual(thumb.opacity(), expected_opacity)
+                    self.assertAlmostEqual(thumb.mapToScene(QPointF(thumb.width()/2, 0)).x(),
+                                           track.mapToScene(QPointF(track.width()/2, 0)).x(), delta=1)
                     panel_right = panel.mapToScene(QPointF(panel.width(), 0)).x()
                     bar_left = bar.mapToScene(QPointF(0, 0)).x()
                     bar_right = bar.mapToScene(QPointF(bar.width(), 0)).x()
@@ -386,7 +455,7 @@ class WizardSmokeTests(unittest.TestCase):
                 shadow = window.findChild(QQuickItem, 'setupExitShadow')
                 self.assertIsNotNone(shadow)
                 for step in (0, 2, 4, 6, 8):
-                    wizard.show_step(step); QTest.qWait(30)
+                    wizard.show_step(step); QTest.qWait(1100)
                     self.assertTrue(shadow.isVisible())
                     self.assertGreater(shadow.opacity(), 0)
                     bg = exit_button.property('background')
@@ -401,6 +470,15 @@ class WizardSmokeTests(unittest.TestCase):
                 self.assertGreater(bar.property('position'), 0)
                 bar.setProperty('position', 0.0); QTest.qWait(30)
                 self.assertAlmostEqual(scroll.property('contentY'), 0.0, delta=2.0)
+
+                from PySide6.QtCore import QPoint, QCoreApplication
+                from PySide6.QtGui import QWheelEvent
+                point = scroll.mapToScene(QPointF(7, 80))
+                for angle, expected in ((-120, min(90, end)), (120, 0)):
+                    event = QWheelEvent(point, QPointF(window.mapToGlobal(point.toPoint())), QPoint(), QPoint(0, angle), Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
+                    QCoreApplication.sendEvent(window, event)
+                    QTest.qWait(120)
+                    self.assertAlmostEqual(scroll.property('contentY'), expected, delta=2)
 
                 def click(name):
                     item = window.findChild(QQuickItem, name)
@@ -463,6 +541,29 @@ class WizardSmokeTests(unittest.TestCase):
                 self.assertGreaterEqual(picker.mapToScene(QPointF(0, 0)).y(),
                                         section.mapToScene(QPointF(0, section.height())).y())
                 self.assertFalse(real_weather.property('enabled'))
+                # Preview and real cards update with the same draft, without
+                # saving a draft to disk on every mouse move.
+                appearance_card = window.findChild(QQuickItem, 'setupAppearanceCard')
+                preview_row = window.findChild(QQuickItem, 'appearancePreviewCards')
+                self.assertIsNotNone(appearance_card)
+                self.assertIsNotNone(preview_row)
+                for alpha, gap in ((75, 12), (100, 32)):
+                    prefs.setProperty('draftOpacity', alpha)
+                    prefs.setProperty('draftSpacing', gap)
+                    QTest.qWait(30)
+                    self.assertAlmostEqual(appearance_card.property('color').alphaF(), alpha/100, delta=.01)
+                    self.assertEqual(preview_row.property('spacing'), gap)
+                    self.assertEqual(window.property('cardSpacing'), gap)
+                wizard.setValue('cardOpacity', 75); wizard.setValue('cardSpacing', 24)
+                QTest.qWait(40)
+                self.assertEqual(wizard.state['cardOpacity'], 75)
+                self.assertEqual(wizard.state['cardSpacing'], 24)
+                self.assertEqual(prefs.property('draftOpacity'), 75)
+                self.assertEqual(prefs.property('draftSpacing'), 24)
+                self.assertAlmostEqual(appearance_card.property('color').alphaF(), .75, delta=.01)
+                wizard.setValue('reset', True); QTest.qWait(40)
+                self.assertEqual(prefs.property('draftOpacity'), 87)
+                self.assertEqual(prefs.property('draftSpacing'), 20)
                 prefs.setProperty('advancedOpen', False)
                 QTest.qWait(30)
                 self.assertFalse(advanced.isVisible())
@@ -505,9 +606,9 @@ class WizardSmokeTests(unittest.TestCase):
                 wizard.setValue('panel', 'compact'); QTest.qWait(40)
                 self.assertFalse(secondary.isVisible()); self.assertFalse(details.isVisible())
                 self.assertLess(preview.implicitHeight(), quick_height)
-                wizard.setValue('theme', 'dark'); QTest.qWait(40)
+                wizard.setValue('theme', 'dark'); QTest.qWait(1100)
                 self.assertEqual(preview.property('color').name().lower(), wizard.appearance['surface'].lower())
-                wizard.setValue('theme', 'light'); QTest.qWait(40)
+                wizard.setValue('theme', 'light'); QTest.qWait(1100)
                 self.assertEqual(preview.property('color').name().lower(), wizard.appearance['surface'].lower())
                 self.assertIsNone(wizard.stream)
                 fake.guardar.assert_not_called()
@@ -535,7 +636,17 @@ class WizardSmokeTests(unittest.TestCase):
                     if wizard.future is None: break
                 self.assertEqual(wizard.vendors,['amd'])
                 finished=[]; wizard.finished.connect(finished.append)
-                self.assertTrue(window.close())
+                from PySide6.QtCore import QObject, QMetaObject
+                self.assertFalse(window.close())
+                QTest.qWait(50)
+                self.assertEqual(finished,[])
+                dialog=window.findChild(QObject,'setupExitConfirm')
+                self.assertTrue(dialog.property('visible'))
+                QMetaObject.invokeMethod(dialog,'reject'); QTest.qWait(30)
+                self.assertEqual(finished,[])
+                self.assertFalse(window.close())
+                QTest.qWait(30)
+                QMetaObject.invokeMethod(dialog,'accept'); QTest.qWait(50)
                 self.assertEqual(finished,[False])
                 fake.guardar.assert_not_called(); reg.set.assert_not_called()
                 cfg,login,step=setup_state.load_draft(fake,reg)

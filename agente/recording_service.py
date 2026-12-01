@@ -82,9 +82,12 @@ class RecordingService:
     def snapshot(self):
         with self._lock:
             motor = self.motor
+            live_id, live_subject, segments = motor.live_transcript()
+            from desktop_qt.data import transcription_segments
             return {"active": bool(motor.activo), "recording": bool(motor.activo and getattr(motor, "clase_id", None)),
                     "draining": bool(motor.transcribiendo()), "status": motor.estado_texto,
-                    "level": max(0, min(1, float(motor.nivel))), "lines": list(motor.ultimas_lineas[-12:]),
+                    "level": max(0, min(1, float(motor.nivel))), "liveClassId": live_id, "liveSubject": live_subject,
+                    "liveSegments": transcription_segments({"segmentos": segments}),
                     "subject": motor.subject_name(motor.cfg, motor.clase_asig) if motor.clase_asig else None,
                     "seconds": motor.clase_muestras // 16000 if motor.clase_id else 0,
                     "pending": motor.pendientes(), "loading": bool(motor.cargando_modelo)}

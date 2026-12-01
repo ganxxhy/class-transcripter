@@ -30,7 +30,191 @@ def sample_records():
              "resumen": {"titulo": "Álgebra", "resumen": "## Vectores\nContenido de prueba.", "destacados": [{"tipo": "entrega", "titulo": "Ejercicio", "fecha_iso": "2026-11-30"}, {"tipo": "examen", "titulo": "Parcial", "fecha_iso": "2026-12-01"}]}}]
 
 
+def task_filter_dashboard():
+    """Two subjects, three pending tasks, one completed task, two exams."""
+    cfg = sample_config()
+    cfg["asignaturas"].append({"id": "web", "nombre": "Desarrollo web", "color": "#2563EB"})
+    records = sample_records()
+    records[0]["resumen"]["destacados"].append({"tipo": "aviso", "titulo": "Leer documentación"})
+    web_record = dict(copy.deepcopy(sample_records()[0]), id="web-record", asignatura="web")
+    web_record["resumen"]["destacados"].append({"tipo": "aviso", "titulo": "Revisar API"})
+    records.append(web_record)
+    return data.dashboard(cfg, records, {records[0]["id"] + "~0"}, datetime(2026, 11, 30, 12))
+
+
 class DataTests(unittest.TestCase):
+    def test_modal_surfaces_and_stable_loading_placeholders(self):
+        base = ROOT / "agente" / "desktop_qt"
+        for name in ("Main.qml", "Setup.qml"):
+            qml = (base / name).read_text(encoding="utf-8")
+            dialog = qml.split("component JDialog : Dialog", 1)[1].split("    component ", 1)[0]
+            self.assertIn("border.width: 0; SoftShadow {}", dialog)
+            self.assertIn("win.modalDepth", dialog)
+            self.assertIn("layer.effect: MultiEffect", qml)
+            self.assertIn("GraphicsInfo.api !== GraphicsInfo.Software", qml)
+        qml = (base / "Main.qml").read_text(encoding="utf-8")
+        skeleton = qml.split("component SkeletonBlock", 1)[1].split("component Separator", 1)[0]
+        self.assertIn("SequentialAnimation on pulse", skeleton)
+        self.assertNotIn("SequentialAnimation on opacity", skeleton)
+        for name in ("startupSkeleton", "liveTranscriptSkeleton", "detailLoadingSkeleton", "storageSkeleton", "classSkeleton"):
+            self.assertIn(f'objectName: "{name}"', qml)
+
+    def test_context_routes_and_local_save_indicators(self):
+        qml = (ROOT / "agente/desktop_qt/Main.qml").read_text(encoding="utf-8")
+        opening = qml.split("function openClass(id)", 1)[1].split("function backFromClass", 1)[0]
+        self.assertIn('page === "Resúmenes" ? "Resúmenes" : "Clases"', opening)
+        self.assertLess(opening.index("backend.openClass(id)"), opening.index("page = destination"))
+        self.assertIn("detailOrigin = navigationSnapshot()", opening)
+        self.assertIn("restoreNavigation(origin, false)", qml)
+        self.assertIn("origin.taskFilters", qml)
+        self.assertIn('objectName: "contextBackButton"', qml)
+        self.assertIn('visible: library.showingDetail && !library.detailLoading', qml)
+        self.assertIn('visible: library.detailLoading', qml)
+        for category in ("profile", "capture", "provider", "hub"):
+            self.assertIn(f'objectName: "{category}SaveNotice"; pending: prefs.{category}Dirty', qml)
+        self.assertIn("pendingChanges: prefs.providerDirty || prefs.hubDirty", qml)
+        self.assertIn("Tienes cambios sin guardar", qml)
+        notice = qml.split("component SaveNotice : Rectangle", 1)[1].split("component AdvancedOptions", 1)[0]
+        self.assertIn('noticeIcon: pending ? "circle-alert" : "check"', notice)
+        self.assertIn('tint: notice.noticeColor', notice)
+        self.assertNotIn("win.accent", notice)
+        self.assertNotIn("win.blue", notice)
+        self.assertIn("pendingChanges ? win.blend(win.surface, win.warningColor", qml)
+        self.assertTrue((ROOT / "agente/desktop_qt/icons/circle-alert.svg").is_file())
+        self.assertIn('confirmation=message; confirmationTimer.restart()', qml)
+        # Never clear a key when submitting a save that can still fail.
+        provider_save = qml.split('objectName: "saveProviderButton"', 1)[1].split("\n", 1)[0]
+        self.assertNotIn('apiKey.text=""', provider_save)
+
+    def test_demo_profile_isolated_real_storage_and_varied_contents(self):
+        import importlib.util
+        from infrastructure.storage_activation import active_database
+        from infrastructure.sqlite_store import SQLiteClassRepository
+        spec = importlib.util.spec_from_file_location("seed_demo", ROOT / "tools" / "seed_demo.py")
+        demo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(demo)
+        today = date(2026, 12, 1)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "demo"
+            demo.seed_profile(root, today)
+            cfg = json.loads((root / "config.json").read_text(encoding="utf-8"))
+            repo = SQLiteClassRepository(active_database(root / "datos"))
+            records = repo.listar()
+            dashboard = data.dashboard(cfg, records, set(repo.leer_estado()["hechos"]), datetime(2026, 12, 1, 12))
+            self.assertEqual(len(cfg["asignaturas"]), 8)
+            self.assertGreater(len(records), 40)
+            self.assertTrue(any(r["estado_resumen"] == "pendiente" for r in records))
+            self.assertTrue(any(r["estado_resumen"] == "listo" for r in records))
+            self.assertTrue(repo.leer_estado()["hechos"])
+            self.assertTrue(any(x["type"] == "examen" for x in dashboard["pending"]))
+            self.assertTrue(any(x["type"] == "entrega" for x in dashboard["pending"]))
+            self.assertTrue(any(x["n_segmentos"] > 40 for x in records))
+            self.assertFalse(cfg["ajustes"]["jornada_auto_summaries"])
+            self.assertFalse(cfg["ajustes"]["jornada_auto_listen"])
+            original = (root / "config.json").read_bytes()
+            with self.assertRaises(FileExistsError):
+                demo.seed_profile(root, today)
+            self.assertEqual((root / "config.json").read_bytes(), original)
+            self.assertEqual(demo.build_demo(today, 42, 1), demo.build_demo(today, 42, 1))
+
+    def test_subject_overview_counts_next_slot_and_retains_all_classes(self):
+        cfg = sample_config()
+        cfg["asignaturas"].append({"id":"web", "nombre":"Desarrollo web", "color":"#2563EB"})
+        cfg["horario"].append({"dia":"martes", "inicio":"08:00", "fin":"09:00", "asignatura":"web", "aula":""})
+        records = [dict(copy.deepcopy(sample_records()[0]), id=f"2026-11-{n:02d}_090000_math") for n in range(1,13)]
+        records.append(dict(copy.deepcopy(records[0]), id="2026-11-24_090000_orphan", asignatura="unknown"))
+        completed = {records[0]["id"] + "~0"}
+        model = data.dashboard(cfg, records, completed, datetime(2026, 11, 23, 10, 15))
+        math, web = model["subjects"]
+        self.assertEqual(math["classCount"], 12)
+        self.assertEqual(math["readyCount"], 12)
+        self.assertEqual(math["duration"], "12 h 00 min")
+        self.assertEqual(math["pendingCount"], 11)
+        self.assertEqual(math["examCount"], 12)
+        self.assertEqual(math["nextClass"]["date"], "2026-11-30")
+        self.assertEqual(web["classCount"], 0)
+        self.assertEqual(web["nextClass"]["dayText"], "Mañana")
+        self.assertEqual(len(model["classes"]), 13)
+        self.assertEqual(model["classes"][0]["subjectId"], "unknown")
+        self.assertTrue(all("subjectId" in t for t in model["tasks"]))
+
+    def test_task_groups_preserve_subject_identity_status_dates_and_all_items(self):
+        cfg = sample_config()
+        cfg["asignaturas"] += [{"id": "web", "nombre": "Desarrollo web", "color": "#2563EB"},
+                              {"id": "empty", "nombre": "Sin contenidos", "color": "#475569"}]
+        records = sample_records()
+        records[0]["resumen"]["destacados"] += [
+            {"tipo": "aviso", "titulo": "Sin fecha"},
+            {"tipo": "trabajo", "titulo": "Anterior", "fecha_iso": "2026-11-29"},
+            {"tipo": "entrega", "titulo": "Posterior", "fecha_iso": "2026-12-07"},
+            {"tipo": "fecha", "titulo": "Fecha inválida", "fecha_iso": "no válida"},
+        ]
+        records.append(dict(copy.deepcopy(sample_records()[0]), id="web-record", asignatura="web"))
+        records.append(dict(copy.deepcopy(sample_records()[0]), id="orphan-record", asignatura="unknown"))
+        records.append(dict(copy.deepcopy(sample_records()[0]), id="unassigned-record", asignatura=""))
+        completed = {records[0]["id"] + "~0"}
+        model = data.dashboard(cfg, records, completed, datetime(2026, 11, 30, 12))
+        groups = {g["key"]: g for g in model["taskGroups"]}
+        self.assertEqual(len(groups), 5)
+        self.assertEqual(groups["subject:web"]["name"], "Desarrollo web")
+        self.assertEqual(groups["subject:"]["name"], "Sin asignatura")
+        self.assertEqual(groups["subject:empty"]["tasks"], [])
+        self.assertEqual(groups["subject:empty"]["exams"], [])
+        math = groups["subject:math"]
+        self.assertEqual(len(math["tasks"]), 5)
+        self.assertEqual(len(math["exams"]), 1)
+        by_title = {t["title"]: t for t in math["tasks"] + math["exams"]}
+        self.assertTrue(by_title["Ejercicio"]["done"])
+        for title, bucket in (("Ejercicio", "today"), ("Parcial", "week"), ("Anterior", "past"),
+                              ("Posterior", "later"), ("Sin fecha", "undated"), ("Fecha inválida", "undated")):
+            self.assertEqual(by_title[title]["dateBucket"], bucket)
+        keys = [t["key"] for g in groups.values() for t in g["tasks"] + g["exams"]]
+        self.assertCountEqual(keys, [t["key"] for t in model["tasks"]])
+        self.assertEqual(len(keys), len(set(keys)))
+        self.assertTrue(all(t["type"] != "examen" for g in groups.values() for t in g["tasks"]))
+        self.assertTrue(all(t["type"] == "examen" for g in groups.values() for t in g["exams"]))
+        self.assertEqual(data.task_date_bucket("2026-12-06", date(2026, 11, 30)), "week")
+        self.assertEqual(data.task_date_bucket("2026-12-07", date(2026, 11, 30)), "later")
+
+    def test_task_filter_dashboard_fixture_has_expected_pending_and_completed_items(self):
+        groups = {g["key"]: g for g in task_filter_dashboard()["taskGroups"]}
+        math, web = groups["subject:math"], groups["subject:web"]
+        self.assertEqual([(t["title"], t["dateBucket"]) for t in math["tasks"] if not t["done"]],
+                         [("Leer documentación", "undated")])
+        self.assertEqual([(t["title"], t["dateBucket"]) for t in math["tasks"] if t["done"]],
+                         [("Ejercicio", "today")])
+        self.assertCountEqual([(t["title"], t["dateBucket"]) for t in web["tasks"] if not t["done"]],
+                              [("Ejercicio", "today"), ("Revisar API", "undated")])
+        self.assertFalse(any(t["done"] for t in web["tasks"]))
+        self.assertEqual([(t["done"], t["dateBucket"]) for g in (math, web) for t in g["exams"]],
+                         [(False, "week"), (False, "week")])
+
+    def test_task_page_shares_filters_without_subject_management(self):
+        source = (ROOT / "agente/desktop_qt/Main.qml").read_text(encoding="utf-8")
+        page = source.split("id: taskPage", 1)[1].split("id: statsPage", 1)[0]
+        for name in ("taskSubjectPicker", "taskStatusPicker", "taskDatePicker", "taskSubjectGroups", "taskEmptyState"):
+            self.assertIn('objectName: "' + name + '"', page)
+        self.assertIn("model: taskRoot.visibleGroups", page)
+        self.assertIn("TaskRow { item: modelData; showSubject: false", page)
+        self.assertIn("onExamsChanged: resetFilters()", page)
+        self.assertNotIn("subjectDialogFor", page)
+        self.assertNotIn("removeSubject", page)
+        self.assertNotIn("Eliminar asignatura", page)
+
+    def test_celestial_position_has_no_screen_coordinate_animation(self):
+        source = (ROOT / "agente/desktop_qt/SkyScene.qml").read_text(encoding="utf-8")
+        orb = source.split("id: orb", 1)[1].split("id: disc", 1)[0]
+        self.assertNotIn("Behavior on x", orb)
+        self.assertNotIn("Behavior on y", orb)
+        self.assertIn("position.x === undefined", orb)
+        self.assertIn("position.y === undefined", orb)
+        instant = datetime(2026, 11, 23, 0, 40, tzinfo=timezone.utc)
+        a = sky.celestial_state(instant, 41.65, -.88)
+        b = sky.celestial_state(instant + timedelta(seconds=8), 41.65, -.88)
+        for name in ("sun", "moon"):
+            self.assertLess(abs(a[name]["x"]-b[name]["x"]), .002)
+            self.assertLess(abs(a[name]["y"]-b[name]["y"]), .002)
+
     def test_procedural_weather_is_daily_deterministic_and_bounded(self):
         days = [date(2026, 1, 1) + timedelta(days=n) for n in range(365)]
         states = [weather.simulated(day) for day in days]
@@ -95,6 +279,101 @@ class DataTests(unittest.TestCase):
         self.assertIn('expanded: options.advancedOpen', prefs)
         self.assertNotIn('checkable: true', prefs)
 
+    def test_filled_selectors_and_advanced_sections_keep_text_input_outlines(self):
+        path = ROOT / "agente" / "desktop_qt"
+        for file in ("Main.qml", "Setup.qml"):
+            source = (path / file).read_text(encoding="utf-8")
+            combo = source.split("component JCombo : ComboBox", 1)[1].split("    component ", 1)[0]
+            self.assertIn("border.width: combo.visualFocus ? 2 : 0", combo)
+            self.assertIn("win.hoverColor", combo)
+            self.assertIn("color: win.paper; border.width: 0", combo)
+            field = source.split("component JField : TextField", 1)[1].split("    component ", 1)[0]
+            self.assertIn("border.width: field.activeFocus ? 2 : 1", field)
+        main = (path / "Main.qml").read_text(encoding="utf-8")
+        advanced = main.split("component AdvancedOptions : Rectangle", 1)[1].split("    component ", 1)[0]
+        self.assertIn("color: win.disclosureColor; border.width: 0", advanced)
+        prefs = (path / "SkyPreferences.qml").read_text(encoding="utf-8")
+        self.assertIn("border.width: picker.visualFocus ? 2 : 0", prefs)
+        self.assertIn("color: options.colors.paper; border.width: 0", prefs)
+        section = prefs.split("id: advancedSection", 1)[1].split("ColumnLayout {", 1)[0]
+        self.assertIn("border.width: 0", section)
+
+    def test_shared_interaction_palette_has_clear_hierarchy_and_safe_ink(self):
+        fills = ("secondary", "secondaryHover", "secondaryPressed", "disclosure",
+                 "control", "controlHover", "controlPressed", "disabled")
+        for mode in ("light", "dark"):
+            for accent in ("#000000", "#FFFFFF", "#2563EB", "#88A8FF", "#F69A66", "#777777", "#00FF00"):
+                p = appearance.palette({"theme": mode, "accent": "system"}, False, accent, {})
+                for fill in fills:
+                    for ink in ("ink", "muted", "danger", "controlAccentInk"):
+                        self.assertGreaterEqual(appearance.contrast(p[fill], p[ink]), 4.5, (mode, accent, fill, ink))
+                self.assertGreaterEqual(appearance.contrast(p["selectedInk"], p["selected"]), 4.5)
+                for role in ("secondary", "disclosure"):
+                    self.assertGreater(appearance.contrast(p[role], p["surface"]),
+                                       appearance.contrast(p["paper"], p["surface"]))
+                for states in (("secondary", "secondaryHover", "secondaryPressed"),
+                               ("control", "controlHover", "controlPressed")):
+                    self.assertEqual(len({p[key] for key in states}), 3)
+                    ratios = [appearance.contrast(p["surface"], p[key]) for key in states]
+                    self.assertEqual(ratios, sorted(ratios))
+
+    def test_home_quick_actions_use_distinct_fills_and_safe_ink(self):
+        roles = ("quickAction", "quickActionHover", "quickActionPressed")
+        for mode in ("light", "dark"):
+            for accent in ("#000000", "#FFFFFF", "#2563EB", "#88A8FF", "#F69A66", "#777777", "#00FF00"):
+                p = appearance.palette({"theme": mode, "accent": "system", "cardOpacity": 87}, False, accent, {})
+                ratios = [appearance.contrast(p[role], p["surface"]) for role in roles]
+                self.assertEqual(ratios, sorted(ratios))
+                self.assertEqual(len(set(ratios)), 3)
+                self.assertGreater(ratios[0], appearance.contrast(p["secondary"], p["surface"]))
+                for role in roles:
+                    for ink in ("ink", "controlAccentInk"):
+                        self.assertGreaterEqual(appearance.contrast(p[role], p[ink]), 4.5, (mode, role, ink))
+        qml = (ROOT / "agente/desktop_qt/Main.qml").read_text(encoding="utf-8")
+        actions = qml.split('objectName: "homeQuickActions"', 1)[1].split('            Card {', 1)[0]
+        self.assertEqual(actions.count("quickAction: true"), 4)
+        self.assertIn("columns: homeOverview.wide ? 4 : 2", actions)
+        self.assertIn("quickAction ? (down ? win.theme.quickActionPressed : hovered ? win.theme.quickActionHover : win.theme.quickAction)", qml)
+
+    def test_icon_raster_size_independent_and_github_solid(self):
+        path = ROOT / "agente" / "desktop_qt"
+        for name in ("Main.qml", "Setup.qml"):
+            qml = (path / name).read_text(encoding="utf-8")
+            icon = qml.split("component JIcon : Image", 1)[1].split("component Small", 1)[0]
+            self.assertIn("sourceSize: Qt.size(rasterSize, rasterSize)", icon)
+            self.assertNotIn("sourceSize.height: sourceSize.width", icon)
+        asset = (path / "icons" / "github.svg").read_text(encoding="utf-8")
+        self.assertIn('fill="#2563EB"', asset)
+        self.assertNotIn('fill="none"', asset)
+
+    def test_interaction_visibility_at_ninety_percent_card_opacity(self):
+        for mode, roles in (("dark", ("control", "secondary")), ("light", ("disclosure",))):
+            p = appearance.palette({"theme": mode, "accent": "solar", "cardOpacity": 90}, False, None, {})
+            for endpoint in (0, 255):
+                bg = appearance._hex(tuple(x * .9 + endpoint * .1 for x in appearance._rgb(p["surface"])))
+                for role in roles:
+                    self.assertGreaterEqual(appearance.contrast(p[role], bg), 1.18, (mode, role, bg))
+
+    def test_interaction_styles_share_tokens_and_statistics_cards_fill_row(self):
+        path = ROOT / "agente" / "desktop_qt"
+        for name in ("Main.qml", "Setup.qml"):
+            qml = (path / name).read_text(encoding="utf-8")
+            self.assertIn('symbol === "github" ? 22 : 16', qml)
+            self.assertIn('Layout.preferredWidth: action.symbolSize; Layout.preferredHeight: action.symbolSize', qml)
+            self.assertIn('down ? win.secondaryPressed : hovered ? win.secondaryHover', qml)
+            self.assertIn('color: win.disclosureColor; border.width: 0', qml)
+            self.assertIn('combo.hovered ? win.hoverColor : win.controlColor', qml)
+        main = (path / "Main.qml").read_text(encoding="utf-8")
+        for name in ("statsCalendarCard", "statsInsightsCard"):
+            card = main.split('objectName: "'+name+'"', 1)[1].split('Section {', 1)[0]
+            self.assertIn('Layout.fillHeight: true', card)
+        shared = (path / "SkyPreferences.qml").read_text(encoding="utf-8")
+        self.assertIn('color: options.colors.disclosure', shared)
+        self.assertIn('options.colors.controlPressed', shared)
+        panel = (path / "ActivityPanel.qml").read_text(encoding="utf-8")
+        self.assertIn('panel.paletteData.secondaryHover', panel)
+        self.assertIn('panel.paletteData.secondaryPressed', panel)
+
     def test_weather_preferences_persist_and_real_mode_is_rejected(self):
         cfg = sample_config()
         for key, value in {'weatherMode': 'clear', 'cardOpacity': 72, 'cardSpacing': 24,
@@ -120,6 +399,37 @@ class DataTests(unittest.TestCase):
                     bg = appearance._hex(tuple(x*amount+endpoint*(1-amount) for x in appearance._rgb(palette['surface'])))
                     for fg in ('ink', 'muted', 'accentInk'):
                         self.assertGreaterEqual(appearance.contrast(palette[fg], bg), 4.5)
+
+    def test_card_opacity_changes_over_a_meaningful_contrast_safe_range(self):
+        for mode in ('light', 'dark'):
+            base = {'theme': mode, 'accent': 'solar'}
+            lower = appearance.palette({**base, 'cardOpacity': 75}, False, None, {'altitude': 0})
+            upper = appearance.palette({**base, 'cardOpacity': 100}, False, None, {'altitude': 0})
+            self.assertEqual(lower['cardOpacity'], 75)
+            self.assertEqual(upper['cardOpacity'], 100)
+        root = ROOT / 'agente' / 'desktop_qt'
+        shared = (root / 'SkyPreferences.qml').read_text(encoding='utf-8')
+        self.assertIn('options.previewOpacity', shared)
+        self.assertIn('spacing: options.previewSpacing', shared)
+        self.assertIn('onMoved: { options.draftOpacity = Math.round(value)', shared)
+        for file in ('Main.qml', 'Setup.qml'):
+            source = (root / file).read_text(encoding='utf-8')
+            self.assertIn('cardPreview.previewOpacity', source)
+            self.assertIn('cardPreview.previewSpacing', source)
+            self.assertIn('ThemeTransition {', source)
+        transition = (root / 'ThemeTransition.qml').read_text(encoding='utf-8')
+        self.assertIn('scene.grabToImage(function(result)', transition)
+        self.assertIn('previousFrame.source = result.url', transition)
+        self.assertIn('previousFrame.opacity = 1', transition)
+        self.assertIn('duration: 650', transition)
+        self.assertNotIn('id: veil', transition)
+        self.assertIn('scene: mainScene', (root / 'Main.qml').read_text(encoding='utf-8'))
+        self.assertIn('scene: setupScene', (root / 'Setup.qml').read_text(encoding='utf-8'))
+        self.assertIn('if (!motion)', transition)
+        self.assertIn('enabled: false', transition)
+        workflow = (ROOT / '.github' / 'workflows' / 'compilar.yml').read_text(encoding='utf-8')
+        for separator in (';', ':'):
+            self.assertIn(f'ThemeTransition.qml{separator}desktop_qt', workflow)
 
     def test_real_weather_option_is_visibly_disabled_in_shared_preferences(self):
         path = ROOT / 'agente' / 'desktop_qt'
@@ -209,6 +519,11 @@ class DataTests(unittest.TestCase):
             root = Path(folder)
             script = root / "path with spaces" / "qt_app.py"
             registration = desktop_integration.LoginRegistration(script, root / "test data", platform="linux", config_home=root)
+            self.assertFalse(registration.supported)
+            with self.assertRaises(RuntimeError):
+                registration.set(True)
+            self.assertFalse(registration.path.exists())
+            registration = desktop_integration.LoginRegistration(script, root / "test data", platform="linux", config_home=root, allow_isolated=True)
             regular = desktop_integration.LoginRegistration(script, platform="linux", config_home=root)
             self.assertNotEqual(registration.path, regular.path)
             self.assertFalse(registration.enabled())
@@ -535,6 +850,93 @@ class DataTests(unittest.TestCase):
         self.assertGreater(meter.level(meter.sample[0]+.24), 0)
         self.assertEqual(meter.level(meter.sample[0]+.51), 0)
 
+    def test_statistics_daily_window_matches_subject_totals(self):
+        cfg = sample_config()
+        cfg["asignaturas"].append({"id": "web", "nombre": "Desarrollo web", "color": "#2563EB"})
+        template = sample_records()[0]
+        entries = [("2026-11-03", "math", 3600), ("2026-11-04", "math", 5400),
+                   ("2026-11-30", "web", 7200), ("2026-11-30", "web", 1800),
+                   ("2026-11-30", "unknown", 600), ("2026-11-30", "", 300),
+                   ("2026-11-02", "math", 10000), ("2026-12-01", "math", 10000)]
+        records = [dict(copy.deepcopy(template), id=f"stats-{i}", fecha=day, asignatura=sid, duracion_s=seconds)
+                   for i, (day, sid, seconds) in enumerate(entries)]
+        model = data.dashboard(cfg, records, set(), datetime(2026, 11, 30, 12))
+        days = model["dailyStats"]
+        self.assertEqual(len(days), 28)
+        self.assertEqual((days[0]["date"], days[-1]["date"]), ("2026-11-03", "2026-11-30"))
+        self.assertEqual(days[2]["seconds"], 0)
+        self.assertEqual(days[-1]["seconds"], 9900)
+        self.assertEqual(sum(d["seconds"] for d in days), 18900)
+        self.assertEqual(sum(g["seconds"] for g in model["subjectStats"]), 18900)
+        self.assertEqual({g["id"]: g["seconds"] for g in model["subjectStats"]},
+                         {"math": 9000, "web": 9000, "unknown": 600, "": 300})
+        self.assertEqual(model["plannedWeekSeconds"], 3600)
+        self.assertEqual(len(model["stats"]), 7)
+        self.assertEqual(data.daily_statistics([], date(2026, 11, 30))[1], [])
+
+    def test_statistics_range_preference_is_independent_and_validated(self):
+        cfg = sample_config()
+        self.assertEqual(data.statistics_range(cfg), "28d")
+        appearance.save_preferences(cfg, "dark", "solar")
+        cfg["ajustes"]["jornada_statistics_view"] = "weekly"
+        data.save_statistics_range(cfg, "90d")
+        self.assertNotIn("jornada_statistics_view", cfg["ajustes"])
+        self.assertEqual(data.dashboard(cfg, [], set())["statisticsRange"], "90d")
+        self.assertEqual(appearance.preferences(cfg)["theme"], "dark")
+        with self.assertRaises(ValueError):
+            data.save_statistics_range(cfg, "invalid")
+        self.assertEqual(data.statistics_range(cfg), "90d")
+        cfg["ajustes"]["jornada_statistics_range"] = "invalid"
+        self.assertEqual(data.statistics_range(cfg), "28d")
+
+    def test_statistics_ranges_share_totals_and_keep_calendar_boundaries(self):
+        rows = [dict(date=day, subjectId=sid, subject=sid, color="#123456", seconds=secs, ready=True)
+                for day,sid,secs in [("2026-11-30","a",3600),("2026-11-24","b",1800),
+                                      ("2026-11-23","a",7200),("2026-11-03","b",600),
+                                      ("2026-09-02","a",900),("2026-06-01","b",60),
+                                      ("2026-12-01","b",1000),("","a",900)]]
+        for period,total,grain in [("7d",5400,"day"),("28d",13200,"week"),("90d",14100,"week"),("all",14160,"month")]:
+            view=data.statistics_overview(rows,date(2026,11,30),period)
+            self.assertEqual(view["totalSeconds"], total)
+            self.assertEqual(sum(b["seconds"] for b in view["buckets"]), total)
+            self.assertEqual(sum(g["seconds"] for g in view["subjects"]), total)
+            self.assertEqual(sum(g["classes"] for g in view["subjects"]), view["classCount"])
+            self.assertAlmostEqual(sum(g["percent"] for g in view["subjects"]),100)
+            self.assertEqual(view["grain"],grain)
+            self.assertEqual(view["weekDuration"],"1 h 00 min")
+            self.assertEqual(view["monthDuration"],"3 h 40 min")
+            self.assertEqual(view["missingDateCount"],2)
+        view=data.statistics_overview(rows,date(2026,11,30),"7d")
+        self.assertEqual(view["previousDuration"],"2 h 00 min")
+        self.assertEqual(view["previousPercent"],-25)
+        self.assertEqual(view["bestDay"],"30/11/2026")
+        empty=data.statistics_overview([],date(2026,11,30),"all")
+        self.assertEqual(empty["totalSeconds"],0)
+        self.assertEqual(empty["subjects"],[])
+        self.assertIsNone(empty["previousPercent"])
+        older=dict(rows[0],date="2022-01-01")
+        annual=data.statistics_overview(rows+[older],date(2026,11,30),"all")
+        self.assertEqual(annual["grain"],"year")
+        self.assertEqual(len(annual["buckets"]),5)
+
+    def test_statistics_single_page_and_compact_unblurred_status_bar(self):
+        source = (ROOT / "agente/desktop_qt/Main.qml").read_text(encoding="utf-8")
+        stats = source.split("id: statsPage", 1)[1].split("id: settingsPage", 1)[0]
+        self.assertIn('backend.setStatisticsRange(modelData.value)', stats)
+        self.assertIn('property var days: statsRoot.overview.buckets', stats)
+        self.assertIn('model: statsRoot.overview.subjects', stats)
+        self.assertNotIn('Vista semanal', stats)
+        footer = source.split('id: activityBar', 1)[1].split('id: mainScene', 1)[0]
+        self.assertIn('implicitHeight: 28', footer)
+        self.assertNotIn('layer.effect', footer)
+        self.assertIn('parent.height-activityBar.height',source)
+        self.assertIn('blurMax: 28; blur: .82',source)
+        self.assertIn('layer.smooth: true',source)
+        self.assertIn('#99152237',source)
+        self.assertIn('c.createLinearGradient',stats)
+        self.assertIn('c.lineTo(d.px(k),d.py(days[k].seconds))',stats)
+        self.assertNotIn('var barWidth',stats)
+
     def test_dashboard_uses_real_input(self):
         model = data.dashboard(sample_config(), sample_records(), {"2026-11-23_090000_math~0"}, datetime(2026, 11, 23, 9, 15))
         self.assertEqual(model["current"]["subject"], "Matemáticas")
@@ -632,6 +1034,62 @@ class DataTests(unittest.TestCase):
         self.assertNotIn("<img", html)
         self.assertIn("&lt;img", html)
 
+    def test_summary_cards_use_stored_sections_without_changing_full_export(self):
+        record = sample_records()[0]
+        record["resumen"].update(
+            resumen="## Puntos clave\nA heading inside the original summary.\n<img src='file:///secret'>",
+            puntos_clave=["Key point"], conceptos=[{"termino": "Vector", "explicacion": "Direction"}],
+            tareas=["Homework"], destacados=[{"titulo": "Exam", "fecha_iso": "2026-12-01", "detalle": "Chapter 1"}])
+        original = copy.deepcopy(record)
+        blocks = data.summary_sections(record)
+        self.assertEqual([b["key"] for b in blocks], ["summary", "keyPoints", "concepts", "tasks", "highlights"])
+        self.assertIn("A heading inside the original summary.", blocks[0]["html"])
+        self.assertIn("&lt;img", blocks[0]["html"])
+        self.assertNotIn("<img", blocks[0]["html"])
+        self.assertIn("<b>Vector</b>", blocks[2]["html"])
+        self.assertIn("2026-12-01", blocks[4]["html"])
+        expected = ("# Álgebra\n\nMatemáticas · 2026-11-23\n\n"
+                    "## Puntos clave\nA heading inside the original summary.\n<img src='file:///secret'>\n\n"
+                    "## Puntos clave\n\n- Key point\n\n## Conceptos\n\n- **Vector**: Direction\n\n"
+                    "## Tareas\n\n- Homework\n\n## Destacados\n\n- Exam · 2026-12-01 — Chapter 1")
+        self.assertEqual(data.class_document(record), expected)
+        self.assertEqual(record, original)
+        self.assertEqual(data.summary_sections({}), [])
+        self.assertEqual([b["key"] for b in data.summary_sections({"resumen": {"resumen": "Text", "tareas": []}})], ["summary"])
+
+    def test_summary_layout_uses_independent_cards_and_shared_wheel_policy(self):
+        root = ROOT / "agente/desktop_qt"
+        qml = (root / "Main.qml").read_text(encoding="utf-8")
+        layout = qml.split("id: summaryGrid", 1)[1].split("id: schedulePage", 1)[0]
+        self.assertIn("detail.summarySections", layout)
+        self.assertIn('objectName: "summaryCard-"+modelData.key', layout)
+        self.assertIn("columns: width >= 900 ? 2 : 1", layout)
+        self.assertIn("!classDetailCard.summaryBusy", layout)
+        self.assertIn("readOnly: true; selectByMouse: true", layout)
+        handlers = []
+        for name in ("Main.qml", "Setup.qml"):
+            source = (root / name).read_text(encoding="utf-8")
+            handler = source.split("WheelHandler {", 1)[1].split("event.accepted = true", 1)[0]
+            self.assertIn("acceptedDevices: PointerDevice.Mouse", handler)
+            self.assertIn("event.pixelDelta.y || event.angleDelta.y * 90 / 120", handler)
+            self.assertIn("Math.max(0, Math.min(scroll.contentHeight-scroll.height", handler)
+            if name == "Main.qml":
+                self.assertIn("!win.liveScrollHovered", handler)
+            handlers.append(handler.replace(" && !win.liveScrollHovered", ""))
+        self.assertEqual(*handlers)
+
+    def test_summary_subject_filter_is_not_a_management_panel(self):
+        qml = (ROOT / "agente/desktop_qt/Main.qml").read_text(encoding="utf-8")
+        filters = qml.split('objectName: "summarySubjectFilter"', 1)[1].split('            Card {', 1)[0]
+        self.assertIn('label: "Filtrar por asignatura"', filters)
+        self.assertIn('onClicked: win.subjectFilter=modelData.id', filters)
+        self.assertIn('onClicked: win.subjectFilter=""', filters)
+        self.assertNotIn('subjectDialogFor', filters)
+        self.assertNotIn('confirmDelete', filters)
+        library = qml.split('id: libraryPage', 1)[1].split('objectName: "summarySubjectFilter"', 1)[0]
+        for action in ("Añadir asignatura", "Editar asignatura", "Eliminar asignatura"):
+            self.assertIn(action, library)
+
     def test_arc_uses_qml_text_and_explicit_visibility_handler(self):
         qml = (ROOT / "agente" / "desktop_qt" / "Main.qml").read_text(encoding="utf-8")
         arc = qml.split("component DayArc : Canvas", 1)[1].split("component Wave", 1)[0]
@@ -640,6 +1098,27 @@ class DataTests(unittest.TestCase):
         self.assertNotIn("fillText(", arc)
         self.assertRegex(qml, r"onVisibilityChanged:\s*function\(\)")
         self.assertIn("win.visibility !== Window.Minimized", qml)
+
+    def test_home_overview_bounds_previews_and_preserves_chart_proportions(self):
+        qml = (ROOT / "agente" / "desktop_qt" / "Main.qml").read_text(encoding="utf-8")
+        home = qml.split("id: homePage", 1)[1].split("id: recordingPage", 1)[0]
+        arc = qml.split("component DayArc : Canvas", 1)[1].split("component Wave", 1)[0]
+        self.assertIn("columns: wide ? 2 : 1", home)
+        self.assertNotIn("Layout.maximumHeight: homeOverview.wide", home)
+        for name in ("homeJourneyCard", "homeAgendaColumn", "homeScheduleCard", "homePendingCard"):
+            layout = home.split('objectName: "'+name+'"', 1)[1].split("Section {", 1)[0]
+            self.assertIn("Layout.fillHeight: homeOverview.wide", layout, name)
+        self.assertNotIn("Item { Layout.fillHeight: true }", home)
+        self.assertNotIn("Layout.fillHeight: true", arc)
+        self.assertIn("radiusY: radiusX * 8 / 9", arc)
+        self.assertIn("Layout.maximumHeight: implicitHeight", arc)
+        self.assertIn("anchors.verticalCenter: parent.verticalCenter", home)
+        self.assertIn('objectName: "homeJourneyDivider"', home)
+        self.assertIn("implicitHeight: 1; color: win.line; opacity: .45", home)
+        self.assertIn("dash.today.slice(0,5)", home)
+        self.assertIn("dash.pending.slice(0,2)", home)
+        self.assertIn("slot.endMin <= dash.nowMin", home)
+        self.assertIn('navigate("Exámenes")', home)
 
     def test_detail_bindings_are_qualified_and_block_has_no_trailing_semicolon(self):
         qml = (ROOT / "agente" / "desktop_qt" / "Main.qml").read_text(encoding="utf-8")
@@ -662,13 +1141,15 @@ class DataTests(unittest.TestCase):
                 for accent in ("#2563EB", "#FF8A00", "#8844CC", "#FFFFFF", "#000000", "#88A8FF"):
                     p = appearance.palette({"theme": theme, "accent": "system"}, False, accent, sky_colors)
                     for key in ("top", "middle", "bottom"):
-                        for track in (0, .08, .14):
-                            background = sky.mix(sky_colors[key], accent, track)
+                        track_background = sky.mix(sky_colors[key], p["scrollTrackInk"], p["scrollTrackOpacity"])
+                        self.assertGreaterEqual(appearance.contrast(track_background, sky_colors[key]), 1.4)
+                        for track in (0, p["scrollTrackOpacity"], p["scrollTrackActiveOpacity"]):
+                            background = sky.mix(sky_colors[key], p["scrollTrackInk"], track)
                             self.assertGreaterEqual(appearance.contrast(p["scrollAccent"], background), 3)
         day = appearance.palette({"theme": "sky", "accent": "solar"}, False, "#2563EB", {**sky.palette(30), "altitude": 30})
         night = appearance.palette({"theme": "sky", "accent": "solar"}, False, "#2563EB", {**sky.palette(-30), "altitude": -30})
         self.assertNotEqual(day["scrollAccent"], night["scrollAccent"])
-        self.assertEqual(night["scrollAccent"].lower(), night["accent"].lower())
+        self.assertGreaterEqual(appearance.contrast(night["scrollAccent"], sky.mix(sky.palette(-30)["bottom"], night["scrollTrackInk"], night["scrollTrackOpacity"])), 3)
 
     def test_shared_scrollbar_uses_overflow_not_pointer_activity(self):
         qml = (ROOT / "agente" / "desktop_qt" / "Main.qml").read_text(encoding="utf-8")
@@ -678,7 +1159,8 @@ class DataTests(unittest.TestCase):
         self.assertIn("visible: scroll.hasOverflow", shared)
         self.assertIn("width: scroll.width; height: implicitHeight", shared)
         self.assertNotIn("verticalBar.active ?", shared)
-        self.assertIn("Qt.rgba(win.accent.r, win.accent.g, win.accent.b", shared)
+        self.assertIn("color: win.theme.scrollTrackInk", shared)
+        self.assertIn("win.theme.scrollTrackActiveOpacity : win.theme.scrollTrackOpacity", shared)
         self.assertIn(" : win.scrollAccent", shared)
 
     def test_qml_calls_only_declared_backend_methods(self):
@@ -741,11 +1223,251 @@ class QtSmokeTests(unittest.TestCase):
                 engine.load(QUrl.fromLocalFile(str(ROOT / "agente" / "desktop_qt" / "Main.qml")))
                 self.assertTrue(engine.rootObjects(), "QML load failed: " + "\n".join(warnings))
                 window = engine.rootObjects()[0]
+                # The celestial bodies must be positioned on the very first
+                # layout, without an animated trip from their old geometry.
+                def visual_item(root, name):
+                    if root.objectName() == name:
+                        return root
+                    for child in root.childItems():
+                        result = visual_item(child, name)
+                        if result is not None:
+                            return result
+                    return None
+
+                for name in ("sun", "moon"):
+                    orb = visual_item(window.contentItem(), name + "Orb")
+                    self.assertIsNotNone(orb, name)
+                    pos = controller._model["sky"]["celestial"][name]
+                    self.assertAlmostEqual(orb.x() + orb.width()/2, pos["x"]*orb.parentItem().width(), delta=1)
+                    self.assertAlmostEqual(orb.y() + orb.height()/2, pos["y"]*orb.parentItem().height(), delta=1)
+
+                # Subject-first library: ten recent classes, full history,
+                # and subject detail still using the existing class rows.
+                saved_model = copy.deepcopy(controller._model)
+                lib_cfg = sample_config()
+                lib_cfg["asignaturas"].append({"id":"web", "nombre":"Desarrollo web", "color":"#2563EB"})
+                lib_records = [dict(copy.deepcopy(sample_records()[0]), id=f"2026-11-{n:02d}_090000_math") for n in range(1,13)]
+                controller._model = data.dashboard(lib_cfg, lib_records, set(), datetime(2026, 11, 23, 9, 15))
+                controller.modelChanged.emit()
+                window.setProperty("page", "Clases")
+                QTest.qWait(80)
+                library = window.findChild(QObject, "classLibrary")
+                rows = window.findChild(QObject, "libraryClassRows")
+                self.assertTrue(library.property("overview"))
+                self.assertEqual(window.findChild(QObject, "subjectCards").property("count"), 2)
+                for name, expected in (("subjectAudio-web", "No hay clases grabadas"),
+                                       ("subjectSummaries-web", "No hay resúmenes disponibles"),
+                                       ("subjectPending-web", "No hay tareas ni exámenes pendientes"),
+                                       ("subjectSummaries-math", "12 resúmenes disponibles")):
+                    item = visual_item(window.contentItem(), name)
+                    self.assertIsNotNone(item, name)
+                    self.assertEqual(item.property("text"), expected)
+
+                self.assertEqual(rows.property("count"), 10)
+                window.setProperty("libraryAllHistory", True)
+                QTest.qWait(30)
+                self.assertEqual(rows.property("count"), 12)
+                window.setProperty("subjectFilter", "web")
+                QTest.qWait(30)
+                self.assertTrue(library.property("subjectOpen"))
+                self.assertEqual(rows.property("count"), 0)
+                window.setProperty("subjectFilter", "math")
+                QTest.qWait(30)
+                self.assertEqual(rows.property("count"), 12)
+                window.setProperty("subjectFilter", "")
+                window.setProperty("libraryAllHistory", False)
+                controller._model = saved_model
+                controller.modelChanged.emit()
+                window.setProperty("page", "Inicio")
+                QTest.qWait(50)
+                # Tasks and exams share the grouped view, with independent category filters.
+                controller._model = task_filter_dashboard()
+                controller.modelChanged.emit()
+                window.setProperty("page", "Tareas")
+                QTest.qWait(80)
+                task_view = visual_item(window.contentItem(), "taskOverview")
+                self.assertIsNotNone(task_view)
+                self.assertEqual(task_view.property("visibleCount"), 3)
+                self.assertEqual(window.findChild(QObject, "taskSubjectGroups").property("count"), 2)
+                task_view.setProperty("selectedGroup", "subject:math")
+                QTest.qWait(40)
+                self.assertEqual(task_view.property("visibleCount"), 1)
+                self.assertIsNotNone(visual_item(window.contentItem(), "taskGroup-subject:math"))
+                task_view.setProperty("dateIndex", 1)
+                QTest.qWait(30)
+                self.assertEqual(task_view.property("visibleCount"), 0)
+                self.assertTrue(visual_item(window.contentItem(), "taskEmptyState").isVisible())
+                task_view.setProperty("statusIndex", 1)
+                QTest.qWait(30)
+                self.assertEqual(task_view.property("visibleCount"), 1)
+                task_view.setProperty("statusIndex", 2)
+                task_view.setProperty("dateIndex", 4)
+                QTest.qWait(30)
+                self.assertEqual(task_view.property("visibleCount"), 1)
+                window.setProperty("page", "Exámenes")
+                QTest.qWait(50)
+                task_view = visual_item(window.contentItem(), "taskOverview")
+                self.assertEqual(task_view.property("selectedGroup"), "")
+                self.assertEqual(task_view.property("statusIndex"), 0)
+                self.assertEqual(task_view.property("dateIndex"), 0)
+                self.assertEqual(task_view.property("visibleCount"), 2)
+                task_view.setProperty("dateIndex", 2)
+                QTest.qWait(30)
+                self.assertEqual(task_view.property("visibleCount"), 2)
+                task_view.setProperty("dateIndex", 4)
+                QTest.qWait(30)
+                self.assertEqual(task_view.property("visibleCount"), 0)
+                controller._model = saved_model
+                controller.modelChanged.emit()
+                window.setProperty("page", "Inicio")
+                QTest.qWait(50)
+                # One page: switching the time range updates all its cards.
+                stats_cfg = sample_config()
+                window.setProperty("page", "Estadísticas")
+                QTest.qWait(60)
+                self.assertTrue(visual_item(window.contentItem(), "activityStatistics").isVisible())
+                data.save_statistics_range(stats_cfg, "7d")
+                controller._model = data.dashboard(stats_cfg, sample_records(), set(), datetime(2026, 11, 23, 9, 15))
+                controller.modelChanged.emit()
+                QTest.qWait(80)
+                previous_width = window.width()
+                window.setWidth(1440)
+                QTest.qWait(80)
+                calendar_card = visual_item(window.contentItem(), "statsCalendarCard")
+                insights_card = visual_item(window.contentItem(), "statsInsightsCard")
+                self.assertAlmostEqual(calendar_card.y(), insights_card.y(), delta=1)
+                self.assertAlmostEqual(calendar_card.height(), insights_card.height(), delta=1)
+                window.setWidth(previous_width)
+                QTest.qWait(80)
+                plot = visual_item(window.contentItem(), "dailyStatisticsPlot")
+                self.assertTrue(plot.isVisible())
+                self.assertEqual(plot.property("selectedDay"), 6)
+                self.assertEqual(visual_item(window.contentItem(), "dailyStatisticsSelection").property("text"), "23/11/2026 · 1 h 00 min · 1 clase")
+                self.assertEqual(window.findChild(QObject, "subjectStatisticsRows").property("count"), 1)
+                plot.setProperty("selectedDay", 5)
+                QTest.qWait(30)
+                self.assertEqual(visual_item(window.contentItem(), "dailyStatisticsSelection").property("text"), "22/11/2026 · 0 min · No hay clases")
+                data.save_statistics_range(stats_cfg, "28d")
+                controller._model = data.dashboard(stats_cfg, sample_records(), set(), datetime(2026, 11, 23, 9, 15))
+                controller.modelChanged.emit()
+                QTest.qWait(50)
+                self.assertEqual(plot.property("bucketCount"), 5)
+                self.assertEqual(plot.property("selectedDay"),4)
+                window.setProperty("page", "Inicio")
+                window.setProperty("page", "Estadísticas")
+                QTest.qWait(60)
+                self.assertTrue(visual_item(window.contentItem(), "activityStatistics").isVisible())
+                controller._model = data.dashboard(stats_cfg, [], set(), datetime(2026, 11, 23, 9, 15))
+                controller.modelChanged.emit()
+                QTest.qWait(50)
+                self.assertFalse(visual_item(window.contentItem(), "dailyStatisticsPlot").isVisible())
+                controller._model = saved_model
+                controller.modelChanged.emit()
+                window.setProperty("page", "Inicio")
+                QTest.qWait(50)
+                # Home: test the actual loaded layout with a busy day, at two
+                # viewport widths, then check empty and finished-day states.
+                original_model = copy.deepcopy(controller._model)
+                original_width = window.property("width")
+                busy_cfg = sample_config()
+                busy_cfg["horario"] = [
+                    {"dia": "lunes", "inicio": f"{h:02d}:00", "fin": f"{h+1:02d}:00",
+                     "asignatura": "math", "aula": "Aula " + "larga " * 20}
+                    for h in range(8, 16)
+                ]
+                busy_records = sample_records()
+                busy_records[0]["resumen"]["destacados"] *= 4
+                controller._model = data.dashboard(busy_cfg, busy_records, set(), datetime(2026, 11, 23, 16))
+                controller._update_appearance()
+                controller.modelChanged.emit()
+                window.setProperty("width", 1500)
+                QTest.qWait(120)
+                overview = window.findChild(QObject, "homeOverview")
+                journey = window.findChild(QObject, "homeJourneyCard")
+                agenda = window.findChild(QObject, "homeAgendaColumn")
+                chart = window.findChild(QObject, "homeDayArc")
+                progress = window.findChild(QObject, "homeJourneyProgressBar")
+                for item in (overview, journey, agenda, chart, progress):
+                    self.assertIsNotNone(item)
+                self.assertTrue(overview.property("wide"))
+                self.assertAlmostEqual(journey.property("y"), agenda.property("y"), delta=2)
+                self.assertGreaterEqual(agenda.property("x"), journey.property("x") + journey.property("width") - 1)
+                self.assertAlmostEqual(journey.property("height"), agenda.property("height"), delta=2)
+                self.assertGreater(chart.property("radiusY"), 0)
+                content_area = window.findChild(QObject, "homeJourneyContentArea")
+                content = window.findChild(QObject, "homeJourneyContent")
+                divider = window.findChild(QObject, "homeJourneyDivider")
+                title = window.findChild(QObject, "homeJourneyTitle")
+                for item in (content_area, content, divider, title):
+                    self.assertIsNotNone(item)
+                def check_journey_geometry():
+                    rx, ry = chart.property("radiusX"), chart.property("radiusY")
+                    self.assertGreater(rx, 0)
+                    self.assertAlmostEqual(ry, rx * 8 / 9, delta=1)
+                    self.assertLessEqual(rx, 340)
+                    self.assertAlmostEqual(chart.property("height"), ry + 59, delta=1)
+                    self.assertAlmostEqual(content.property("y") * 2 + content.property("height"),
+                                           content_area.property("height"), delta=2)
+                    self.assertGreaterEqual(divider.property("y"), chart.property("y") + chart.property("height"))
+                    self.assertGreaterEqual(title.property("y"), divider.property("y") + divider.property("height"))
+                    self.assertAlmostEqual(divider.property("height"), 1, delta=.1)
+                    self.assertAlmostEqual(divider.property("opacity"), .45, delta=.01)
+                check_journey_geometry()
+                self.assertEqual(progress.property("value"), 8)
+                self.assertEqual(window.findChild(QObject, "homeJourneyTitle").property("text"), "Jornada finalizada")
+                self.assertEqual(window.findChild(QObject, "homeSchedulePreview").property("count"), 5)
+                self.assertEqual(window.findChild(QObject, "homePendingPreview").property("count"), 2)
+                schedule_card = window.findChild(QObject, "homeScheduleCard")
+                pending_card = window.findChild(QObject, "homePendingCard")
+                actions = window.findChild(QObject, "homeQuickActions")
+                for item in (schedule_card, pending_card, actions):
+                    self.assertIsNotNone(item)
+                # Sweep the transition instead of testing only a maximized and
+                # a narrow window; wrapping changes the agenda's implicit height.
+                wide_widths = []
+                narrow_widths = []
+                for width in range(1500, 979, -20):
+                    window.setProperty("width", width)
+                    QTest.qWait(45)
+                    if overview.property("wide"):
+                        wide_widths.append(width)
+                        self.assertAlmostEqual(journey.property("y"), agenda.property("y"), delta=2, msg=str(width))
+                        self.assertAlmostEqual(journey.property("height"), agenda.property("height"), delta=2, msg=str(width))
+                        self.assertAlmostEqual(pending_card.property("y") + pending_card.property("height"), agenda.property("height"), delta=2, msg=str(width))
+                        self.assertAlmostEqual(schedule_card.property("y"), 0, delta=2)
+                        self.assertEqual(actions.property("columns"), 4)
+                    else:
+                        narrow_widths.append(width)
+                        self.assertGreaterEqual(agenda.property("y"), journey.property("y") + journey.property("height") - 1)
+                        self.assertEqual(actions.property("columns"), 2)
+                    check_journey_geometry()
+                self.assertTrue(wide_widths)
+                self.assertTrue(narrow_widths)
+                window.setProperty("width", 980)
+                QTest.qWait(120)
+                self.assertFalse(overview.property("wide"))
+                check_journey_geometry()
+                self.assertAlmostEqual(journey.property("x"), agenda.property("x"), delta=2)
+                self.assertAlmostEqual(journey.property("width"), agenda.property("width"), delta=2)
+                self.assertGreaterEqual(agenda.property("y"), journey.property("y") + journey.property("height") - 1)
+                controller._model = data.dashboard({"asignaturas": [], "horario": [], "perfil": {}}, [], set(), datetime(2026, 11, 23, 16))
+                controller._update_appearance()
+                controller.modelChanged.emit()
+                QTest.qWait(50)
+                self.assertFalse(window.findChild(QObject, "homeJourneyProgress").property("visible"))
+                self.assertEqual(window.findChild(QObject, "homeJourneyTitle").property("text"), "Tu día está libre")
+                controller._model = original_model
+                controller._update_appearance()
+                controller.modelChanged.emit()
+                window.setProperty("width", original_width)
+                QTest.qWait(50)
                 for theme in ("light", "dark"):
                     controller._model["appearance"]["theme"] = theme
                     controller._update_appearance()
                     controller.modelChanged.emit()
+                    QTest.qWait(1100)
                     self.assertEqual(window.property("darkTheme"), theme == "dark")
+                    self.assertFalse(window.findChild(QObject, "themeTransition").property("transitioning"))
                     for page in ("Inicio", "Clases", "Horario", "Grabaciones", "Resúmenes", "Tareas", "Exámenes", "Estadísticas", "Ajustes", "Registro"):
                         self.assertTrue(window.setProperty("page", page))
                         for _ in range(3):
@@ -768,14 +1490,77 @@ class QtSmokeTests(unittest.TestCase):
                 self.assertTrue(advanced.property("visible"))
                 self.assertTrue(real_weather.property("visible"))
                 self.assertFalse(real_weather.property("enabled"))
+                # Both the sample row and the surrounding settings cards use
+                # the same draft values before any persistence call.
+                saved_opacity = prefs.property("savedOpacity")
+                saved_spacing = prefs.property("savedSpacing")
+                preview_row = window.findChild(QObject, "appearancePreviewCards")
+                appearance_card = window.findChild(QObject, "mainAppearanceCard")
+                self.assertIsNotNone(preview_row)
+                self.assertIsNotNone(appearance_card)
+                for alpha, gap in ((75, 12), (100, 32)):
+                    prefs.setProperty("draftOpacity", alpha)
+                    prefs.setProperty("draftSpacing", gap)
+                    QTest.qWait(30)
+                    self.assertAlmostEqual(window.property("effectiveCardOpacity"), alpha/100, delta=.01)
+                    self.assertAlmostEqual(appearance_card.property("color").alphaF(), alpha/100, delta=.01)
+                    self.assertEqual(preview_row.property("spacing"), gap)
+                    self.assertEqual(window.property("cardSpacing"), gap)
+                prefs.setProperty("draftOpacity", saved_opacity)
+                prefs.setProperty("draftSpacing", saved_spacing)
                 prefs.setProperty("advancedOpen", False)
                 QTest.qWait(30)
                 self.assertFalse(advanced.property("visible"))
+                for name in ("modelStorageAdvanced", "updateStorageAdvanced", "systemAdvancedOptions"):
+                    section = window.findChild(QObject, name)
+                    self.assertIsNotNone(section, name)
+                    self.assertFalse(section.property("expanded"), name)
+                    self.assertTrue(section.setProperty("expanded", True))
+                    QTest.qWait(20)
+                    section.setProperty("expanded", False)
+                controller.storageOverviewReady.emit({"totalSize": "1.0 MiB", "path": "test", "categories": [{"name": "Vulkan", "size": "1.0 MiB"}]})
+                QTest.qWait(30)
+                overview = window.findChild(QObject, "storageOverviewDialog")
+                self.assertIsNotNone(overview)
+                self.assertTrue(overview.property("visible"))
+                QMetaObject.invokeMethod(overview, "reject")
+                # All navigation rows use their real visual centre, rather
+                # than the style's implicit delegate padding.
+                for name in ("Inicio", "Clases", "Horario", "Grabaciones", "Resúmenes", "Tareas", "Exámenes", "Estadísticas", "Ajustes", "Registro"):
+                    nav = visual_item(window.contentItem(), "navigationItem-" + name)
+                    self.assertIsNotNone(nav, name)
+                    centre = nav.mapToScene(QPointF(0, nav.height()/2)).y()
+                    for part in ("navigationIcon", "navigationLabel"):
+                        child = visual_item(nav, part)
+                        self.assertIsNotNone(child, name + " " + part)
+                        self.assertAlmostEqual(child.mapToScene(QPointF(0, child.height()/2)).y(), centre, delta=1.5)
+
                 # Hybrid systems expose both acceleration options; AMD-only enables Vulkan.
                 controller._ready = True
                 controller._snapshot["loading"] = False
                 controller.busyChanged.emit()
                 controller.changed.emit()
+                QTest.qWait(50)
+                for name, initial in (("startMargin", 5), ("breakMargin", 15), ("endMargin", 10)):
+                    tile = visual_item(window.contentItem(), name)
+                    stepper = visual_item(window.contentItem(), name + "Spin")
+                    self.assertIsNotNone(tile, name)
+                    self.assertIsNotNone(stepper, name)
+                    self.assertEqual(stepper.property("value"), initial)
+                    self.assertTrue(stepper.property("editable"))
+                    self.assertEqual(stepper.property("from"), 0)
+                    self.assertEqual(stepper.property("to"), 120)
+                    self.assertGreaterEqual(stepper.width(), 120)
+                    self.assertLessEqual(stepper.width(), 168.5)
+                    self.assertAlmostEqual(stepper.mapToScene(QPointF(stepper.width()/2, 0)).x(),
+                                           tile.mapToScene(QPointF(tile.width()/2, 0)).x(), delta=1.5)
+                    stepper.setProperty("value", 120)
+                    self.assertEqual(tile.property("value"), 120)
+                    QMetaObject.invokeMethod(stepper, "increase")
+                    self.assertEqual(tile.property("value"), 120)
+                    QMetaObject.invokeMethod(stepper, "decrease")
+                    self.assertEqual(tile.property("value"), 119)
+                    stepper.setProperty("value", initial)
                 for vendors, enabled in ((["amd"], (False, False, True)), (["intel", "nvidia"], (True, True, True)), ([], (False, False, False))):
                     controller._settings["hardware"] = {
                         "vendors": vendors,
@@ -854,8 +1639,30 @@ class QtSmokeTests(unittest.TestCase):
                     thumb = page_bar.findChild(QObject, "pageScrollThumb")
                     self.assertIsNotNone(thumb)
                     self.assertEqual(thumb.property("opacity"), 1)
+                    track = page_bar.findChild(QObject, "pageScrollTrack")
+                    self.assertIsNotNone(track)
+                    self.assertAlmostEqual(track.property("width"), 10, delta=.5)
+                    self.assertAlmostEqual(thumb.property("width"), 9, delta=.5)
+                    self.assertAlmostEqual(track.mapToScene(QPointF(track.width()/2, 0)).x(),
+                                           thumb.mapToScene(QPointF(thumb.width()/2, 0)).x(), delta=1)
+                    self.assertAlmostEqual(track.mapToScene(QPointF(track.width()/2, 0)).x(),
+                                           viewport.mapToScene(QPointF(viewport.width()-12.5, 0)).x(), delta=1)
                     if not page_bar.property("hovered") and not page_bar.property("pressed"):
                         self.assertEqual(thumb.property("color"), window.property("scrollAccent"))
+                    # A real wheel event over the gutter advances one normal
+                    # mouse notch, rather than a tiny increment or double scroll.
+                    from PySide6.QtCore import QPoint
+                    from PySide6.QtGui import QWheelEvent
+                    viewport.setProperty("contentY", 0.0)
+                    point = viewport.mapToScene(QPointF(9, 80))
+                    def wheel_step(delta):
+                        event = QWheelEvent(point, QPointF(window.mapToGlobal(point.toPoint())), QPoint(), QPoint(0, delta), Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
+                        QCoreApplication.sendEvent(window, event)
+                        QTest.qWait(120)
+                    wheel_step(-120)
+                    self.assertAlmostEqual(viewport.property("contentY"), 90, delta=2)
+                    wheel_step(120)
+                    self.assertAlmostEqual(viewport.property("contentY"), 0, delta=2)
                     # No reload: changing the accent updates the existing thumb.
                     from PySide6.QtGui import QColor
                     original_accent = controller._model["appearance"]["accent"]
@@ -910,6 +1717,12 @@ class QtSmokeTests(unittest.TestCase):
                 bar = window.findChild(QObject, "activityBar")
                 self.assertIsNotNone(panel)
                 self.assertIsNotNone(bar)
+                self.assertAlmostEqual(bar.property("height"), 28, delta=1)
+                footer_log = visual_item(window.contentItem(), "footerLog")
+                self.assertIsNotNone(footer_log)
+                self.assertLessEqual(footer_log.height(), bar.property("height"))
+                self.assertAlmostEqual(footer_log.mapToScene(QPointF(0, footer_log.height()/2)).y(),
+                                       bar.mapToScene(QPointF(0, bar.height()/2)).y(), delta=1)
                 self.assertTrue(secondary.property("visible"))
                 quick_height = panel.property("height")
                 controller._model["appearance"]["statusPanel"] = "compact"
@@ -957,6 +1770,78 @@ class QtSmokeTests(unittest.TestCase):
                 controller.changed.emit()
                 QTest.qWait(50)
                 self.assertEqual(window.property("activityKind"), "idle")
+                # A pending summary opens directly in its own section. Delay
+                # the worker deterministically, without touching a real store.
+                from unittest.mock import patch
+                window.setProperty("page", "Resúmenes")
+                window.setProperty("subjectFilter", "math")
+                QTest.qWait(80)
+                cid = sample_records()[0]["id"]
+                open_button = visual_item(window.contentItem(), "openClass-" + cid)
+                self.assertIsNotNone(open_button)
+                with patch.object(controller, "_submit", return_value=True):
+                    self.assertTrue(QMetaObject.invokeMethod(open_button, "clicked"))
+                QTest.qWait(50)
+                self.assertEqual(window.property("page"), "Resúmenes")
+                self.assertEqual(controller.requestedClassId, cid)
+                self.assertTrue(visual_item(window.contentItem(), "detailLoadingCard").isVisible())
+                self.assertFalse(visual_item(window.contentItem(), "summarySubjectFilter").isVisible())
+                back = visual_item(window.contentItem(), "contextBackButton")
+                self.assertIsNotNone(back)
+                self.assertTrue(back.isVisible())
+                self.assertTrue(QMetaObject.invokeMethod(back, "clicked"))
+                QTest.qWait(50)
+                self.assertEqual(window.property("page"), "Resúmenes")
+                self.assertEqual(window.property("subjectFilter"), "math")
+                self.assertEqual(controller.requestedClassId, "")
+                self.assertTrue(visual_item(window.contentItem(), "summarySubjectFilter").isVisible())
+                window.setProperty("page", "Grabaciones")
+                controller._snapshot.update(active=True, recording=True, mode="manual", liveClassId="loading-demo", liveSegments=[])
+                controller.changed.emit()
+                QTest.qWait(80)
+                loading = visual_item(window.contentItem(), "liveTranscriptSkeleton")
+                self.assertTrue(loading.isVisible())
+                for _ in range(3):
+                    controller._snapshot["seconds"] += 1
+                    controller.changed.emit()
+                    QTest.qWait(70)
+                    self.assertIs(visual_item(window.contentItem(), "liveTranscriptSkeleton"), loading)
+                    self.assertTrue(loading.isVisible())
+                    self.assertEqual(loading.opacity(), 1)
+                controller._snapshot.update(active=False, recording=False, mode="")
+                controller.changed.emit()
+                # Live transcript is unbounded, incremental and does not jump
+                # to the end while the user is reading an earlier fragment.
+                controller._snapshot.update(liveClassId="live-a", liveSubject="Matemáticas",
+                    liveSegments=[{"time": f"00:{i//60:02d}:{i%60:02d}", "text": f"Fragmento {i}"} for i in range(100)])
+                controller.changed.emit()
+                window.setProperty("page", "Grabaciones")
+                QTest.qWait(120)
+                live = window.findChild(QObject, "liveTranscriptList")
+                self.assertIsNotNone(live)
+                self.assertEqual(live.property("count"), 100)
+                self.assertTrue(live.property("following"))
+                self.assertTrue(live.property("atYEnd"))
+                live.setProperty("following", False)
+                self.assertTrue(QMetaObject.invokeMethod(live, "positionViewAtBeginning"))
+                QTest.qWait(50)
+                y = live.property("contentY")
+                controller._snapshot["liveSegments"] = controller._snapshot["liveSegments"] + [{"time":"00:02:00", "text":"Nuevo fragmento"}]
+                controller.changed.emit()
+                QTest.qWait(100)
+                self.assertEqual(live.property("count"), 101)
+                self.assertAlmostEqual(live.property("contentY"), y, delta=2)
+                follow = window.findChild(QObject, "followLiveTranscript")
+                self.assertTrue(follow.property("visible"))
+                self.assertTrue(QMetaObject.invokeMethod(follow, "clicked"))
+                QTest.qWait(100)
+                self.assertTrue(live.property("atYEnd"))
+                controller._snapshot.update(liveClassId="live-b", liveSegments=[{"time":"00:00:00", "text":"Otra clase"}])
+                controller.changed.emit()
+                QTest.qWait(50)
+                self.assertEqual(live.property("count"), 1)
+                controller._snapshot.update(liveClassId="", liveSubject="", liveSegments=[])
+                controller.changed.emit()
                 # Check that left click navigates, right click opens the panel,
                 # and both detail views work without touching a real recording store.
                 profile_button = window.findChild(QObject, "profileButton")
@@ -969,6 +1854,27 @@ class QtSmokeTests(unittest.TestCase):
                 QTest.qWait(120)
                 self.assertEqual(window.property("page"), "Ajustes")
                 self.assertFalse(popup.property("visible"))
+                profile_field = visual_item(window.contentItem(), "profileNameField")
+                profile_card = visual_item(window.contentItem(), "profileSettingsCard")
+                save_notice = visual_item(window.contentItem(), "profileSaveNotice")
+                save_button = visual_item(window.contentItem(), "saveProfileButton")
+                self.assertFalse(profile_card.property("pendingChanges"))
+                self.assertFalse(save_notice.isVisible())
+                profile_field.setProperty("text", "Nombre de prueba")
+                QTest.qWait(40)
+                self.assertTrue(profile_card.property("pendingChanges"))
+                self.assertTrue(save_notice.isVisible())
+                self.assertEqual(save_notice.property("noticeIcon"), "circle-alert")
+                self.assertTrue(save_button.property("enabled"))
+                profile_field.setProperty("text", controller._settings.get("name", ""))
+                QTest.qWait(40)
+                self.assertFalse(profile_card.property("pendingChanges"))
+                self.assertFalse(save_notice.isVisible())
+                back = visual_item(window.contentItem(), "contextBackButton")
+                self.assertTrue(back.isVisible())
+                self.assertTrue(QMetaObject.invokeMethod(back, "clicked"))
+                QTest.qWait(50)
+                self.assertEqual(window.property("page"), "Inicio")
                 center = profile_button.mapToScene(QPointF(profile_button.width() / 2, profile_button.height() / 2)).toPoint()
                 QTest.mouseClick(window, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier, center)
                 QTest.qWait(120)
@@ -984,8 +1890,9 @@ class QtSmokeTests(unittest.TestCase):
                 rec = sample_records()[0]
                 rec["segmentos"] = [{"ini": 1, "texto": "Texto real <b>literal</b>"}]
                 cid = rec["id"]
+                rec["resumen"].update(puntos_clave=["Key point"], conceptos=[{"termino": "Vector", "explicacion": "Direction"}], tareas=["Homework"])
                 controller._detail_id = cid
-                controller._detail = {"id": cid, "title": "Álgebra", "subject": "Matemáticas", "date": rec["fecha"], "subjectId": "math", **data.class_state(rec, ""), "summary": data.class_document(rec), "summaryHtml": data.printable_html(data.class_document(rec)), "transcript": data.transcription_text(rec), "segments": data.transcription_segments(rec), "error": ""}
+                controller._detail = {"id": cid, "title": "Álgebra", "subject": "Matemáticas", "date": rec["fecha"], "subjectId": "math", **data.class_state(rec, ""), "summary": data.class_document(rec), "summaryHtml": data.printable_html(data.class_document(rec)), "summarySections": data.summary_sections(rec), "transcript": data.transcription_text(rec), "segments": data.transcription_segments(rec), "error": ""}
                 controller.detailChanged.emit()
                 QTest.qWait(100)
                 # Exercise the actual foreground of the summary button on the daytime sky.
@@ -1012,8 +1919,25 @@ class QtSmokeTests(unittest.TestCase):
                 generate.setProperty("down", False)
                 tabs = window.findChild(QObject, "classTabs")
                 self.assertIsNotNone(tabs)
+                tabs.setProperty("currentIndex", 0)
+                original_size = window.size()
+                for width, columns in ((1600, 2), (980, 1)):
+                    window.resize(width, original_size.height())
+                    QTest.qWait(120)
+                    grid = visual_item(window.contentItem(), "summaryGrid")
+                    self.assertTrue(grid.isVisible())
+                    self.assertEqual(grid.property("columns"), columns)
+                    cards = [visual_item(window.contentItem(), "summaryCard-" + key)
+                             for key in ("summary", "keyPoints", "concepts", "tasks", "highlights")]
+                    self.assertTrue(all(card is not None and card.isVisible() and card.height() > 0 for card in cards))
+                    self.assertAlmostEqual(cards[0].width(), grid.width(), delta=2)
+                    for card in cards:
+                        self.assertGreater(card.width(), 100)
+                window.resize(original_size)
+                QTest.qWait(80)
                 self.assertTrue(tabs.setProperty("currentIndex", 1))
                 self.assertEqual(tabs.property("currentIndex"), 1)
+                self.assertFalse(visual_item(window.contentItem(), "summaryGrid").isVisible())
 
                 # Repeater delegates belong to the Qt Quick visual tree. Their
                 # QObject ownership tree need not match their visual parent.
@@ -1045,6 +1969,7 @@ class QtSmokeTests(unittest.TestCase):
                 controller.busyChanged.emit()
                 QTest.qWait(100)
                 self.assertTrue(window.findChild(QObject, "classSkeleton").property("visible"))
+                self.assertFalse(visual_item(window.contentItem(), "summaryGrid").isVisible())
                 controller._summary_running = False
                 controller._summary_target_id = ""
                 controller.busyChanged.emit()
@@ -1076,12 +2001,15 @@ class QtSmokeTests(unittest.TestCase):
                     popup = window.findChild(QObject, name)
                     self.assertIsNotNone(popup, name)
                     self.assertTrue(QMetaObject.invokeMethod(popup, "open"))
-                    QCoreApplication.processEvents()
+                    QTest.qWait(60)
+                    if popup.property("modal"):
+                        self.assertGreater(window.property("modalDepth"), 0)
                     if name in ("recordingPermission", "autoPermission"):
                         self.assertGreaterEqual(popup.property("width"), 600)
                         self.assertGreater(popup.property("width"), popup.property("height"))
                     self.assertTrue(QMetaObject.invokeMethod(popup, "close"))
-                    QCoreApplication.processEvents()
+                    QTest.qWait(80)
+                    self.assertEqual(window.property("modalDepth"), 0)
                 window.setProperty("allowClose", True)
                 window.close()
             finally:

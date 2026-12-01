@@ -78,7 +78,7 @@ def desktop_exec(command):
 
 class LoginRegistration:
     """Owns the official startup entry, or an isolated entry for explicit test data."""
-    def __init__(self, script, data_dir=None, *, platform=None, config_home=None):
+    def __init__(self, script, data_dir=None, *, platform=None, config_home=None, allow_isolated=False):
         self.platform = sys.platform if platform is None else platform
         self.command = login_command(script, data_dir)
         suffix = "" if data_dir is None else "-"+sha256(str(Path(data_dir).resolve()).encode()).hexdigest()[:12]
@@ -87,13 +87,16 @@ class LoginRegistration:
         if not home.is_absolute():
             home = Path.home()/".config"
         self.isolated = bool(suffix)
+        self.allow_isolated = allow_isolated
         self.path = home / "autostart" / (self.name+".desktop")
 
     @property
     def supported(self):
-        return self.platform == "win32" or self.platform.startswith("linux")
+        return (not self.isolated or self.allow_isolated) and (self.platform == "win32" or self.platform.startswith("linux"))
 
     def enabled(self):
+        if not self.supported:
+            return False
         if self.platform == "win32":
             import winreg
             try:
@@ -137,6 +140,46 @@ class LoginRegistration:
                 Path(temp).unlink(missing_ok=True)
         else:
             self.path.unlink(missing_ok=True)
+
+
+def cleanup_test_startups(*, platform=None, config_home=None):
+    """Remove only previous isolated Estudio registrations, not the normal entry."""
+    import re
+    platform = platform or sys.platform
+    pattern = re.compile(r"EstudioQt-[0-9a-f]{12}", re.I)
+    def owned(name, command):
+        return bool(pattern.fullmatch(name) and isinstance(command, str)
+                    and "--desktop-autostart" in command and "--data-dir" in command)
+    removed = []
+    if platform == "win32":
+        import winreg
+        run = r"Software\Microsoft\Windows\CurrentVersion\Run"
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, run, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE) as key:
+                entries = [winreg.EnumValue(key, i) for i in range(winreg.QueryInfoKey(key)[1])]
+                for name, value, _ in entries:
+                    if owned(name, value):
+                        winreg.DeleteValue(key, name)
+                        removed.append(name)
+        except FileNotFoundError:
+            pass
+        for suffix in ("Run", "Run32"):
+            try:
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved" + "\\" + suffix, 0, winreg.KEY_SET_VALUE) as key:
+                    for name in removed:
+                        try:
+                            winreg.DeleteValue(key, name)
+                        except FileNotFoundError:
+                            pass
+            except FileNotFoundError:
+                pass
+    elif platform.startswith("linux"):
+        folder = LoginRegistration(__file__, platform=platform, config_home=config_home).path.parent
+        for path in folder.glob("EstudioQt-*.desktop"):
+            if not path.is_symlink() and owned(path.stem, path.read_text(encoding="utf-8")):
+                path.unlink()
+                removed.append(path.stem)
+    return removed
 
 
 class EventTracker:

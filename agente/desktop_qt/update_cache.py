@@ -19,14 +19,17 @@ def cache_path(root, info):
 
 def stage(root, info, verify, progress=lambda done,total: None, cancelled=lambda:False, opener=None):
     opener = opener or urllib.request.urlopen
-    path=cache_path(root,info); path.parent.mkdir(parents=True,exist_ok=True)
+    path=cache_path(Path(root).resolve(),info); path.parent.mkdir(parents=True,exist_ok=True)
+    _validate_directory(path.parent)
+    partial=path.with_suffix(path.suffix+'.part')
+    if any(p.is_symlink() or p.resolve() != p.absolute() for p in (path, partial)):
+        raise ValueError('La caché de actualización contiene referencias externas.')
     with FileLock(str(path.parent/'download.lock')).hold():
         if cancelled(): raise RuntimeError('Descarga aplazada.')
         if path.is_file():
             try:
                 verify(path,info); progress(info['tamano'],info['tamano']); return path
             except (OSError,RuntimeError): path.unlink(missing_ok=True)
-        partial=path.with_suffix(path.suffix+'.part')
         try:
             request=urllib.request.Request(info['instalador'],headers={'User-Agent':'AgenteClases'})
             with opener(request,timeout=20) as response,partial.open('wb') as output:
@@ -49,3 +52,43 @@ def stage(root, info, verify, progress=lambda done,total: None, cancelled=lambda
             return path
         finally:
             partial.unlink(missing_ok=True)
+
+
+_CACHE_FILE = re.compile(r'Estudio-\d+\.\d+\.\d+-[0-9a-f]{64}\.(?:exe|AppImage)(?:\.part)?')
+
+
+def _validate_directory(directory):
+    if directory.is_symlink() or directory.resolve() != directory.absolute():
+        raise ValueError('La carpeta de actualizaciones apunta a otra ubicación.')
+    lock = directory / 'download.lock'
+    if lock.is_symlink() or lock.resolve() != lock.absolute():
+        raise ValueError('El bloqueo de actualizaciones apunta a otra ubicación.')
+
+
+def _managed_files(root):
+    directory = Path(root).resolve() / 'updates'
+    if not directory.is_dir():
+        return []
+    _validate_directory(directory)
+    return [p for p in directory.iterdir() if _CACHE_FILE.fullmatch(p.name) and p.is_file()
+            and not p.is_symlink() and p.resolve() == p.absolute()]
+
+
+def inventory(root):
+    files = _managed_files(root)
+    return {'count': len(files), 'size': f'{sum(p.stat().st_size for p in files) / 1048576:.1f} MiB'}
+
+
+def clean(root):
+    from infrastructure.file_lock import try_file_lock
+    directory = Path(root).resolve() / 'updates'
+    if not directory.is_dir():
+        return 0
+    _validate_directory(directory)
+    with try_file_lock(str(directory / 'download.lock')) as acquired:
+        if not acquired:
+            raise RuntimeError('Hay una actualización descargándose. Inténtalo más tarde.')
+        files = _managed_files(root)
+        for path in files:
+            path.unlink()
+        return len(files)

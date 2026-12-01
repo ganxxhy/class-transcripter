@@ -30,7 +30,7 @@ def preview_sky(step, actual=None):
 
 def new_configuration(config):
     cfg = config.vacia()
-    cfg['ajustes'].update(jornada_auto_summaries=True, jornada_auto_listen=False,
+    cfg['ajustes'].update(jornada_auto_summaries=False, jornada_auto_listen=False,
                          jornada_ui_theme='sky', jornada_ui_accent='solar',
                          jornada_status_panel='quick', jornada_close='tray',
                          jornada_start_window='window', jornada_check_updates=True,
@@ -63,13 +63,13 @@ def draft_path(config):
 
 def load_draft(config, registration, existing=False):
     if existing:
-        return config.cargar(), registration.enabled(), 0
+        return config.cargar(), bool(registration.supported and registration.enabled()), 0
     try:
         raw = json.loads(draft_path(config).read_text(encoding='utf-8'))
         cfg = raw['config']
         if not isinstance(cfg.get('ajustes'), dict) or not isinstance(cfg.get('perfil'), dict) or not isinstance(cfg.get('horario'), list) or not isinstance(cfg.get('asignaturas'), list):
             raise ValueError('Invalid draft')
-        return finalize(cfg), bool(raw['login']), max(0, min(8, int(raw['step'])))
+        return finalize(cfg), bool(registration.supported and raw['login']), max(0, min(8, int(raw['step'])))
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return new_configuration(config), bool(registration.supported), 0
 

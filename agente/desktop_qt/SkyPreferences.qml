@@ -14,6 +14,15 @@ ColumnLayout {
     readonly property var previewWeather: demoPicker.currentValue === "auto" ? null : options.samples[demoPicker.currentValue] || null
     signal preferenceChanged(string key, var value)
     spacing: 10
+    readonly property int savedOpacity: prefs.cardOpacity || 87
+    readonly property int savedSpacing: prefs.cardSpacing || 20
+    property int draftOpacity: savedOpacity
+    property int draftSpacing: savedSpacing
+    readonly property real previewOpacity: Math.max(draftOpacity, colors.minCardOpacity || 60) / 100
+    readonly property int previewSpacing: draftSpacing
+    onSavedOpacityChanged: if (!opacitySlider || !opacitySlider.pressed) draftOpacity = savedOpacity
+    onSavedSpacingChanged: if (!spacingSlider || !spacingSlider.pressed) draftSpacing = savedSpacing
+    onEnabledChanged: if (enabled) { draftOpacity = savedOpacity; draftSpacing = savedSpacing }
     readonly property var samples: skyState.weatherSamples || ({})
     readonly property var previewModes: [{label:"Condición actual",value:"auto"},{label:"Despejado",value:"clear"},{label:"Parcialmente nuboso",value:"partly_cloudy"},{label:"Cubierto",value:"overcast"},{label:"Lluvia",value:"rain"},{label:"Tormenta",value:"storm"},{label:"Nieve",value:"snow"},{label:"Niebla",value:"fog"}]
     function rgba(color, alpha) { var c=Qt.color(color); return Qt.rgba(c.r,c.g,c.b,alpha) }
@@ -46,7 +55,7 @@ ColumnLayout {
         indicator: Rectangle {
             width: 42; height: 24; radius: 12
             x: toggle.leftPadding; y: (toggle.height-height)/2
-            color: toggle.checked ? options.colors.accent : "#748398"
+            color: toggle.checked ? options.colors.accent : options.colors.switchOff
             border.width: toggle.visualFocus ? 2 : 0; border.color: options.colors.accentInk
             Rectangle {
                 width: 18; height: 18; radius: 9; y: 3
@@ -56,25 +65,29 @@ ColumnLayout {
             }
         }
         contentItem: Label { text: toggle.text; color: toggle.enabled ? options.colors.ink : options.colors.muted; font: toggle.font; leftPadding: toggle.indicator.width+toggle.spacing; verticalAlignment: Text.AlignVCenter; wrapMode: Text.Wrap; textFormat: Text.PlainText }
-        background: Rectangle { radius: 9; color: toggle.enabled && toggle.hovered ? options.colors.paper : "transparent" }
+        background: Rectangle { radius: 9; color: toggle.enabled && toggle.hovered ? options.colors.controlHover : "transparent" }
     }
     component Picker : ComboBox {
         id: picker
         Layout.fillWidth: true; implicitHeight: 40; textRole: "label"; valueRole: "value"; leftPadding: 12; rightPadding: 34
         contentItem: Label { text: picker.displayText; color: options.colors.ink; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
         indicator: Chevron { x: picker.width-width-13; y: (picker.height-height)/2; strokeColor: options.colors.muted }
-        background: Rectangle { radius: 11; color: options.colors.surface; border.color: picker.visualFocus || picker.popup.visible ? options.colors.accent : options.colors.border; border.width: picker.visualFocus || picker.popup.visible ? 2 : 1 }
+        background: Rectangle {
+            radius: 11
+            color: !picker.enabled ? options.colors.disabled : picker.down || picker.popup.visible ? options.colors.controlPressed : picker.hovered ? options.colors.controlHover : options.colors.control
+            border.color: options.colors.controlAccentInk; border.width: picker.visualFocus ? 2 : 0
+        }
         delegate: ItemDelegate {
             required property int index
             width: ListView.view ? ListView.view.width : picker.width
             text: picker.textAt(index); highlighted: picker.highlightedIndex===index
             contentItem: Label { text: parent.text; color: options.colors.ink; verticalAlignment: Text.AlignVCenter }
-            background: Rectangle { color: parent.highlighted ? options.colors.hover : options.colors.surface; radius: 5 }
+            background: Rectangle { color: parent.highlighted || parent.hovered ? options.colors.controlPressed : "transparent"; radius: 8 }
         }
         popup: Popup {
             y: picker.height+3; width: picker.width; padding: 4; implicitHeight: Math.min(290, menu.contentHeight+8)
             contentItem: ListView { id: menu; clip: true; model: picker.popup.visible ? picker.delegateModel : null; currentIndex: picker.highlightedIndex; ScrollIndicator.vertical: ScrollIndicator {} }
-            background: Rectangle { color: options.colors.surface; border.color: options.colors.border; radius: 10 }
+            background: Rectangle { color: options.colors.paper; border.width: 0; radius: 13 }
         }
     }
     ButtonGroup { id: weatherGroup; exclusive: true }
@@ -99,8 +112,8 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: advancedLayout.implicitHeight + 20
         radius: 12
-        color: options.colors.paper
-        border.color: options.colors.border
+        color: options.colors.disclosure
+        border.width: 0
         ColumnLayout {
             id: advancedLayout
             anchors.fill: parent
@@ -125,7 +138,7 @@ ColumnLayout {
                     }
                     Chevron { objectName: "skyAdvancedChevron"; Layout.alignment: Qt.AlignVCenter; strokeColor: options.colors.muted; expanded: options.advancedOpen }
                 }
-                background: Rectangle { radius: 8; color: advancedButton.hovered || advancedButton.down ? options.colors.hover : "transparent"; border.width: advancedButton.visualFocus ? 2 : 0; border.color: options.colors.accent }
+                background: Rectangle { radius: 8; color: advancedButton.down ? options.colors.controlPressed : advancedButton.hovered ? options.colors.controlHover : "transparent"; border.width: advancedButton.visualFocus ? 2 : 0; border.color: options.colors.controlAccentInk }
             }
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: options.colors.border; visible: options.advancedOpen }
             ColumnLayout {
@@ -135,25 +148,25 @@ ColumnLayout {
                 RowLayout {
                     Layout.fillWidth: true
                     Field { text: "Opacidad de las tarjetas" }
-                    Label { text: Math.round(opacitySlider.value)+" %"; color: options.colors.ink }
+                    Label { text: options.draftOpacity+" %"; color: options.colors.ink }
                 }
                 Range {
-                    id: opacitySlider; objectName: "cardOpacitySlider"; from: 60; to: 100; value: options.prefs.cardOpacity || 87
+                    id: opacitySlider; objectName: "cardOpacitySlider"; from: 60; to: 100; value: options.draftOpacity
                     Accessible.name: "Opacidad de las tarjetas"
-                    onMoved: if (!pressed) options.saveNumber("cardOpacity", value)
-                    onPressedChanged: if (!pressed) options.saveNumber("cardOpacity", value)
+                    onMoved: { options.draftOpacity = Math.round(value); if (!pressed) options.saveNumber("cardOpacity", options.draftOpacity) }
+                    onPressedChanged: if (!pressed) options.saveNumber("cardOpacity", options.draftOpacity)
                 }
-                Hint { visible: options.colors.minCardOpacity > opacitySlider.value; text: "Para conservar el contraste del texto, se aplica un mínimo de "+options.colors.minCardOpacity+" % en este tema." }
+                Hint { visible: options.colors.minCardOpacity > options.draftOpacity; text: "Para conservar el contraste del texto, se aplica un mínimo de "+options.colors.minCardOpacity+" % en este tema." }
                 RowLayout {
                     Layout.fillWidth: true
                     Field { text: "Separación entre tarjetas" }
-                    Label { text: Math.round(spacingSlider.value)+" px"; color: options.colors.ink }
+                    Label { text: options.draftSpacing+" px"; color: options.colors.ink }
                 }
                 Range {
-                    id: spacingSlider; objectName: "cardSpacingSlider"; from: 12; to: 32; value: options.prefs.cardSpacing || 20
+                    id: spacingSlider; objectName: "cardSpacingSlider"; from: 12; to: 32; value: options.draftSpacing
                     Accessible.name: "Separación entre tarjetas"
-                    onMoved: if (!pressed) options.saveNumber("cardSpacing", value)
-                    onPressedChanged: if (!pressed) options.saveNumber("cardSpacing", value)
+                    onMoved: { options.draftSpacing = Math.round(value); if (!pressed) options.saveNumber("cardSpacing", options.draftSpacing) }
+                    onPressedChanged: if (!pressed) options.saveNumber("cardSpacing", options.draftSpacing)
                 }
                 Field { text: "Meteorología del cielo" }
                 WeatherChoice {
@@ -180,7 +193,7 @@ ColumnLayout {
                     onClicked: options.preferenceChanged("reset",true)
                     Layout.fillWidth: true
                     contentItem: Label { text: resetButton.text; color: options.colors.ink; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
-                    background: Rectangle { radius: 10; color: resetButton.hovered || resetButton.down ? options.colors.hover : options.colors.surface; border.color: resetButton.visualFocus ? options.colors.accent : options.colors.border }
+                    background: Rectangle { radius: 10; color: resetButton.down ? options.colors.controlPressed : resetButton.hovered ? options.colors.controlHover : options.colors.control; border.color: options.colors.controlAccentInk; border.width: resetButton.visualFocus ? 2 : 0 }
                 }
             }
         }
@@ -198,13 +211,15 @@ ColumnLayout {
             running: options.active && preview.visible
         }
         RowLayout {
-            anchors.fill: parent; anchors.margins: 16; spacing: spacingSlider.value
+            objectName: "appearancePreviewCards"
+            anchors.fill: parent; anchors.margins: 16; spacing: options.previewSpacing
             Repeater {
                 model: ["Tu jornada", "Mis clases"]
                 Rectangle {
                     required property string modelData
                     Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignVCenter; implicitHeight: 84; radius: 12
-                    color: options.rgba(options.colors.surface,Math.max(opacitySlider.value,options.colors.minCardOpacity || 60)/100)
+                    objectName: "appearancePreviewCard-" + modelData
+                    color: options.rgba(options.colors.surface,options.previewOpacity)
                     ColumnLayout {
                         anchors.fill: parent; anchors.margins: 10; spacing: 6
                         Label { Layout.fillWidth: true; text: parent.parent.modelData; color: options.colors.ink; font.weight: Font.DemiBold; elide: Text.ElideRight }
@@ -215,6 +230,7 @@ ColumnLayout {
             }
         }
     }
+    Hint { text: "Opacidad efectiva: "+Math.round(options.previewOpacity*100)+" % · Separación: "+options.previewSpacing+" px" }
     Hint { text: options.fullBackgroundPreview ? "La condición de ejemplo también se muestra en el cielo del asistente. Al salir de Apariencia se restaura la condición actual. No se guarda ni modifica la hora." : "La condición de ejemplo no modifica el tiempo del día ni se guarda." }
 
 }

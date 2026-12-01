@@ -22,6 +22,8 @@ def configure_data_dir(args):
 
 def prepare_environment(args):
     configure_data_dir(args)
+    from nucleo.config import RUTA_DATOS
+    os.environ["HF_XET_CACHE"] = str(Path(RUTA_DATOS) / "hf-xet")
     if sys.platform.startswith("linux") and getattr(sys, "frozen", False):
         portaudio = os.path.join(sys._MEIPASS, "libportaudio.so.2")
         if os.path.isfile(portaudio):
@@ -30,9 +32,40 @@ def prepare_environment(args):
             ctypes.util.find_library = lambda name: portaudio if name == "portaudio" else find_library(name)
 
 
+def run_offline_model_operation(operation):
+    """Headless accelerator downloads must not race desktop maintenance."""
+    from infrastructure.file_lock import try_file_lock
+    from nucleo.config import RUTA_DATOS
+    with try_file_lock(str(Path(RUTA_DATOS) / ".recording.lock")) as acquired:
+        if not acquired:
+            raise RuntimeError("Cierra Estudio antes de preparar modelos desde la consola.")
+        return operation()
+
+
 def main(args=None):
     args = sys.argv[1:] if args is None else list(args)
     prepare_environment(args)
+    if any(flag in args for flag in ("--check-uninstall-ready", "--purge-installed-data", "--purge-installed-models")):
+        # Only the installed Windows application may run this maintenance.
+        # Inno Setup asks for explicit confirmation; silent uninstall never calls it.
+        if (sys.platform != "win32" or not getattr(sys, "frozen", False)
+                or os.environ.get("AGENTE_CLASES_DATOS")):
+            return 2
+        from nucleo import config
+        from infrastructure.uninstall_data import assert_standard_data_idle, purge_standard_data
+        try:
+            root = Path(config._documentos()) / "AgenteClases"
+            if "--check-uninstall-ready" in args:
+                assert_standard_data_idle(root)
+                return 0
+            if Path(sys.executable).resolve().is_relative_to(root.resolve()):
+                raise ValueError("El programa está instalado dentro de la carpeta de datos.")
+            purge_standard_data(root, config.RUTA_PUNTERO,
+                                models_only="--purge-installed-models" in args)
+        except (OSError, ValueError, RuntimeError) as error:
+            print(f"No se pudieron eliminar todos los datos: {error}", file=sys.stderr)
+            return 1
+        return 0
     if "--test-installer-launch" in args:
         if sys.platform != "win32" or os.environ.get("ESTUDIO_INSTALLER_TEST") != "1":
             raise RuntimeError("Installer test mode is disabled")
@@ -54,9 +87,13 @@ def main(args=None):
         mcp_servidor.main()
         return
     if "--integrar" in args or "--quitar-integracion" in args:
+        if os.environ.get("AGENTE_CLASES_DATOS"):
+            return 0
         import linux_desktop
         if "--quitar-integracion" in args:
             linux_desktop.uninstall()
+            import registrar_mcp
+            registrar_mcp.registrar(quitar=True)
         else:
             linux_desktop.install(autostart=False)
         return
@@ -66,9 +103,13 @@ def main(args=None):
         return
     if "--quitar-inicio" in args:
         from desktop_qt.desktop_integration import LoginRegistration
+        if os.environ.get("AGENTE_CLASES_DATOS"):
+            return 0
         LoginRegistration(Path(__file__)).set(False)
         return
     if "--registrar-mcp" in args or "--quitar-mcp" in args:
+        if os.environ.get("AGENTE_CLASES_DATOS"):
+            return 0
         import registrar_mcp
         registrar_mcp.registrar(quitar="--quitar-mcp" in args)
         return
@@ -84,7 +125,7 @@ def main(args=None):
     if "--descargar-modelo-vulkan" in args:
         from bootstrap import download_vulkan_models
         try:
-            download_vulkan_models()
+            run_offline_model_operation(download_vulkan_models)
         except Exception as error:
             print(f"No se pudieron descargar los modelos de Vulkan: {error}")
             sys.exit(1)
@@ -92,7 +133,7 @@ def main(args=None):
     if "--instalar-openvino" in args:
         from bootstrap import install_openvino_pack
         try:
-            note = install_openvino_pack(include_model="--sin-modelo" not in args)
+            note = run_offline_model_operation(lambda: install_openvino_pack(include_model="--sin-modelo" not in args))
         except Exception as error:
             print(f"No se pudo instalar OpenVINO: {error}")
             sys.exit(1)
@@ -107,7 +148,7 @@ def main(args=None):
     if "--descargar-modelo-openvino" in args:
         from bootstrap import download_openvino_model
         try:
-            download_openvino_model()
+            run_offline_model_operation(download_openvino_model)
         except Exception as error:
             print(f"No se pudo descargar el modelo de OpenVINO: {error}")
             sys.exit(1)
@@ -115,8 +156,7 @@ def main(args=None):
     if "--smoke-whisper" in args:
         if os.environ.get("ESTUDIO_QT_SMOKE") != "1" or not os.environ.get("AGENTE_CLASES_DATOS"):
             raise RuntimeError("Whisper smoke mode requires an isolated data directory")
-        # Isolate the cache before importing Hugging Face (also tests frozen networking).
-        os.environ["HF_HUB_CACHE"] = str(Path(os.environ["AGENTE_CLASES_DATOS"]) / "hf-cache")
+        # Whisper uses the private cache rooted in this isolated data directory.
         from comprobar import whisper_smoke
         return whisper_smoke()
     if "--descargar-modelo" in args:
@@ -131,7 +171,7 @@ def main(args=None):
                 log_file.flush()
                 print(line)
             try:
-                prefetch_speech_model(log=log)
+                run_offline_model_operation(lambda: prefetch_speech_model(log=log))
             except Exception as error:
                 log(f"Error preparando el modelo de voz: {error}")
                 return 1

@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 import time
+import os
 import sys
 
 from PySide6.QtCore import QObject, Property, Signal, Slot, QTimer, Qt, QTimeZone, QLocale, QUrl
@@ -31,6 +32,7 @@ class DesktopController(QObject):
     accelerationProgressChanged = Signal()
     accelerationProgressEvent = Signal(str)
     releaseNotes = Signal(str, str)
+    storageOverviewReady = Signal("QVariantMap")
     resultReady = Signal(str, object, object)
 
     def __init__(self, session, config, chat, *, device_choices, login_registration=None):
@@ -40,7 +42,7 @@ class DesktopController(QObject):
         self.chat = chat
         self.device_choices = tuple(device_choices)
         self._login_registration = login_registration
-        self._desktop = {**desktop_integration.preferences(config.cargar()), "trayAvailable": False, "notificationAvailable": False, "notificationChecked": False, "loginSupported": bool(login_registration and login_registration.supported), "loginEnabled": False}
+        self._desktop = {**desktop_integration.preferences(config.cargar()), "trayAvailable": False, "notificationAvailable": False, "notificationChecked": False, "loginSupported": bool(login_registration and login_registration.supported), "loginEnabled": False, "loginIsolated": bool(getattr(login_registration, "isolated", False))}
         self._meter = getattr(session.motor, "audio_input", None)
         self.repo = session.repository
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="estudio-qt")
@@ -59,11 +61,12 @@ class DesktopController(QObject):
         self.setup_after_exit = False
         self._closed = False
         self._ready = False
+        self._initializing = False
         self._last_model = 0.0
         self._last_detail = 0.0
         self._auto_pending = False
         self._snapshot = {"active": False, "recording": False, "draining": False, "loading": True,
-                          "modelReady": False, "classId": "", "logEntries": [], "status": "Preparando Estudio…", "seconds": 0, "level": 0, "lines": [], "pending": 0, "subject": "", "logs": []}
+                          "modelReady": False, "classId": "", "logEntries": [], "status": "Preparando Estudio…", "seconds": 0, "level": 0, "liveClassId": "", "liveSubject": "", "liveSegments": [], "pending": 0, "subject": "", "logs": []}
         self._zone = bytes(QTimeZone.systemTimeZoneId()).decode("utf-8", errors="replace")
         # Windows can map the shared Romance time zone to Paris. Respect the
         # user's system region when choosing the approximate Spanish reference.
@@ -134,6 +137,9 @@ class DesktopController(QObject):
 
     @Slot(str, 'QVariant')
     def setDesktopPreference(self, key, value):
+        if key == "mcp" and isinstance(value, bool):
+            self.setMcpIntegration(value)
+            return
         def work():
             cfg = self.config.cargar()
             if key == "login":
@@ -191,6 +197,14 @@ class DesktopController(QObject):
     def detail(self):
         return self._detail
 
+    @Property(str, notify=detailChanged)
+    def requestedClassId(self):
+        return self._detail_id
+
+    @Property(bool, notify=busyChanged)
+    def initializing(self):
+        return self._initializing
+
     @Property(bool, notify=busyChanged)
     def busy(self):
         return self._busy or self._mic_testing or not self._ready or self._exit_pending
@@ -204,6 +218,7 @@ class DesktopController(QObject):
         return self._summary_target_id
 
     def start(self):
+        self._initializing = True
         self._submit("initialize", self._initialize, action=True)
         self._timer.start()
 
@@ -285,7 +300,25 @@ class DesktopController(QObject):
         except Exception as error:
             hardware = {"error": "No se pudo comprobar la aceleración."}
             self.session.log(f"No se pudo comprobar la aceleración: {error}")
-        return {"hardware": hardware, "avatarUrl": QUrl.fromLocalFile(str(avatar.resolve())).toString() if avatar else "", "providerName": provider_name, "providerInfo": provider_info,
+        from infrastructure import model_storage
+        try:
+            storage = model_storage.inventory(self.config.RUTA_DATOS, a, self._loaded_model_name())
+        except (OSError, ValueError) as error:
+            storage = {"error": str(error), "models": [], "path": ""}
+        try:
+            storage["accelerators"] = model_storage.accelerator_inventory(self.config.RUTA_DATOS, a, *self._accelerator_state())
+        except (OSError, ValueError) as error:
+            storage["acceleratorError"] = str(error)
+        from . import update_cache
+        try:
+            update_storage = update_cache.inventory(self.config.RUTA_DATOS)
+        except (OSError, ValueError) as error:
+            update_storage = {"error": str(error)}
+        import registrar_mcp
+        isolated = bool(os.environ.get("AGENTE_CLASES_DATOS"))
+        mcp = {"available": 0, "registered": 0, "matching": 0, "invalid": 0} if isolated else registrar_mcp.status()
+        mcp["isolated"] = isolated
+        return {"storage": storage, "updateStorage": update_storage, "mcp": mcp, "hardware": hardware, "avatarUrl": QUrl.fromLocalFile(str(avatar.resolve())).toString() if avatar else "", "providerName": provider_name, "providerInfo": provider_info,
                 "name": cfg.get("perfil", {}).get("nombre", ""), "studies": cfg.get("perfil", {}).get("estudios", ""),
                 "model": a.get("modelo_whisper", "auto"), "device": a.get("dispositivo", "auto"), "saveAudio": bool(a.get("guardar_audio")),
                 "provider": a.get("proveedor", "claude"), "mode": a.get("resumen_modo", ""), "chatModel": a.get("modelo_chatgpt", ""),
@@ -337,7 +370,8 @@ class DesktopController(QObject):
             result["detail"] = {"id": detail_id, "title": (r.get("resumen") or {}).get("titulo") or r.get("nombre_asignatura") or "Clase",
                                 "subject": r.get("nombre_asignatura", ""), "subjectId": r.get("asignatura", ""), "date": r.get("fecha", ""),
                                 **data.class_state(r, state["classId"]),
-                                "summary": document, "summaryHtml": data.printable_html(document) if document else "", "transcript": data.transcription_text(r),
+                                "summary": document, "summaryHtml": data.printable_html(document) if document else "",
+                                "summarySections": data.summary_sections(r), "transcript": data.transcription_text(r),
                                 "segments": data.transcription_segments(r), "error": r.get("error_resumen") or ""}
             result["detailRefreshed"] = time.monotonic()
         if note:
@@ -358,9 +392,14 @@ class DesktopController(QObject):
             return
         self._future = None
         self._busy = False
+        if kind == "initialize":
+            self._initializing = False
         if error:
+            if kind == "open_detail" and self._detail_id and not self._detail:
+                self.closeClass()
             self._last_model = 0.0
             self.desktopChanged.emit()
+            self.settingsChanged.emit()
             self.message.emit(str(error), True)
             if kind == "initialize":
                 self._snapshot = {**self._snapshot, "status": "Error de inicio", "loading": False, "modelReady": False}
@@ -375,6 +414,8 @@ class DesktopController(QObject):
             if result.get("releaseNotes"):
                 version, notes = result["releaseNotes"]
                 self.releaseNotes.emit(version, notes)
+            if "storageOverview" in result:
+                self.storageOverviewReady.emit(result["storageOverview"])
             if result.get("updateVersion"):
                 self.updateAvailable.emit(result["updateVersion"])
                 self.updateOffer.emit(result["updateVersion"])
@@ -521,6 +562,14 @@ class DesktopController(QObject):
         def work():
             cfg = self.config.cargar()
             appearance.save_status_panel(cfg, mode)
+            self.config.guardar(cfg)
+        self._action(work)
+
+    @Slot(str)
+    def setStatisticsRange(self, mode):
+        def work():
+            cfg = self.config.cargar()
+            data.save_statistics_range(cfg, mode)
             self.config.guardar(cfg)
         self._action(work)
 
@@ -683,7 +732,11 @@ class DesktopController(QObject):
         if self.busy:
             return
         self._detail_id = class_id
-        self._action(lambda: None, detail_id=class_id)
+        self._detail = {}
+        self._last_detail = 0.0
+        self.detailChanged.emit()
+        if not self._submit("open_detail", lambda: self._collect(detail_id=class_id), action=True):
+            self.closeClass()
 
     @Slot()
     def closeClass(self):
@@ -852,6 +905,184 @@ class DesktopController(QObject):
         def edit(cfg):
             cfg["perfil"].update(nombre=name.strip()[:120], estudios=studies.strip()[:160])
         self._action(lambda: self._edit_config(edit), refresh_settings=True, note="Perfil guardado.")
+
+    def _loaded_model_name(self):
+        engine = getattr(self.session.motor, "transcriptor", None)
+        return getattr(getattr(engine, "active", engine), "nombre_modelo", "") or ""
+
+    def _accelerator_state(self):
+        engine = getattr(self.session.motor, "transcriptor", None)
+        active = getattr(engine, "active", None)
+        active_name = ""
+        if active is not None:
+            if active is getattr(engine, "vulkan", None):
+                active_name = "vulkan"
+            elif active is getattr(engine, "openvino", None):
+                active_name = "openvino"
+        return getattr(engine, "settings", None), active_name
+
+    @Slot(bool)
+    def setMcpIntegration(self, enabled):
+        def work():
+            import registrar_mcp
+            if os.environ.get("AGENTE_CLASES_DATOS"):
+                raise RuntimeError("Integración externa desactivada en instancias aisladas.")
+            before = registrar_mcp.status()
+            if before["invalid"] or (enabled and not before["available"]):
+                raise RuntimeError("No se puede modificar la configuración de Claude Desktop. Consulta el registro.")
+            registrar_mcp.registrar(log=self.session.log, quitar=not enabled)
+            after = registrar_mcp.status()
+            if after["invalid"] or (enabled and after["matching"] != after["available"]) or (not enabled and after["registered"]):
+                raise RuntimeError("No se pudo completar la integración MCP.")
+            return "Integración MCP actualizada. Reinicia Claude Desktop si está abierto."
+        self._action(work, refresh_settings=True)
+
+    @Slot()
+    def cleanTestStartups(self):
+        def work():
+            if os.environ.get("AGENTE_CLASES_DATOS"):
+                raise RuntimeError("La limpieza del inicio no está disponible en una instancia aislada.")
+            removed = desktop_integration.cleanup_test_startups()
+            return f"Entradas de prueba eliminadas: {len(removed)}."
+        self._action(work, refresh_settings=True)
+
+    @Slot()
+    def refreshModelStorage(self):
+        self._action(lambda: None, refresh_settings=True)
+
+    @Slot()
+    def chooseModelStorage(self):
+        selected = QFileDialog.getExistingDirectory(None, "Carpeta para los modelos de Estudio")
+        if not selected:
+            return
+        self._change_model_storage(selected)
+
+    @Slot()
+    def resetModelStorage(self):
+        self._change_model_storage("")
+
+    @Slot()
+    def migrateModelStorage(self):
+        selected = QFileDialog.getExistingDirectory(None, "Nueva ubicación para copiar los modelos de Estudio")
+        if selected:
+            self._change_model_storage(selected, copy_models=True)
+
+    def _change_model_storage(self, parent, copy_models=False):
+        def work():
+            from infrastructure.model_storage import private_cache, import_cache
+            self.session._begin_maintenance()
+            try:
+                cfg = self.config.cargar()
+                source = private_cache(self.config.RUTA_DATOS, cfg["ajustes"])
+                cfg["ajustes"]["whisper_cache_parent"] = parent
+                private_cache(self.config.RUTA_DATOS, cfg["ajustes"], create=True)
+                if copy_models and source.is_dir():
+                    result = import_cache(self.config.RUTA_DATOS, cfg["ajustes"], source, report=self.accelerationProgressEvent.emit)
+                    if result["incomplete"]:
+                        raise RuntimeError("Hay modelos incompletos en el origen. Los originales se conservan; no se ha cambiado la ubicación.")
+                self.config.guardar(cfg)
+                return "Ubicación guardada. Los archivos anteriores se conservan; reinicia Estudio."
+            finally:
+                self.accelerationProgressEvent.emit("")
+                self.session._end_maintenance()
+        self._action(work, refresh_settings=True)
+
+    @Slot()
+    def importStoredModels(self):
+        selected = QFileDialog.getExistingDirectory(None, "Selecciona una caché hub de Hugging Face de confianza")
+        if not selected:
+            return
+        def work():
+            from infrastructure.model_storage import import_cache
+            self.session._begin_maintenance()
+            try:
+                result = import_cache(self.config.RUTA_DATOS, self.config.cargar()["ajustes"], selected, report=self.accelerationProgressEvent.emit)
+                return f"Copiados: {result['copied']} · Ya disponibles: {result['skipped']} · Incompletos: {result['incomplete']}."
+            finally:
+                self.accelerationProgressEvent.emit("")
+                self.session._end_maintenance()
+        self._action(work, refresh_settings=True)
+
+    @Slot()
+    def pruneStoredBlobs(self):
+        def work():
+            from infrastructure.model_storage import prune_shared_blobs
+            self.session._begin_maintenance()
+            try:
+                count = prune_shared_blobs(self.config.RUTA_DATOS, self.config.cargar()["ajustes"])
+                return f"Archivos compartidos huérfanos eliminados: {count}."
+            finally:
+                self.session._end_maintenance()
+        self._action(work, refresh_settings=True)
+
+    @Slot(str)
+    def removeAcceleratorModel(self, model_id):
+        def work():
+            from infrastructure.model_storage import remove_accelerator_model
+            self.session._begin_maintenance()
+            try:
+                remove_accelerator_model(self.config.RUTA_DATOS, self.config.cargar()["ajustes"], model_id, *self._accelerator_state())
+                return "Archivos de modelo eliminados. Se conservan el motor y sus bibliotecas."
+            finally:
+                self.session._end_maintenance()
+        self._action(work, refresh_settings=True)
+
+    @Slot()
+    def inspectStorage(self):
+        if self.busy:
+            self.message.emit("Estudio está ocupado. Espera un momento.", True)
+            return
+        def work():
+            from infrastructure.model_storage import storage_overview
+            return {**self._collect(full=True), "storageOverview": storage_overview(self.config.RUTA_DATOS, self.config.cargar()["ajustes"])}
+        self._submit("action", work, action=True)
+
+    @Slot()
+    def cleanUpdateStorage(self):
+        def work():
+            from .update_cache import clean
+            count = clean(self.config.RUTA_DATOS)
+            return f"Archivos de actualización eliminados: {count}."
+        self._action(work, refresh_settings=True)
+
+    @Slot(str)
+    def downloadStoredModel(self, name):
+        def work():
+            from infrastructure.model_download import prepare_model, MODEL_REPOSITORIES
+            if name not in MODEL_REPOSITORIES:
+                raise ValueError("Modelo no reconocido.")
+            self.session._begin_maintenance()
+            try:
+                prepare_model(name, lambda phase, text, percent: self.accelerationProgressEvent.emit(text + (f" · {percent}%" if percent is not None else "")), self.session.log)
+                return "Modelo descargado y comprobado."
+            finally:
+                self.accelerationProgressEvent.emit("")
+                self.session._end_maintenance()
+        self._action(work, refresh_settings=True)
+
+    @Slot()
+    def cleanIncompleteModels(self):
+        def work():
+            from infrastructure.model_storage import clean_incomplete
+            self.session._begin_maintenance()
+            try:
+                count = clean_incomplete(self.config.RUTA_DATOS, self.config.cargar()["ajustes"])
+                return f"Descargas incompletas eliminadas: {count}."
+            finally:
+                self.session._end_maintenance()
+        self._action(work, refresh_settings=True)
+
+    @Slot(str)
+    def removeStoredModel(self, repo):
+        def work():
+            from infrastructure.model_storage import remove_model
+            self.session._begin_maintenance()
+            try:
+                remove_model(self.config.RUTA_DATOS, self.config.cargar()["ajustes"], repo, self._loaded_model_name())
+                return "Modelo eliminado de la caché propia."
+            finally:
+                self.session._end_maintenance()
+        self._action(work, refresh_settings=True)
 
     @Slot(str, str, bool, int, int, int)
     def saveRecordingSettings(self, model, device, save_audio, start, pause, end):
