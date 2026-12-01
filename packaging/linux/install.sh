@@ -32,7 +32,6 @@ echo "Creando el entorno virtual…"
 
 echo "Creando los lanzadores del menú…"
 .venv/bin/python agente/app.py --integrar
-.venv/bin/python agente/app.py --registrar-mcp || true
 
 echo "El modelo de voz se prepara al abrir Estudio, con progreso y opción de reintento."
 echo "Listo. Abre «Estudio» desde el menú de aplicaciones, o ejecuta: .venv/bin/python agente/app.py"

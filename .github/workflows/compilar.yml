@@ -60,6 +60,7 @@ jobs:
           python tests/test_resumen.py
           python tests/test_whisper_download_auth.py
           python tests/test_model_preparation.py
+          python tests/test_distribution_inventory.py
           python tests/test_cuda_runtime.py
           python tests/test_chatgpt.py
           python tests/test_local_panel.py
@@ -67,6 +68,7 @@ jobs:
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
           python tests/test_qt_desktop.py
           python tests/test_native_entry.py
+          python tests/test_uninstall_data.py
           python tests/test_setup_and_updates.py
           python tests/test_hub_launchers.py
           python tests/test_interfaces.py
@@ -130,6 +132,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r agente/requirements.txt pyinstaller
+          python -m pip check
+          python -m pip list --format=json --disable-pip-version-check > build-dependencies.json
+          python packaging/license_inventory.py build-license-evidence.zip
 
       - name: Pruebas
         shell: bash
@@ -138,6 +143,7 @@ jobs:
           python tests/test_resumen.py
           python tests/test_whisper_download_auth.py
           python tests/test_model_preparation.py
+          python tests/test_distribution_inventory.py
           python tests/test_cuda_runtime.py
           python tests/test_chatgpt.py
           python tests/test_local_panel.py
@@ -145,6 +151,7 @@ jobs:
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
           python tests/test_qt_desktop.py
           python tests/test_native_entry.py
+          python tests/test_uninstall_data.py
           python tests/test_setup_and_updates.py
           python tests/test_hub_launchers.py
           python tests/test_interfaces.py
@@ -203,6 +210,7 @@ jobs:
           --add-data "agente/desktop_qt/ActivityPanel.qml;desktop_qt"
           --add-data "agente/desktop_qt/SkyScene.qml;desktop_qt"
           --add-data "agente/desktop_qt/SkyPreferences.qml;desktop_qt"
+          --add-data "agente/desktop_qt/ThemeTransition.qml;desktop_qt"
           --add-data "agente/desktop_qt/Chevron.qml;desktop_qt"
           --add-data "agente/desktop_qt/icons;desktop_qt/icons"
           --add-data "agente/desktop_qt/assets;desktop_qt/assets"
@@ -354,10 +362,43 @@ jobs:
             throw "Packaged installer launch failed"
           }
 
+      - name: Test silent uninstall preserves data
+        shell: pwsh
+        env:
+          AGENTE_CLASES_DATOS: ${{ runner.temp }}\installed-qt-data
+          ESTUDIO_QT_SMOKE: "1"
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP "Estudio-installed"
+          $marker = Join-Path $env:AGENTE_CLASES_DATOS "uninstall-preserve.txt"
+          Set-Content -LiteralPath $marker 'preserve isolated data'
+          $uninstaller = Get-ChildItem -LiteralPath $target -Filter 'unins*.exe' | Select-Object -First 1
+          if (-not $uninstaller) { throw 'Installed uninstaller missing' }
+          $p = Start-Process $uninstaller.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Uninstall exit $($p.ExitCode)" }
+          if (-not (Test-Path -LiteralPath $marker)) { throw 'Uninstall deleted isolated data' }
+          if (Test-Path -LiteralPath (Join-Path $target 'AgenteClases.exe')) { throw 'Application not removed' }
+          if (Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('Programs')) 'Estudio.lnk')) { throw 'Start menu shortcut not removed' }
+
+      - name: Registrar integridad del instalador de prueba
+        env:
+          BUILD_SOURCE: ${{ needs.preparar.outputs.ref }}
+          BUILD_VERSION: ${{ steps.version.outputs.v }}
+        run: |
+          python packaging/build_manifest.py "dist/Estudio-$($env:BUILD_VERSION)-instalador.exe" --expected-source "$env:BUILD_SOURCE" --run-id "$env:GITHUB_RUN_ID" --run-attempt "$env:GITHUB_RUN_ATTEMPT"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python packaging/build_manifest.py --verify "dist/Estudio-$($env:BUILD_VERSION)-instalador.exe" --expected-source "$env:BUILD_SOURCE" --run-id "$env:GITHUB_RUN_ID" --run-attempt "$env:GITHUB_RUN_ATTEMPT"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Move-Item -LiteralPath build-dependencies.json -Destination dist/build-dependencies.json -Force
+          Move-Item -LiteralPath build-license-evidence.zip -Destination dist/build-license-evidence.zip -Force
+
       - uses: actions/upload-artifact@v4
         with:
           name: Estudio-${{ steps.version.outputs.v }}-instalador
-          path: dist/Estudio-*-instalador.exe
+          path: |
+            dist/Estudio-*-instalador.exe
+            dist/Estudio-*-instalador.exe.build.json
+            dist/build-dependencies.json
+            dist/build-license-evidence.zip
           if-no-files-found: error
 
   linux:
@@ -387,6 +428,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r agente/requirements.txt pyinstaller
+          python -m pip check
+          python -m pip list --format=json --disable-pip-version-check > build-dependencies.json
+          python packaging/license_inventory.py build-license-evidence.zip
 
       - name: Pruebas
         run: |
@@ -395,6 +439,7 @@ jobs:
           python tests/test_resumen.py
           python tests/test_whisper_download_auth.py
           python tests/test_model_preparation.py
+          python tests/test_distribution_inventory.py
           python tests/test_cuda_runtime.py
           python tests/test_chatgpt.py
           python tests/test_local_panel.py
@@ -402,6 +447,7 @@ jobs:
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
           python tests/test_qt_desktop.py
           python tests/test_native_entry.py
+          python tests/test_uninstall_data.py
           python tests/test_setup_and_updates.py
           python tests/test_hub_launchers.py
           python tests/test_interfaces.py
@@ -451,6 +497,7 @@ jobs:
           --add-data "agente/desktop_qt/ActivityPanel.qml:desktop_qt"
           --add-data "agente/desktop_qt/SkyScene.qml:desktop_qt"
           --add-data "agente/desktop_qt/SkyPreferences.qml:desktop_qt"
+          --add-data "agente/desktop_qt/ThemeTransition.qml:desktop_qt"
           --add-data "agente/desktop_qt/Chevron.qml:desktop_qt"
           --add-data "agente/desktop_qt/icons:desktop_qt/icons"
           --add-data "agente/desktop_qt/assets:desktop_qt/assets"
@@ -561,10 +608,22 @@ jobs:
           AGENTE_CLASES_DATOS: ${{ runner.temp }}/datos-actualizacion
         run: xvfb-run -a timeout 60 ./Estudio-*-x86_64.AppImage --appimage-extract-and-run --buscar-actualizacion
 
+      - name: Registrar integridad de la AppImage de prueba
+        env:
+          BUILD_SOURCE: ${{ needs.preparar.outputs.ref }}
+          BUILD_VERSION: ${{ steps.version.outputs.v }}
+        run: |
+          python packaging/build_manifest.py "Estudio-$BUILD_VERSION-x86_64.AppImage" --expected-source "$BUILD_SOURCE" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
+          python packaging/build_manifest.py --verify "Estudio-$BUILD_VERSION-x86_64.AppImage" --expected-source "$BUILD_SOURCE" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
+
       - uses: actions/upload-artifact@v4
         with:
           name: Estudio-${{ steps.version.outputs.v }}-appimage
-          path: Estudio-*-x86_64.AppImage
+          path: |
+            Estudio-*-x86_64.AppImage
+            Estudio-*-x86_64.AppImage.build.json
+            build-dependencies.json
+            build-license-evidence.zip
           if-no-files-found: error
 
   publicar:
@@ -587,7 +646,10 @@ jobs:
       - name: Validar instaladores y generar checksums
         env:
           VERSION: ${{ needs.preparar.outputs.version }}
+          BUILD_SOURCE: ${{ needs.preparar.outputs.ref }}
         run: |
+          python packaging/build_manifest.py --verify --allow-earlier-attempt "artefactos/Estudio-$VERSION-instalador/Estudio-$VERSION-instalador.exe" --expected-source "$BUILD_SOURCE" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
+          python packaging/build_manifest.py --verify --allow-earlier-attempt "artefactos/Estudio-$VERSION-appimage/Estudio-$VERSION-x86_64.AppImage" --expected-source "$BUILD_SOURCE" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
           mkdir entrega
           cp "artefactos/Estudio-$VERSION-instalador/Estudio-$VERSION-instalador.exe" entrega/
           cp "artefactos/Estudio-$VERSION-appimage/Estudio-$VERSION-x86_64.AppImage" entrega/
