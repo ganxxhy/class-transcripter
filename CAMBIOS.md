@@ -41,6 +41,8 @@ Si cambia el panel `hub/mis-clases.html`, sube su `VERSION_PANEL` y cuenta lo nu
 - Apariencia adaptada al cielo y al sistema, controles accesibles, barra de estado, bandeja dinámica y notificaciones configurables. El inicio de sesión no activa el micrófono por sí solo.
 - Resúmenes automáticos opcionales, desactivados por defecto; confirmación de permiso antes de activar la escucha. No se envían clases pendientes al abrir la aplicación.
 - Los instaladores Windows y Linux incluyen Qt, los recursos de diseño y pruebas gráficas del ejecutable empaquetado. Se retiran Tkinter y las ventanas web de escritorio; el artefacto externo de Claude continúa disponible.
+### Web experimental
+- Vista preliminar del cielo meteorológico con nubes vectoriales, lluvia, nieve y selector de condiciones. Consulta Open-Meteo para la ciudad seleccionada o aproximada por zona horaria; conserva el cielo original si no hay datos.
 
 ### Web
 - Desplazamiento suave al navegar entre secciones, respetando la preferencia de movimiento reducido.

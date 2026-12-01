@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import sys
+from time import monotonic
 import unittest
 from types import SimpleNamespace
 
@@ -1816,12 +1817,24 @@ class QtSmokeTests(unittest.TestCase):
                     liveSegments=[{"time": f"00:{i//60:02d}:{i%60:02d}", "text": f"Fragmento {i}"} for i in range(100)])
                 controller.changed.emit()
                 window.setProperty("page", "Grabaciones")
-                QTest.qWait(120)
                 live = window.findChild(QObject, "liveTranscriptList")
                 self.assertIsNotNone(live)
-                self.assertEqual(live.property("count"), 100)
-                self.assertTrue(live.property("following"))
-                self.assertTrue(live.property("atYEnd"))
+
+                def assert_live_end(expected_count):
+                    # QML lays out virtualized delegates asynchronously. Let the
+                    # event loop settle without forcing the scroll position.
+                    deadline = monotonic() + 2.0
+                    while monotonic() < deadline:
+                        if (live.property("count") == expected_count
+                                and live.property("following") and live.property("atYEnd")):
+                            break
+                        QTest.qWait(20)
+                    self.assertEqual(live.property("count"), expected_count)
+                    self.assertTrue(live.property("following"))
+                    self.assertTrue(live.property("atYEnd"),
+                                    "Live transcript did not reach the end within 2 seconds")
+
+                assert_live_end(100)
                 live.setProperty("following", False)
                 self.assertTrue(QMetaObject.invokeMethod(live, "positionViewAtBeginning"))
                 QTest.qWait(50)
@@ -1834,8 +1847,7 @@ class QtSmokeTests(unittest.TestCase):
                 follow = window.findChild(QObject, "followLiveTranscript")
                 self.assertTrue(follow.property("visible"))
                 self.assertTrue(QMetaObject.invokeMethod(follow, "clicked"))
-                QTest.qWait(100)
-                self.assertTrue(live.property("atYEnd"))
+                assert_live_end(101)
                 controller._snapshot.update(liveClassId="live-b", liveSegments=[{"time":"00:00:00", "text":"Otra clase"}])
                 controller.changed.emit()
                 QTest.qWait(50)
