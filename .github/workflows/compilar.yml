@@ -68,6 +68,7 @@ jobs:
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
           python tests/test_qt_desktop.py
           python tests/test_native_entry.py
+          python tests/test_installer_launch.py
           python tests/test_uninstall_data.py
           python tests/test_setup_and_updates.py
           python tests/test_hub_launchers.py
@@ -151,6 +152,7 @@ jobs:
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
           python tests/test_qt_desktop.py
           python tests/test_native_entry.py
+          python tests/test_installer_launch.py
           python tests/test_uninstall_data.py
           python tests/test_setup_and_updates.py
           python tests/test_hub_launchers.py
@@ -236,10 +238,19 @@ jobs:
           --paths agente
           agente/mcp_servidor.py
 
+      - name: Compilar lanzador de escritorio Windows
+        shell: pwsh
+        run: |
+          cmake -S packaging/windows-launcher -B build/windows-launcher -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build/windows-launcher --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Juntar
         shell: bash
         run: |
           cp dist/agente-mcp.exe dist/AgenteClases/
+          cp build/windows-launcher/Release/EstudioLauncher.exe dist/AgenteClases/
           mkdir -p dist/AgenteClases/vulkan
           cp build/vulkan/Release/studio-whisper-vulkan.exe dist/AgenteClases/vulkan/
           cp build/vulkan/_deps/whisper_cpp-src/LICENSE dist/AgenteClases/vulkan/LICENSE-whisper.cpp.txt
@@ -287,12 +298,32 @@ jobs:
           $p = Start-Process dist\AgenteClases\AgenteClases.exe -ArgumentList "--buscar-actualizacion" -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Error "La búsqueda de actualizaciones se ha quedado colgada"; exit 1 }
 
+      - name: Preparar Inno Setup 6.7.4
+        shell: pwsh
+        run: |
+          $version = '6.7.4'
+          $source = Join-Path $env:RUNNER_TEMP "innosetup-$version.exe"
+          $compilerDir = Join-Path $env:RUNNER_TEMP "inno-$version"
+          $url = 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe'
+          curl.exe --fail --location --retry 5 --output $source $url
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $signature = Get-AuthenticodeSignature -FilePath $source
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false) -ne 'Pyrsys B.V.') {
+            throw 'Invalid Inno Setup publisher signature'
+          }
+          $p = Start-Process $source -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER','/PORTABLE=1',("/DIR=`"$compilerDir`"")) -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Inno Setup installation failed: $($p.ExitCode)" }
+          $iscc = Join-Path $compilerDir 'ISCC.exe'
+          $info = (Get-Item -LiteralPath $iscc).VersionInfo
+          $actual = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart)"
+          if ($actual -ne $version) { throw "Expected Inno Setup $version, got $actual" }
+          Write-Host "Using Inno Setup $actual ($iscc)"
+          "ESTUDIO_ISCC=$iscc" >> $env:GITHUB_ENV
+
       - name: Instalador (Inno Setup)
         shell: pwsh
         run: |
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
-          & $iscc /DVersion=${{ steps.version.outputs.v }} packaging\instalador.iss
+          & $env:ESTUDIO_ISCC /DVersion=${{ steps.version.outputs.v }} packaging\instalador.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Test installed Windows application
@@ -309,11 +340,35 @@ jobs:
           $legacyLinks = @((Join-Path $programs 'Estudio Hub.lnk'), (Join-Path $desktop 'Estudio Hub.lnk'))
           foreach ($link in $legacyLinks) { Set-Content -LiteralPath $link 'legacy shortcut' }
           $installer = Get-ChildItem dist\Estudio-*-instalador.exe | Select-Object -First 1
+          # A hosted runner may have no interactive Explorer desktop. Do not silently
+          # substitute a direct launch for this regression: report the untested path.
+          Add-Type -Namespace EstudioCI -Name DesktopProbe -MemberDefinition '[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern System.IntPtr GetShellWindow();'
+          $brokerAvailable = [EstudioCI.DesktopProbe]::GetShellWindow() -ne [IntPtr]::Zero
+          $brokerProfile = Join-Path $env:RUNNER_TEMP "installer-whisper-$([Guid]::NewGuid().ToString('N'))"
+          Remove-Item Env:ESTUDIO_INSTALLER_WHISPER_DATA -ErrorAction SilentlyContinue
+          if ($brokerAvailable) {
+            New-Item -ItemType Directory -Path $brokerProfile | Out-Null
+            Set-Content -LiteralPath (Join-Path $brokerProfile '.installer-whisper-smoke') 'isolated installer launch test'
+            $env:ESTUDIO_INSTALLER_WHISPER_DATA = $brokerProfile
+          } else {
+            Write-Host '::warning::Installer-to-Explorer Whisper regression not run: no interactive desktop. Manual Windows validation required.'
+          }
           $args = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=""',('/DIR="' + $target + '"'))
           $p = Start-Process $installer.FullName -ArgumentList $args -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw "Installer exit $($p.ExitCode)" }
           foreach ($link in $legacyLinks) { if (Test-Path -LiteralPath $link) { throw "Legacy shortcut was not removed: $link" } }
           if (-not (Test-Path (Join-Path $programs 'Estudio.lnk'))) { throw "Main Start menu shortcut missing" }
+          if (-not (Test-Path -LiteralPath (Join-Path $target 'EstudioLauncher.exe'))) { throw 'Installed desktop launcher missing' }
+          if ($brokerAvailable) {
+            $marker = Join-Path $brokerProfile 'whisper-smoke.ok'
+            $deadline = (Get-Date).AddMinutes(10)
+            while (-not (Test-Path -LiteralPath $marker) -and (Get-Date) -lt $deadline) {
+              Start-Sleep -Seconds 2
+            }
+            Get-Content (Join-Path $brokerProfile 'whisper-smoke.log') -ErrorAction SilentlyContinue
+            if (-not (Test-Path -LiteralPath $marker)) { throw 'Whisper failed when launched by the real installer through Explorer' }
+            Write-Host 'Installer-to-Explorer Whisper regression passed'
+          }
           $worker = Join-Path $target 'vulkan\studio-whisper-vulkan.exe'
           if (-not (Test-Path $worker)) { throw 'Vulkan worker missing from installed application' }
           $output = & $worker --version
@@ -351,8 +406,7 @@ jobs:
           $probe = $env:ESTUDIO_INSTALLER_TEST_DIR
           New-Item -ItemType Directory -Force $probe | Out-Null
           Set-Content "$probe\probe.txt" "installer launch probe"
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          & $iscc "/O$probe" "/DProbeDir=$probe" packaging\installer-probe.iss
+          & $env:ESTUDIO_ISCC "/O$probe" "/DProbeDir=$probe" packaging\installer-probe.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $p = Start-Process dist\AgenteClases\AgenteClases.exe -ArgumentList "--test-installer-launch" -PassThru
           if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "Installer probe timed out" }
@@ -447,6 +501,7 @@ jobs:
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
           python tests/test_qt_desktop.py
           python tests/test_native_entry.py
+          python tests/test_installer_launch.py
           python tests/test_uninstall_data.py
           python tests/test_setup_and_updates.py
           python tests/test_hub_launchers.py

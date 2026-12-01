@@ -19,6 +19,7 @@ AppPublisherURL=https://github.com/ganxxhy/class-transcripter
 AppSupportURL=https://github.com/ganxxhy/class-transcripter/issues
 ; Instalación para el usuario: no pide permisos de administrador
 PrivilegesRequired=lowest
+RedirectionGuard=yes
 DefaultDirName={localappdata}\Programs\AgenteClases
 DisableProgramGroupPage=yes
 DisableDirPage=auto
@@ -70,9 +71,12 @@ Name: "{userprograms}\{#Nombre}"; Filename: "{app}\{#Exe}"
 Name: "{userdesktop}\{#Nombre}"; Filename: "{app}\{#Exe}"; Tasks: escritorio
 
 [Run]
-Filename: "{app}\{#Exe}"; Description: "Abrir Estudio ahora"; Flags: postinstall nowait skipifsilent
+; The launcher delegates to the existing Explorer desktop, outside Setup's process tree.
+Filename: "{app}\EstudioLauncher.exe"; Description: "Abrir Estudio ahora"; Flags: postinstall nowait skipifsilent
 ; Al actualizar desde la propia app (instalación silenciosa), vuelve a abrirla sola
-Filename: "{app}\{#Exe}"; Flags: nowait; Check: WizardSilent and not IsSmokeInstall
+Filename: "{app}\EstudioLauncher.exe"; Parameters: "--silent"; Flags: nowait; Check: WizardSilent and not IsSmokeInstall
+; CI only: the same broker launches the real installed app into an isolated profile.
+Filename: "{app}\EstudioLauncher.exe"; Parameters: "{code:InstallerWhisperSmokeParameters}"; Flags: nowait; Check: WizardSilent and IsInstallerWhisperSmoke
 
 [UninstallRun]
 Filename: "{app}\{#Exe}"; Parameters: "--quitar-inicio"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarInicio"
@@ -82,6 +86,20 @@ Filename: "{app}\{#Exe}"; Parameters: "--quitar-mcp"; Flags: runhidden waituntil
 function IsSmokeInstall(): Boolean;
 begin
   Result := (GetEnv('ESTUDIO_QT_SMOKE') = '1') and (GetEnv('AGENTE_CLASES_DATOS') <> '');
+end;
+
+function IsInstallerWhisperSmoke(): Boolean;
+var
+  Profile: String;
+begin
+  Profile := GetEnv('ESTUDIO_INSTALLER_WHISPER_DATA');
+  Result := IsSmokeInstall() and (Profile <> '') and
+    FileExists(AddBackslash(Profile) + '.installer-whisper-smoke');
+end;
+
+function InstallerWhisperSmokeParameters(Param: String): String;
+begin
+  Result := '--smoke-whisper --data-dir "' + GetEnv('ESTUDIO_INSTALLER_WHISPER_DATA') + '"';
 end;
 
 // ---------- Actualizar una instalación que ya existe ----------

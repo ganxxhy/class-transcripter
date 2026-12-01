@@ -154,7 +154,15 @@ def main(args=None):
             sys.exit(1)
         return
     if "--smoke-whisper" in args:
-        if os.environ.get("ESTUDIO_QT_SMOKE") != "1" or not os.environ.get("AGENTE_CLASES_DATOS"):
+        data_dir = os.environ.get("AGENTE_CLASES_DATOS")
+        # Explorer starts a clean process and does not inherit Setup's test environment.
+        # Only an explicitly selected, marked test profile can opt into this smoke mode.
+        installer_smoke = (
+            sys.platform == "win32" and getattr(sys, "frozen", False)
+            and "--data-dir" in args and data_dir
+            and (Path(data_dir) / ".installer-whisper-smoke").is_file()
+        )
+        if not data_dir or (os.environ.get("ESTUDIO_QT_SMOKE") != "1" and not installer_smoke):
             raise RuntimeError("Whisper smoke mode requires an isolated data directory")
         # Whisper uses the private cache rooted in this isolated data directory.
         from comprobar import whisper_smoke
