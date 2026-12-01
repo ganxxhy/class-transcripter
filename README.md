@@ -19,7 +19,7 @@ Descarga `Estudio-…-x86_64.AppImage`, hazlo ejecutable (`chmod +x Estudio-*.Ap
 
 La primera vez que abras la app, un asistente nativo Qt Quick/QML, con el diseño Jornada y un calendario semanal editable, previo a la ventana principal te permite configurar tu perfil, asignaturas y horario (a mano o mediante JSON), micrófono, grabación, modelo y aceleración, proveedor de IA, apariencia, inicio con el sistema, cierre, notificaciones y actualizaciones. Puedes omitir pasos, retomar el asistente y cambiar todos los ajustes después. El cielo del asistente recorre una mañana, una tarde y una noche ilustrativas a medida que avanzas; las preferencias explícitas de tema y acento prevalecen y la aplicación principal utiliza la posición solar real.
 
-En instalaciones nuevas, Estudio arranca con la sesión mostrando la ventana y se minimiza a la bandeja al cerrar (a la barra de tareas si no hay bandeja). El tema y el acento siguen el cielo. La escucha automática está desactivada y requiere horario y permiso; los resúmenes automáticos están activados, pero no se solicitan hasta configurar un proveedor. Las preferencias existentes se conservan al actualizar.
+En instalaciones nuevas, Estudio arranca con la sesión mostrando la ventana y se minimiza a la bandeja al cerrar (a la barra de tareas si no hay bandeja). El tema y el acento siguen el cielo. La escucha automática está desactivada y requiere horario y permiso; los resúmenes automáticos están desactivados y requieren activación explícita y un proveedor configurado. Las preferencias existentes se conservan al actualizar.
 
 Las actualizaciones oficiales se comprueban al iniciar y cada seis horas. La descarga automática, activada por defecto, prepara un archivo verificado mediante SHA-256 sin instalarlo. Puedes desactivar la comprobación, la descarga o las notificaciones por separado; instalar requiere confirmación y que no haya tareas en curso. Las compilaciones de desarrollo y CI no se actualizan automáticamente.
 
@@ -38,7 +38,7 @@ Los modelos públicos de Whisper y OpenVINO se descargan sin utilizar los tokens
 
 ## Preparación del modelo y aceleración NVIDIA
 
-El modelo Whisper se prepara al abrir Estudio, no durante la instalación. En Grabaciones puedes seguir la descarga por archivo y reintentar si falla. Los archivos públicos se descargan sin credenciales de Hugging Face; Estudio reutiliza la caché existente y comprueba los archivos siguiendo sus enlaces simbólicos. No borra la caché compartida ni modifica modelos privados. El comando `python agente/app.py --descargar-modelo` permite preparar el modelo desde terminal y devuelve un código de error si no se puede cargar; registra el resultado en `datos/model-download.log`.
+El modelo Whisper se prepara al abrir Estudio, no durante la instalación. En Grabaciones puedes seguir la descarga por archivo y reintentar si falla. Los archivos públicos se descargan sin credenciales de Hugging Face; Estudio utiliza una caché propia por perfil y comprueba los archivos siguiendo sus enlaces simbólicos. Puedes importar modelos compatibles desde otras cachés desde Ajustes, sin modificar su origen. No borra la caché compartida ni modifica modelos privados. El comando `python agente/app.py --descargar-modelo` permite preparar el modelo desde terminal y devuelve un código de error si no se puede cargar; registra el resultado en `datos/model-download.log`.
 
 En Ajustes → Aceleración, Estudio detecta una GPU NVIDIA y avisa cuando faltan bibliotecas CUDA 12/cuDNN 9. En Windows y Linux x86-64 puedes instalar el runtime opcional desde la aplicación (unos 1,4 GB de descarga, varios GB de espacio). Utiliza paquetes oficiales de NVIDIA de PyPI con versiones y SHA-256 fijados, instalados únicamente en `datos/cuda`. No modifica el controlador de vídeo, el Python del sistema ni otros proyectos. Requiere un controlador NVIDIA compatible; reinicia Estudio después y verifica el dispositivo en el registro. Las bibliotecas pueden estar disponibles sin que la GPU sea utilizable, por lo que la prueba de inferencia real sigue siendo necesaria. Si CUDA falla, Estudio puede usar CPU.
 
@@ -84,7 +84,7 @@ Esta opción es independiente de `openai`, el proveedor de API. Utiliza el flujo
 1. Abre Estudio y, en el paso «¿Cómo quieres los resúmenes?» (o Ajustes → Configurar proveedor de resúmenes / cuenta de ChatGPT), selecciona «Con mi cuenta de ChatGPT».
 2. Pulsa «Continuar con ChatGPT». Inicia sesión en tu navegador habitual, autoriza Estudio y concede permiso para utilizar tu plan.
 3. Vuelve a Estudio, selecciona un modelo del catálogo de tu cuenta y guarda los ajustes.
-4. Al terminar la siguiente clase, Estudio transcribe el audio con Whisper. Puedes generar el resumen manualmente o utilizar los resúmenes automáticos (activados por defecto en instalaciones nuevas; configurables). Abre «Mis clases» para consultar los apuntes y la transcripción por asignatura.
+4. Al terminar la siguiente clase, Estudio transcribe el audio con Whisper. Puedes generar el resumen manualmente o utilizar los resúmenes automáticos (desactivados por defecto en instalaciones nuevas; configurables). Abre «Mis clases» para consultar los apuntes y la transcripción por asignatura.
 
 Puedes cambiar de cuenta, volver a autorizarla o desconectarla desde los ajustes. Las grabaciones y los apuntes no se borran al cambiar de proveedor. El visor de ChatGPT es local: no crea conversaciones en tu historial de ChatGPT ni publica un artefacto de Claude. La sincronización móvil del panel de Claude sigue siendo exclusiva de ese panel. El visor local está integrado en la interfaz Qt de Estudio. «Asignaturas y horario» abre el calendario semanal; para modificarlo, entra en «Ajustes → Editar asignaturas y horario», sin volver a configurar la cuenta ni el micrófono.
 
@@ -138,3 +138,15 @@ Antes de grabar una clase, asegúrate de tener permiso del profesorado y de cump
 Desde el código: `pip install -r agente/requirements.txt` y `python agente/app.py`. En Linux, `bash packaging/linux/install.sh` crea el entorno y el lanzador del menú; el modelo se prepara al abrir Estudio (necesita Python 3.10–3.13, PortAudio y las bibliotecas de Qt para X11 o Wayland).
 
 El instalador de Windows y el AppImage los compila GitHub Actions en cada cambio (pestaña Actions). Para publicar una versión: añade su sección `## X.Y.Z` en `CAMBIOS.md`, crea la etiqueta `vX.Y.Z` y se sube sola a Releases. Las apps ya instaladas avisarán de la actualización.
+
+## Perfiles de demostración para desarrollo
+
+Desde la raíz del código fuente, genera un perfil en un directorio **nuevo** y ábrelo de forma aislada. Por ejemplo, en PowerShell:
+
+```powershell
+$demoDir = Join-Path $env:TEMP ("estudio-demo-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+python tools/seed_demo.py --data-dir $demoDir
+python agente/app.py --data-dir $demoDir
+```
+
+El generador crea datos ficticios en SQLite con el mismo formato que la aplicación, no una interfaz simulada. Puedes elegir `--weeks 7`, `--seed 42` y `--today YYYY-MM-DD` (por defecto, la fecha local). Rechaza cualquier directorio existente. No copia credenciales ni datos del usuario, no crea audio real y no solicita resúmenes ni descarga modelos. Al abrir la aplicación normalmente, esta puede preparar Whisper como en cualquier perfil nuevo. No se debe subir el perfil generado al repositorio.
