@@ -2,15 +2,24 @@
 // direct child process: Inno Setup's RedirectionGuard would be inherited again.
 // Microsoft: https://learn.microsoft.com/windows/win32/shell/samples-execinexplorer
 #include <windows.h>
+// WIN32_LEAN_AND_MEAN excludes the COM declarations needed by exdisp.h.
+#include <objbase.h>
+#include <oleauto.h>
 #include <exdisp.h>
-#include <shlobj.h>
 #include <shldisp.h>
+#include <shlobj.h>
 #include <shlguid.h>
 #include <servprov.h>
 #include <shellapi.h>
 #include <wrl/client.h>
 #include <filesystem>
 #include <string>
+
+// shellapi.h aliases ShellExecute to ShellExecuteW in Unicode builds.
+// IShellDispatch2 exposes the unqualified COM method, not the Win32 alias.
+#ifdef ShellExecute
+#undef ShellExecute
+#endif
 
 using Microsoft::WRL::ComPtr;
 
