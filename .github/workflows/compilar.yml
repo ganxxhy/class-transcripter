@@ -332,7 +332,7 @@ jobs:
             $compilerText = $compilerOutput -join "`n"
             Write-Host $compilerText
             if ($compilerExit -ne 0) { throw "Inno Setup version probe failed: $compilerExit" }
-            $versionMatch = [regex]::Match($compilerText, '(?m)^Compiler engine version:[ \t]*(\d+\.\d+\.\d+)[ \t]*\r?$')
+            $versionMatch = [regex]::Match($compilerText, '(?m)^Compiler engine version:[ \t]*Inno Setup[ \t]+(\d+\.\d+\.\d+)[ \t]*\r?$')
             if (-not $versionMatch.Success) { throw 'Inno Setup compiler engine version not found in output' }
             $actual = $versionMatch.Groups[1].Value
             if ($actual -ne $version) { throw "Expected Inno Setup $version, got $actual" }

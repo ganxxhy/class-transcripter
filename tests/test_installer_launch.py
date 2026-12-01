@@ -1,5 +1,6 @@
 """Packaging contract checks; the real Windows smoke lives in CI."""
 from pathlib import Path
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,6 +27,26 @@ class InstallerLaunchContract(unittest.TestCase):
         self.assertNotIn("CreateProcess(", source)
         self.assertNotIn("CreateProcessW(", source)
         self.assertIn(".installer-whisper-smoke", source)
+
+    def test_compiler_version_parser_accepts_real_iscc_banner(self):
+        workflow = (ROOT / ".github/workflows/compilar.yml").read_text(encoding="utf-8")
+        # Exercise the actual workflow pattern, not a separately copied regex.
+        match = re.search(r"\[regex\]::Match\(\$compilerText, '([^']+)'\)", workflow)
+        self.assertIsNotNone(match)
+        pattern = re.compile(match.group(1))
+        for newline in ("\n", "\r\n"):
+            for version in ("6.7.4", "6.7.1", "6.7.40"):
+                with self.subTest(newline=newline, version=version):
+                    banner = newline.join(("Inno Setup 6 Command-Line Compiler",
+                                           f"Compiler engine version: Inno Setup {version}",
+                                           "Successful compile (0.016 sec). Output was disabled."))
+                    parsed = pattern.search(banner)
+                    self.assertIsNotNone(parsed)
+                    self.assertEqual(parsed.group(1), version)
+                    self.assertEqual(parsed.group(1) == "6.7.4", version == "6.7.4")
+        self.assertIsNone(pattern.search("Inno Setup 6.7.4"))
+        self.assertIsNone(pattern.search("Compiler engine version: Inno Setup 6.7.4.1"))
+        self.assertIn('if ($actual -ne $version) { throw', workflow)
 
     def test_ci_pins_the_compiler_and_tests_real_installer(self):
         workflow = (ROOT / ".github/workflows/compilar.yml").read_text(encoding="utf-8")
