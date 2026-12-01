@@ -314,9 +314,31 @@ jobs:
           $p = Start-Process $source -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER','/PORTABLE=1',("/DIR=`"$compilerDir`"")) -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw "Inno Setup installation failed: $($p.ExitCode)" }
           $iscc = Join-Path $compilerDir 'ISCC.exe'
-          $info = (Get-Item -LiteralPath $iscc).VersionInfo
-          $actual = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart)"
-          if ($actual -ne $version) { throw "Expected Inno Setup $version, got $actual" }
+          if (-not (Test-Path -LiteralPath $iscc -PathType Leaf)) { throw "Inno Setup compiler not found: $iscc" }
+          # ISCC's PE version metadata may be empty; query the compiler engine itself.
+          $versionProbe = Join-Path $compilerDir 'estudio-version-probe.iss'
+          @(
+            '[Setup]',
+            'AppName=Estudio Compiler Probe',
+            'AppVersion=1.0',
+            'DefaultDirName={localappdata}\EstudioCompilerProbe',
+            'PrivilegesRequired=lowest',
+            'Uninstallable=no',
+            'Output=no'
+          ) | Set-Content -LiteralPath $versionProbe -Encoding ascii
+          try {
+            $compilerOutput = & $iscc $versionProbe 2>&1
+            $compilerExit = $LASTEXITCODE
+            $compilerText = $compilerOutput -join "`n"
+            Write-Host $compilerText
+            if ($compilerExit -ne 0) { throw "Inno Setup version probe failed: $compilerExit" }
+            $versionMatch = [regex]::Match($compilerText, '(?m)^Compiler engine version:[ \t]*(\d+\.\d+\.\d+)[ \t]*\r?$')
+            if (-not $versionMatch.Success) { throw 'Inno Setup compiler engine version not found in output' }
+            $actual = $versionMatch.Groups[1].Value
+            if ($actual -ne $version) { throw "Expected Inno Setup $version, got $actual" }
+          } finally {
+            Remove-Item -LiteralPath $versionProbe -Force -ErrorAction SilentlyContinue
+          }
           Write-Host "Using Inno Setup $actual ($iscc)"
           "ESTUDIO_ISCC=$iscc" >> $env:GITHUB_ENV
 
