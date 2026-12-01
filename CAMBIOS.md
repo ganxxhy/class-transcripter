@@ -7,6 +7,7 @@ Si cambia el panel `hub/mis-clases.html`, sube su `VERSION_PANEL` y cuenta lo nu
 ## Sin publicar
 
 ### Mantenimiento y distribución
+- La validación de los archivos de Faster Whisper comprueba el tamaño del archivo abierto y tolera fallos transitorios de acceso durante la descarga mediante reintentos acotados, con diagnóstico del motivo y sin omitir las comprobaciones de integridad.
 - El indicador de preparación sigue el motor activo al cambiar de CUDA a OpenVINO o CPU. Los artefactos de CI incorporan evidencia de licencias de los paquetes Python del entorno de compilación; no certifica el cumplimiento de los binarios.
 - Las descargas verificadas se interrumpen si superan el tamaño esperado; la sustitución del runtime de OpenVINO restaura la versión anterior si falla y recupera copias interrumpidas al reintentar.
 - El instalador Windows utiliza el cierre no forzado de aplicaciones de Inno Setup; la desinstalación conserva los datos por defecto y permite elegir la limpieza de datos estándar o únicamente de las descargas locales de Faster Whisper. Las rutas externas y credenciales compartidas quedan fuera de la limpieza automática.
@@ -19,6 +20,7 @@ Si cambia el panel `hub/mis-clases.html`, sube su `VERSION_PANEL` y cuenta lo nu
 - Los artefactos de CI incluyen un manifiesto con tamaño, SHA-256, commit y ejecución de origen; las dependencias se comprueban con pip check. No sustituye una firma digital ni un análisis de seguridad.
 
 ### Aplicación de escritorio
+- Preparación del modelo con puntos vectoriales fijos que cambian de intensidad durante la descarga, barra rectangular del color de acento y tres huecos deslizantes durante la carga indeterminada; respeta el movimiento reducido. Desplegables con fondo diferenciado en ambos temas y esquinas redondeadas solo en los extremos de la lista.
 - Fundido cruzado entre la escena anterior y la paleta nueva al cambiar de tema claro u oscuro, sin velo gris intermedio; conserva la animación del cielo y deja la barra de estado fuera de la captura.
 - Inicio mantiene alineadas las tarjetas de Tu jornada y la agenda durante el redimensionado; las acciones rápidas tienen fondos propios con mayor contraste y se distribuyen en dos columnas en ventanas estrechas.
 - Corrección de la dependencia circular del tamaño de los iconos QML; marca de GitHub sólida, controles oscuros y opciones avanzadas claras más diferenciados, y carril de desplazamiento más visible sin aumentar su ancho.
@@ -41,6 +43,7 @@ Si cambia el panel `hub/mis-clases.html`, sube su `VERSION_PANEL` y cuenta lo nu
 - Apariencia adaptada al cielo y al sistema, controles accesibles, barra de estado, bandeja dinámica y notificaciones configurables. El inicio de sesión no activa el micrófono por sí solo.
 - Resúmenes automáticos opcionales, desactivados por defecto; confirmación de permiso antes de activar la escucha. No se envían clases pendientes al abrir la aplicación.
 - Los instaladores Windows y Linux incluyen Qt, los recursos de diseño y pruebas gráficas del ejecutable empaquetado. Se retiran Tkinter y las ventanas web de escritorio; el artefacto externo de Claude continúa disponible.
+
 ### Web experimental
 - Vista preliminar del cielo meteorológico con nubes vectoriales, lluvia, nieve y selector de condiciones. Consulta Open-Meteo para la ciudad seleccionada o aproximada por zona horaria; conserva el cielo original si no hay datos.
 

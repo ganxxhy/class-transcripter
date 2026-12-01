@@ -216,19 +216,26 @@ ApplicationWindow {
         delegate: ItemDelegate {
             id: option
             required property int index
-            width: ListView.view ? ListView.view.width : combo.width-12
+            width: ListView.view ? ListView.view.width : combo.width-8
             enabled: combo.optionAvailable(index)
             opacity: enabled ? 1 : .55
             text: combo.textAt(index); implicitHeight: 36; highlighted: enabled && combo.highlightedIndex===index
             contentItem: Label { text: option.text; color: option.enabled ? win.ink : win.mute; font: combo.font; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter }
-            background: Rectangle { radius: 8; color: !option.enabled ? "transparent" : option.highlighted || option.hovered ? win.pressedColor : option.index===combo.currentIndex ? win.controlColor : "transparent" }
+            background: Rectangle {
+                radius: 0
+                topLeftRadius: option.index === 0 ? 9 : 0
+                topRightRadius: topLeftRadius
+                bottomLeftRadius: option.index === combo.count - 1 ? 9 : 0
+                bottomRightRadius: bottomLeftRadius
+                color: !option.enabled ? "transparent" : option.highlighted || option.hovered ? win.theme.menuHover : option.index === combo.currentIndex ? win.theme.menuSelected : "transparent"
+            }
         }
         popup: Popup {
             popupType: Popup.Item
-            y: combo.height+4; width: combo.width; padding: 5
-            height: Math.min(280, list.contentHeight+10, win.height-50)
+            y: combo.height+4; width: combo.width; padding: 4
+            height: Math.min(280, list.contentHeight+8, win.height-50)
             contentItem: ListView { id: list; clip: true; model: combo.popup.visible ? combo.delegateModel : null; currentIndex: combo.highlightedIndex; ScrollIndicator.vertical: ScrollIndicator {} }
-            background: Rectangle { radius: 13; color: win.paper; border.width: 0 }
+            background: Rectangle { radius: 13; color: win.theme.menu; border.width: 0 }
         }
     }
     component JSpin : SpinBox {

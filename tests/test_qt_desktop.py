@@ -287,7 +287,7 @@ class DataTests(unittest.TestCase):
             combo = source.split("component JCombo : ComboBox", 1)[1].split("    component ", 1)[0]
             self.assertIn("border.width: combo.visualFocus ? 2 : 0", combo)
             self.assertIn("win.hoverColor", combo)
-            self.assertIn("color: win.paper; border.width: 0", combo)
+            self.assertIn("color: win.theme.menu; border.width: 0", combo)
             field = source.split("component JField : TextField", 1)[1].split("    component ", 1)[0]
             self.assertIn("border.width: field.activeFocus ? 2 : 1", field)
         main = (path / "Main.qml").read_text(encoding="utf-8")
@@ -295,9 +295,30 @@ class DataTests(unittest.TestCase):
         self.assertIn("color: win.disclosureColor; border.width: 0", advanced)
         prefs = (path / "SkyPreferences.qml").read_text(encoding="utf-8")
         self.assertIn("border.width: picker.visualFocus ? 2 : 0", prefs)
-        self.assertIn("color: options.colors.paper; border.width: 0", prefs)
+        self.assertIn("color: options.colors.menu; border.width: 0", prefs)
         section = prefs.split("id: advancedSection", 1)[1].split("ColumnLayout {", 1)[0]
         self.assertIn("border.width: 0", section)
+
+    def test_dropdown_popup_has_contrasting_surface_and_only_outer_row_corners(self):
+        path = ROOT / "agente" / "desktop_qt"
+        for file, control, palette_ref in (("Main.qml", "combo", "win.theme"),
+                                           ("Setup.qml", "combo", "win.theme"),
+                                           ("SkyPreferences.qml", "picker", "options.colors")):
+            source = (path / file).read_text(encoding="utf-8")
+            self.assertIn("topLeftRadius: option.index === 0 ? 9 : 0", source)
+            self.assertIn("topRightRadius: topLeftRadius", source)
+            self.assertIn(f"bottomLeftRadius: option.index === {control}.count - 1 ? 9 : 0", source)
+            self.assertIn("bottomRightRadius: bottomLeftRadius", source)
+            self.assertIn(f"{palette_ref}.menuSelected", source)
+            self.assertIn(f"{palette_ref}.menuHover", source)
+        for mode in ("light", "dark"):
+            p = appearance.palette({"theme": mode, "accent": "solar"}, False, None, {})
+            self.assertGreater(appearance.contrast(p["menu"], p["surface"]), 1.25)
+            self.assertGreater(appearance.contrast(p["menu"], p["paper"]), 1.2)
+            self.assertEqual(len({p[key] for key in ("menu", "menuSelected", "menuHover")}), 3)
+            for fill in ("menu", "menuSelected", "menuHover"):
+                for ink in ("ink", "muted"):
+                    self.assertGreaterEqual(appearance.contrast(p[fill], p[ink]), 4.5, (mode, fill, ink))
 
     def test_shared_interaction_palette_has_clear_hierarchy_and_safe_ink(self):
         fills = ("secondary", "secondaryHover", "secondaryPressed", "disclosure",
@@ -431,6 +452,37 @@ class DataTests(unittest.TestCase):
         workflow = (ROOT / '.github' / 'workflows' / 'compilar.yml').read_text(encoding='utf-8')
         for separator in (';', ':'):
             self.assertIn(f'ThemeTransition.qml{separator}desktop_qt', workflow)
+
+    def test_model_preparation_has_stationary_dots_and_rectangular_accent_progress(self):
+        source = (ROOT / 'agente' / 'desktop_qt' / 'Main.qml').read_text(encoding='utf-8')
+        loading = source.split('id: preparationRow', 1)[1].split('text: "Reintentar carga del modelo"', 1)[0]
+        spinner, progress = loading.split('id: modelProgress', 1)
+        self.assertIn('objectName: "modelPreparationSpinner"', spinner)
+        self.assertIn('visible: win.modelPreparation.phase === "downloading"', spinner)
+        self.assertIn('Layout.preferredWidth: 30; Layout.preferredHeight: 30', spinner)
+        self.assertIn('model: 12', spinner)
+        self.assertIn('width: 4.5; height: width; radius: width / 2', spinner)
+        self.assertIn('11.5 * Math.cos(angle)', spinner)
+        self.assertIn('11.5 * Math.sin(angle)', spinner)
+        self.assertIn('age: (preparationSpinner.phase - index + 12) % 12', spinner)
+        self.assertIn('Behavior on opacity', spinner)
+        self.assertIn('onTriggered: preparationSpinner.phase = (preparationSpinner.phase + 1) % 12', spinner)
+        self.assertNotIn('rotation', spinner)
+        self.assertIn('font.pixelSize: 18', spinner)
+        self.assertIn('Layout.alignment: Qt.AlignVCenter', spinner)
+        self.assertIn('objectName: "modelPreparationProgress"', progress)
+        self.assertIn('modelProgress.visualPosition', progress)
+        self.assertIn('indeterminate: win.modelPreparation.phase !== "downloading" || typeof win.modelPreparation.percent !== "number"', progress)
+        self.assertNotIn('radius:', progress)
+        self.assertIn('objectName: "modelPreparationGaps"', progress)
+        self.assertIn('model: 3', progress)
+        self.assertIn('color: win.line', progress)
+        self.assertIn('progressGaps.travel - index * 0.12', progress)
+        self.assertIn('t + 0.12 * Math.sin(2 * Math.PI * t)', progress)
+        self.assertIn('progressGaps.motion ?', progress)
+        self.assertIn('visible: !modelProgress.indeterminate', progress)
+        self.assertGreaterEqual(loading.count('color: win.accent'), 3)
+        self.assertNotIn('BusyIndicator', loading)
 
     def test_real_weather_option_is_visibly_disabled_in_shared_preferences(self):
         path = ROOT / 'agente' / 'desktop_qt'
@@ -1763,6 +1815,67 @@ class QtSmokeTests(unittest.TestCase):
                 controller.changed.emit()
                 QTest.qWait(50)
                 self.assertEqual(window.property("activityKind"), "loading")
+                # Simulate both preparation phases without downloading a model.
+                saved_appearance = copy.deepcopy(controller._model["appearance"])
+                controller._model["appearance"]["skyMotion"] = False
+                controller.modelChanged.emit()
+                controller._snapshot["modelPreparation"] = {"phase": "downloading", "text": "model.bin (5/5)", "percent": 35}
+                controller.changed.emit()
+                window.setProperty("page", "Grabaciones")
+                QTest.qWait(100)
+                spinner = visual_item(window.contentItem(), "modelPreparationSpinner")
+                progress = visual_item(window.contentItem(), "modelPreparationProgress")
+                fill = visual_item(window.contentItem(), "modelPreparationFill")
+                gaps = visual_item(window.contentItem(), "modelPreparationGaps")
+                self.assertTrue(spinner.isVisible())
+                self.assertFalse(progress.property("indeterminate"))
+                self.assertTrue(fill.isVisible())
+                self.assertFalse(gaps.isVisible())
+                self.assertEqual(fill.property("radius"), 0)
+                self.assertAlmostEqual(fill.width(), fill.parentItem().width() * 0.35, delta=1)
+                dots = [visual_item(window.contentItem(), f"modelPreparationDot-{i}") for i in range(12)]
+                positions = [(dot.x(), dot.y()) for dot in dots]
+                self.assertEqual(len(set(positions)), 12)
+                self.assertTrue(all(dot.width() == dot.height() for dot in dots))
+                spinner.setProperty("phase", 0)
+                QCoreApplication.processEvents()
+                self.assertGreater(dots[0].opacity(), dots[1].opacity())
+                spinner.setProperty("phase", 1)
+                QCoreApplication.processEvents()
+                self.assertGreater(dots[1].opacity(), dots[0].opacity())
+                self.assertEqual(positions, [(dot.x(), dot.y()) for dot in dots])
+                QTest.qWait(120)
+                self.assertEqual(spinner.property("phase"), 1)
+                # Unknown totals retain an indeterminate bar; loading never shows a stale percentage.
+                controller._snapshot["modelPreparation"] = {"phase": "downloading", "text": "model.bin", "percent": None}
+                controller.changed.emit()
+                QCoreApplication.processEvents()
+                self.assertTrue(spinner.isVisible())
+                self.assertTrue(progress.property("indeterminate"))
+                self.assertTrue(gaps.isVisible())
+                controller._snapshot["modelPreparation"] = {"phase": "loading", "text": "small · CPU", "percent": 100}
+                controller.changed.emit()
+                QCoreApplication.processEvents()
+                self.assertFalse(spinner.isVisible())
+                self.assertTrue(progress.property("indeterminate"))
+                self.assertTrue(gaps.isVisible())
+                self.assertFalse(fill.isVisible())
+                gap_items = [visual_item(window.contentItem(), f"modelPreparationGap-{i}") for i in range(3)]
+                gap_positions = [gap.x() for gap in gap_items]
+                self.assertEqual(len(set(gap_positions)), 3)
+                QTest.qWait(120)
+                self.assertEqual(gap_positions, [gap.x() for gap in gap_items])
+                controller._model["appearance"]["skyMotion"] = True
+                controller.modelChanged.emit()
+                initial_travel = gaps.property("travel")
+                deadline = monotonic() + 2
+                while gaps.property("travel") == initial_travel and monotonic() < deadline:
+                    QTest.qWait(20)
+                self.assertNotEqual(gaps.property("travel"), initial_travel)
+                controller._model["appearance"] = saved_appearance
+                controller.modelChanged.emit()
+                controller._snapshot.pop("modelPreparation", None)
+                window.setProperty("page", "Inicio")
                 controller._snapshot.update(loading=False, modelReady=False)
                 controller.changed.emit()
                 QTest.qWait(50)

@@ -167,7 +167,8 @@ def palette(prefs, system_dark, system_accent, sky):
                 "secondaryHover": "#3D4F68", "secondaryPressed": "#40536D",
                 "control": "#3B4D65", "controlHover": "#3E5069", "controlPressed": "#40536D",
                 "quickAction": "#40536D", "quickActionHover": "#435872",
-                "quickActionPressed": "#475C78", "switchOff": "#748398"}
+                "quickActionPressed": "#475C78", "menu": "#26384F",
+                "menuSelected": "#394B63", "menuHover": "#40536D", "switchOff": "#748398"}
     else:
         base = {"ink": "#0D2340", "muted": "#354760", "surface": "#FFFFFF", "paper": "#F5F9FE",
                 "sidebar": "#F0F5FC", "line": "#E1EAF4", "border": "#BFCDDE", "hover": "#E9F1FC",
@@ -176,7 +177,8 @@ def palette(prefs, system_dark, system_accent, sky):
                 "secondaryHover": "#E0EAF5", "secondaryPressed": "#D6E4F2",
                 "control": "#E4EDF9", "controlHover": "#DCE7F4", "controlPressed": "#D3E2F2",
                 "quickAction": "#D0DEF0", "quickActionHover": "#C8D9EE",
-                "quickActionPressed": "#BFD3EB", "switchOff": "#748398"}
+                "quickActionPressed": "#BFD3EB", "menu": "#D3E0F0",
+                "menuSelected": "#C2D3E9", "menuHover": "#B7CCE6", "switchOff": "#748398"}
     solar_alt = sky.get("altitude", 20)
     system_available = isinstance(system_accent, str) and bool(re.fullmatch(r"#[0-9a-fA-F]{6}", system_accent))
     effective_accent = prefs["accent"] if prefs["accent"] != "system" or system_available else "solar"

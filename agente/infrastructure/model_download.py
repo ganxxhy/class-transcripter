@@ -21,22 +21,40 @@ REQUIRED = ("model.bin", "config.json", "tokenizer.json")
 PATTERNS = [*REQUIRED, "preprocessor_config.json", "vocabulary.*"]
 
 
-def readable_file(path, size=None, digest=None):
-    """Follow symlink chains, including Windows reparse points. Never use lstat size."""
+def file_problem(path, size=None, digest=None):
+    """Validate the opened file, not metadata from a cache link or reparse point."""
     try:
-        path = Path(path)
-        actual = path.stat().st_size
-        if actual <= 0 or (size is not None and actual != size):
-            return False
-        with path.open("rb") as file:
+        with Path(path).open("rb") as file:
+            actual = os.fstat(file.fileno()).st_size
+            if actual <= 0 or (size is not None and actual != size):
+                return f"tamaño leído: {actual} bytes; esperado: {size if size is not None else 'mayor que cero'}"
             if digest:
                 sha = hashlib.sha256()
                 for block in iter(lambda: file.read(1 << 20), b""):
                     sha.update(block)
-                return sha.hexdigest() == digest
-            return bool(file.read(16))
-    except OSError:
-        return False
+                if sha.hexdigest() != digest:
+                    return "SHA-256 no coincide"
+            elif not file.read(16):
+                return "el archivo abierto no contiene datos legibles"
+    except OSError as error:
+        # Avoid dumping paths or credentials into the session log.
+        return f"{type(error).__name__} (errno={error.errno}, winerror={getattr(error, 'winerror', None)})"
+    return None
+
+
+def settled_file_problem(path, size=None, digest=None):
+    """Allow a bounded grace period for a just-downloaded cache file to become readable."""
+    problem = file_problem(path, size, digest)
+    for delay in (0.1, 0.3, 0.6, 1.0):
+        if problem is None or problem == "SHA-256 no coincide":
+            break
+        time.sleep(delay)
+        problem = file_problem(path, size, digest)
+    return problem
+
+
+def readable_file(path, size=None, digest=None):
+    return file_problem(path, size, digest) is None
 
 
 def missing_files(directory, *, public=True):
@@ -138,21 +156,26 @@ def _prepare_repo(name, repo, report, log, recheck, root):
         metadata = files[filename]
         size = metadata.size
         digest = getattr(getattr(metadata, "lfs", None), "sha256", None) if recheck else None
-        if directory is not None and readable_file(directory / filename, size, digest):
+        # snapshot_download has just fetched config.json on a clean cache.
+        check = settled_file_problem if filename == "config.json" else file_problem
+        problem = check(directory / filename, size, digest)
+        if problem is None:
             continue
-        broken = directory is not None and os.path.lexists(directory / filename)
+        broken = os.path.lexists(directory / filename)
         report("downloading", f"{filename} ({index}/{len(ordered)})", None)
         log(f"Descargando archivo de Whisper: {filename} ({index}/{len(ordered)})")
         kwargs = dict(repo_id=repo, cache_dir=str(root), filename=filename, revision=info.sha, token=False,
                       tqdm_class=progress_class(report, filename, index, len(ordered)))
         if broken:
-            log(f"Reparando archivo de Whisper incompleto o inaccesible: {filename}")
+            log(f"Reparando archivo de Whisper incompleto o inaccesible: {filename} ({problem})")
         path = Path(hf_hub_download(**kwargs, force_download=broken))
-        if not readable_file(path, size, digest) and not broken:
-            log(f"Reintentando únicamente el archivo de Whisper: {filename}")
+        problem = settled_file_problem(path, size, digest)
+        if problem is not None and not broken:
+            log(f"Reintentando únicamente el archivo de Whisper: {filename} ({problem})")
             path = Path(hf_hub_download(**kwargs, force_download=True))
-        if not readable_file(path, size, digest):
-            raise RuntimeError(f"Archivo de Whisper incompleto o inaccesible tras la descarga: {filename}")
+            problem = settled_file_problem(path, size, digest)
+        if problem is not None:
+            raise RuntimeError(f"Archivo de Whisper incompleto o inaccesible tras la descarga: {filename} ({problem})")
         directory = path.parent
     if directory is None or missing_files(directory):
         raise RuntimeError("El modelo de Whisper no está completo tras la descarga.")

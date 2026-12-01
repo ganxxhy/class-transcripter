@@ -499,19 +499,26 @@ ApplicationWindow {
         delegate: ItemDelegate {
             id: option
             required property int index
-            width: ListView.view ? ListView.view.width : combo.width-12
+            width: ListView.view ? ListView.view.width : combo.width-8
             enabled: combo.optionAvailable(index)
             opacity: enabled ? 1 : .55
             text: combo.textAt(index); implicitHeight: 36; highlighted: enabled && combo.highlightedIndex===index
             contentItem: Label { text: option.text; color: option.enabled ? win.ink : win.mute; font: combo.font; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter }
-            background: Rectangle { radius: 8; color: !option.enabled ? "transparent" : option.highlighted || option.hovered ? win.pressedColor : option.index===combo.currentIndex ? win.controlColor : "transparent" }
+            background: Rectangle {
+                radius: 0
+                topLeftRadius: option.index === 0 ? 9 : 0
+                topRightRadius: topLeftRadius
+                bottomLeftRadius: option.index === combo.count - 1 ? 9 : 0
+                bottomRightRadius: bottomLeftRadius
+                color: !option.enabled ? "transparent" : option.highlighted || option.hovered ? win.theme.menuHover : option.index === combo.currentIndex ? win.theme.menuSelected : "transparent"
+            }
         }
         popup: Popup {
             popupType: Popup.Item
-            y: combo.height+4; width: combo.width; padding: 5
-            height: Math.min(280, list.contentHeight+10, win.height-50)
+            y: combo.height+4; width: combo.width; padding: 4
+            height: Math.min(280, list.contentHeight+8, win.height-50)
             contentItem: ListView { id: list; clip: true; model: combo.popup.visible ? combo.delegateModel : null; currentIndex: combo.highlightedIndex; ScrollIndicator.vertical: ScrollIndicator {} }
-            background: Rectangle { radius: 13; color: win.paper; border.width: 0 }
+            background: Rectangle { radius: 13; color: win.theme.menu; border.width: 0 }
         }
     }
     component JSpin : SpinBox {
@@ -1473,18 +1480,109 @@ ApplicationWindow {
                         contentItem: Item { clip: true; Rectangle { width: meter.visualPosition*parent.width; height: parent.height; radius: 4; color: win.teal; Behavior on width { NumberAnimation { duration: 48; easing.type: Easing.Linear } } } }
                     }
                 }
-                Body { text: rec.loading ? win.preparationLabel + " · Podrás grabar cuando termine." : !rec.modelReady && !rec.active ? "No hay un modelo de voz listo. Consulta el registro o reintenta la carga." : rec.status; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; color: win.mute }
-                BusyIndicator { running: rec.loading; visible: running; Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 30; Layout.preferredHeight: 30; palette.dark: win.blue }
+                Body { visible: !rec.loading; text: !rec.modelReady && !rec.active ? "No hay un modelo de voz listo. Consulta el registro o reintenta la carga." : rec.status; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; color: win.mute }
                 ColumnLayout {
-                    visible: !!rec.loading; Layout.fillWidth: true; spacing: 5
-                    Small { text: win.modelPreparation.text || "Preparando Whisper…"; Layout.fillWidth: true }
-                    ProgressBar {
-                        Layout.fillWidth: true; from: 0; to: 100
-                        indeterminate: typeof win.modelPreparation.percent !== "number"
-                        value: indeterminate ? 0 : win.modelPreparation.percent
-                        Accessible.name: "Progreso del archivo del modelo"
+                    visible: !!rec.loading; Layout.fillWidth: true; spacing: 9
+                    RowLayout {
+                        id: preparationRow
+                        objectName: "modelPreparationRow"
+                        Layout.fillWidth: true; spacing: 10
+                        Item { Layout.fillWidth: true; Layout.preferredWidth: 1 }
+                        Item {
+                            id: preparationSpinner
+                            objectName: "modelPreparationSpinner"
+                            visible: win.modelPreparation.phase === "downloading"
+                            Layout.preferredWidth: 30; Layout.preferredHeight: 30
+                            Layout.alignment: Qt.AlignVCenter
+                            Accessible.ignored: true
+                            property int phase: 0
+                            readonly property bool motion: dash.appearance.skyMotion !== false
+                            Repeater {
+                                model: 12
+                                delegate: Rectangle {
+                                    required property int index
+                                    objectName: "modelPreparationDot-" + index
+                                    readonly property real angle: index * Math.PI / 6 - Math.PI / 2
+                                    readonly property int age: (preparationSpinner.phase - index + 12) % 12
+                                    width: 4.5; height: width; radius: width / 2
+                                    x: (preparationSpinner.width - width) / 2 + 11.5 * Math.cos(angle)
+                                    y: (preparationSpinner.height - height) / 2 + 11.5 * Math.sin(angle)
+                                    color: win.accent
+                                    opacity: 0.22 + 0.78 * Math.pow(1 - age / 11, 2)
+                                    antialiasing: true
+                                    Behavior on opacity {
+                                        enabled: preparationSpinner.motion
+                                        NumberAnimation { duration: 85; easing.type: Easing.Linear }
+                                    }
+                                }
+                            }
+                            Timer {
+                                interval: 85; repeat: true
+                                running: preparationSpinner.visible && win.visible && win.visibility !== Window.Minimized && preparationSpinner.motion
+                                onTriggered: preparationSpinner.phase = (preparationSpinner.phase + 1) % 12
+                            }
+                        }
+                        Body {
+                            objectName: "modelPreparationTitle"
+                            text: win.preparationLabel + "…"
+                            font.pixelSize: 18; font.weight: Font.DemiBold
+                            Layout.alignment: Qt.AlignVCenter
+                            Layout.maximumWidth: Math.max(0, preparationRow.width - 70)
+                        }
+                        Item { Layout.fillWidth: true; Layout.preferredWidth: 1 }
                     }
-                    Small { visible: typeof win.modelPreparation.percent === "number"; text: visible ? win.modelPreparation.percent + " % del archivo" : ""; Layout.fillWidth: true }
+                    Body { text: "Podrás grabar cuando termine."; color: win.mute; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
+                    Body { text: win.modelPreparation.text || "Preparando Whisper…"; Layout.fillWidth: true; color: win.mute }
+                    ProgressBar {
+                        id: modelProgress
+                        objectName: "modelPreparationProgress"
+                        Layout.fillWidth: true; from: 0; to: 100
+                        implicitHeight: 10; padding: 0
+                        indeterminate: win.modelPreparation.phase !== "downloading" || typeof win.modelPreparation.percent !== "number"
+                        value: indeterminate ? 0 : win.modelPreparation.percent
+                        Accessible.name: indeterminate ? "Preparación del modelo en curso" : "Progreso del archivo del modelo"
+                        background: Rectangle { color: win.line }
+                        contentItem: Item {
+                            id: progressTrack
+                            clip: true
+                            Rectangle {
+                                objectName: "modelPreparationFill"
+                                visible: !modelProgress.indeterminate
+                                width: parent.width * modelProgress.visualPosition; height: parent.height
+                                color: win.accent
+                            }
+                            Item {
+                                id: progressGaps
+                                objectName: "modelPreparationGaps"
+                                anchors.fill: parent
+                                visible: modelProgress.indeterminate
+                                readonly property bool motion: dash.appearance.skyMotion !== false
+                                property real travel: 0.5
+                                Rectangle { anchors.fill: parent; color: win.accent }
+                                Repeater {
+                                    model: 3
+                                    delegate: Rectangle {
+                                        required property int index
+                                        objectName: "modelPreparationGap-" + index
+                                        width: Math.min(16, Math.max(4, progressGaps.width * 0.045))
+                                        height: progressGaps.height
+                                        color: win.line
+                                        // Stagger the gaps and slow them near the middle of the bar.
+                                        readonly property real t: Math.max(0, Math.min(1, (progressGaps.travel - index * 0.12) / 0.76))
+                                        readonly property real gapPosition: t + 0.12 * Math.sin(2 * Math.PI * t)
+                                        x: progressGaps.motion ? (progressGaps.width + width) * gapPosition - width
+                                                               : (progressGaps.width - width) / 2 + (index - 1) * (width + 10)
+                                    }
+                                }
+                                NumberAnimation on travel {
+                                    from: 0; to: 1; duration: 1800; loops: Animation.Infinite
+                                    running: progressGaps.visible && win.visible && win.visibility !== Window.Minimized && progressGaps.motion
+                                    onStopped: progressGaps.travel = 0.5
+                                }
+                            }
+                        }
+                    }
+                    Body { visible: !modelProgress.indeterminate; text: visible ? win.modelPreparation.percent + " % del archivo" : ""; Layout.fillWidth: true; color: win.mute }
                 }
                 JButton { text: "Reintentar carga del modelo"; visible: !rec.loading && !rec.modelReady && !rec.active && !rec.draining; enabled: !backend.busy; Layout.alignment: Qt.AlignHCenter; onClicked: backend.retryModel() }
                 RowLayout {

@@ -38,6 +38,7 @@ class PreparationTests(unittest.TestCase):
         self.download = self.enterContext(patch("huggingface_hub.hf_hub_download", side_effect=download))
         self.report = Mock()
         self.log = Mock()
+        self.sleep = self.enterContext(patch.object(models.time, "sleep"))
 
     def test_valid_cache_offline(self):
         self.assertEqual(models.prepare_model("small", self.report, self.log), str(self.directory))
@@ -59,6 +60,69 @@ class PreparationTests(unittest.TestCase):
         self.assertTrue(models.readable_file(model, len(self.files["model.bin"])))
         self.assertEqual(models.prepare_model("small", self.report, self.log), str(self.directory))
         self.download.assert_not_called()
+
+    def test_validation_uses_open_handle_not_path_stat(self):
+        target = self.directory / "config.json"
+        with patch.object(Path, "stat", return_value=SimpleNamespace(st_size=999)):
+            self.assertTrue(models.readable_file(target, len(self.files["config.json"])))
+        self.assertIn("tamaño leído: 2 bytes; esperado: 999", models.file_problem(target, 999))
+        self.assertIn("SHA-256", models.file_problem(target, 2, "0" * 64))
+
+    def test_inaccessible_file_reports_error_type(self):
+        with patch.object(Path, "open", side_effect=PermissionError(13, "private path")):
+            result = models.file_problem(self.directory / "config.json", 2)
+        self.assertIn("PermissionError", result)
+        self.assertNotIn("private path", result)
+
+    def test_first_config_check_recovers_without_forced_download(self):
+        config = self.directory / "config.json"
+        (self.directory / "model.bin").unlink()
+        original = models.file_problem
+        checked = 0
+
+        def temporary_failure(path, size=None, digest=None):
+            nonlocal checked
+            if path == config and size is not None:
+                checked += 1
+                if checked <= 2:
+                    return "PermissionError (errno=13, winerror=32)"
+            return original(path, size, digest)
+
+        with patch.object(models, "file_problem", side_effect=temporary_failure):
+            self.assertEqual(models.prepare_model("small", self.report, self.log), str(self.directory))
+        self.assertEqual(checked, 3)
+        self.assertEqual(self.download.call_count, 1)
+        self.assertEqual(self.download.call_args.kwargs["filename"], "model.bin")
+        self.assertEqual(self.sleep.call_count, 2)
+
+    def test_post_download_validation_waits_without_redownload(self):
+        (self.directory / "model.bin").unlink()
+        original = models.file_problem
+        checked = 0
+
+        def temporary_failure(path, size=None, digest=None):
+            nonlocal checked
+            if path.name == "model.bin" and self.download.called and size is not None:
+                checked += 1
+                if checked <= 2:
+                    return "PermissionError (errno=13, winerror=32)"
+            return original(path, size, digest)
+
+        with patch.object(models, "file_problem", side_effect=temporary_failure):
+            self.assertEqual(models.prepare_model("small", self.report, self.log), str(self.directory))
+        self.assertEqual(checked, 3)
+        self.assertEqual(self.download.call_count, 1)
+        self.assertEqual(self.sleep.call_count, 2)
+
+    def test_grace_period_is_bounded_and_hash_mismatch_not_ignored(self):
+        target = self.directory / "config.json"
+        with patch.object(models, "file_problem", return_value="temporary error") as check:
+            self.assertEqual(models.settled_file_problem(target, 2), "temporary error")
+        self.assertEqual(check.call_count, 5)
+        self.assertEqual(self.sleep.call_count, 4)
+        self.sleep.reset_mock()
+        self.assertEqual(models.settled_file_problem(target, 2, "0" * 64), "SHA-256 no coincide")
+        self.sleep.assert_not_called()
 
     def test_empty_model_repairs_only_model(self):
         (self.directory / "model.bin").write_bytes(b"")

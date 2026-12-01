@@ -78,16 +78,24 @@ ColumnLayout {
             border.color: options.colors.controlAccentInk; border.width: picker.visualFocus ? 2 : 0
         }
         delegate: ItemDelegate {
+            id: option
             required property int index
-            width: ListView.view ? ListView.view.width : picker.width
-            text: picker.textAt(index); highlighted: picker.highlightedIndex===index
-            contentItem: Label { text: parent.text; color: options.colors.ink; verticalAlignment: Text.AlignVCenter }
-            background: Rectangle { color: parent.highlighted || parent.hovered ? options.colors.controlPressed : "transparent"; radius: 8 }
+            width: ListView.view ? ListView.view.width : picker.width-8
+            text: picker.textAt(index); implicitHeight: 36; highlighted: picker.highlightedIndex===index
+            contentItem: Label { text: option.text; color: options.colors.ink; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+            background: Rectangle {
+                radius: 0
+                topLeftRadius: option.index === 0 ? 9 : 0
+                topRightRadius: topLeftRadius
+                bottomLeftRadius: option.index === picker.count - 1 ? 9 : 0
+                bottomRightRadius: bottomLeftRadius
+                color: option.highlighted || option.hovered ? options.colors.menuHover : option.index === picker.currentIndex ? options.colors.menuSelected : "transparent"
+            }
         }
         popup: Popup {
             y: picker.height+3; width: picker.width; padding: 4; implicitHeight: Math.min(290, menu.contentHeight+8)
             contentItem: ListView { id: menu; clip: true; model: picker.popup.visible ? picker.delegateModel : null; currentIndex: picker.highlightedIndex; ScrollIndicator.vertical: ScrollIndicator {} }
-            background: Rectangle { color: options.colors.paper; border.width: 0; radius: 13 }
+            background: Rectangle { color: options.colors.menu; border.width: 0; radius: 13 }
         }
     }
     ButtonGroup { id: weatherGroup; exclusive: true }
