@@ -16,6 +16,7 @@ class LocalTranscriber:
         self.openvino = OpenVinoWhisper(Path(data_directory) / "openvino", settings, log)
         self.active = None
         self._preparing = None
+        self._preparing_label = ""
         self.lock = Lock()
 
     @property
@@ -30,9 +31,11 @@ class LocalTranscriber:
 
     @property
     def preparation(self):
+        if self.active is not None:
+            return {"phase": "ready", "text": self.descripcion, "percent": None}
         backend = self._preparing
         value = getattr(backend, "preparation", None)
-        return value if isinstance(value, dict) else {"phase": "loading", "text": "", "percent": None}
+        return value if isinstance(value, dict) else {"phase": "loading", "text": self._preparing_label, "percent": None}
 
     def cargar(self):
         with self.lock:
@@ -41,6 +44,7 @@ class LocalTranscriber:
     def _faster_whisper(self, device):
         backend = Transcriptor({**self.settings, "dispositivo": device}, self.log)
         self._preparing = backend
+        self._preparing_label = device.upper()
         return backend
 
     def _accelerators(self, device):
@@ -87,6 +91,8 @@ class LocalTranscriber:
                 self.active = cuda
                 return
         for index, (name, backend) in enumerate(candidates):
+            self._preparing = backend
+            self._preparing_label = name
             try:
                 backend.cargar()
             except Exception as error:

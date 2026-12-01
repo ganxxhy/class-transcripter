@@ -113,12 +113,16 @@ def download_runtime(directory, log=print, opener=urllib.request.urlopen, key=No
     """Install the pinned OpenVINO wheels into directory/runtime unless they are already there."""
     directory = Path(directory)
     key = key or runtime_key()
+    runtime = directory / "runtime"
+    staging = directory / "runtime.new"
+    old = directory / "runtime.old"
+    # Recover an interrupted replacement before touching the only remaining copy.
+    if old.exists() and not runtime.exists():
+        os.replace(old, runtime)
     if runtime_installed(directory, key):
         log("Ya está: motor de OpenVINO")
         return
     wheels = wheels_for(key)
-    staging = directory / "runtime.new"
-    old = directory / "runtime.old"
     shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir(parents=True)
     try:
@@ -129,10 +133,20 @@ def download_runtime(directory, log=print, opener=urllib.request.urlopen, key=No
             (staging / wheel.filename).unlink()
         (staging / MARKER).write_text(json.dumps(_marker(key)), encoding="utf-8")
         try:
-            shutil.rmtree(old, ignore_errors=True)
-            if (directory / "runtime").exists():
-                os.replace(directory / "runtime", old)
-            os.replace(staging, directory / "runtime")
+            if old.exists():
+                shutil.rmtree(old)
+            if runtime.exists():
+                os.replace(runtime, old)
+            try:
+                os.replace(staging, runtime)
+            except OSError:
+                # Preserve the old runtime even if the restoration itself fails.
+                if old.exists() and not runtime.exists():
+                    try:
+                        os.replace(old, runtime)
+                    except OSError as recovery_error:
+                        raise RuntimeError("No se pudo restaurar el motor anterior; se conserva en runtime.old. Cierra Estudio y vuelve a intentarlo.") from recovery_error
+                raise
             shutil.rmtree(old, ignore_errors=True)
         except PermissionError:
             raise RuntimeError("No se pudo sustituir el motor de OpenVINO; cierra Estudio y vuelve a intentarlo.") from None
