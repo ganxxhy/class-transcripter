@@ -6,7 +6,7 @@ from estudio.infrastructure.summary_format import SYSTEM_PROMPT as SISTEMA, syst
 def sistema(cfg=None):
     if cfg is None:
         try:
-            from .config import cargar
+            from estudio.config.settings import cargar
             cfg = cargar()
         except Exception:
             cfg = {}

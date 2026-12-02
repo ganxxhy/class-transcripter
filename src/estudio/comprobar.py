@@ -45,7 +45,7 @@ def openvino():
     """--comprobar-openvino: import the downloaded OpenVINO runtime inside the frozen app and list its devices."""
     from pathlib import Path
     from estudio.infrastructure.openvino_runtime import probe_runtime
-    from estudio.nucleo.config import RUTA_DATOS
+    from estudio.config.settings import RUTA_DATOS
     try:
         message = f"ok openvino {probe_runtime(Path(RUTA_DATOS) / 'openvino')}"
         code = 0

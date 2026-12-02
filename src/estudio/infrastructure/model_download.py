@@ -121,7 +121,7 @@ def prepare_model(name, report, log, *, recheck=False):
     repo = MODEL_REPOSITORIES.get(name, name)
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
         raise ValueError(f"Modelo Whisper no reconocido: {name}")
-    from .model_storage import current_cache
+    from .model_cache import current_cache
     from .file_lock import try_file_lock
     root = current_cache(create=True)
     with try_file_lock(str(root / ".estudio-maintenance.lock")) as acquired:

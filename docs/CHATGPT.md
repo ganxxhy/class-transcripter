@@ -6,7 +6,7 @@ Estudio implements the [official open-source ChatGPT plan usage flow](https://de
 
 - `infrastructure/chatgpt.py`: registration, OAuth state/nonce/PKCE, signature and identity verification (PyJWT), protected local credential store, refresh and revocation, per-account model catalog and Responses SSE transport. The loopback server binds to `127.0.0.1`, uses a free port, and closes after success or a three-minute timeout.
 - `infrastructure/providers.py`: `ChatGPTProvider` uses the existing summary prompt and schema, validates the completed response and retries invalid JSON once. It does not use or fall back to `OPENAI_API_KEY`.
-- `nucleo/config.py`: the `chatgpt` provider is separate from `openai`. The model, account ID and summary-mode selection are persisted in the existing configuration; no OAuth secrets are stored there.
+- `config/settings.py`: the `chatgpt` provider is separate from `openai`. The model, account ID and summary-mode selection are persisted in the existing configuration; no OAuth secrets are stored there.
 - `desktop_qt/controller.py` and `desktop_qt/Main.qml`: native provider settings, connection, account switching, model picker, revocation and manual resume. OAuth tokens remain outside QML.
 - `desktop_qt/`: native class library, calendar, notes, searchable transcripts, task completion, statistics and local summary generation. The Claude artifact and MCP remain available; the local web host is retired.
 

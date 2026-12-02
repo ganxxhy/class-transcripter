@@ -25,12 +25,12 @@ class PackageEntryTests(unittest.TestCase):
 
     def test_import_has_no_initialization_side_effects(self):
         with tempfile.TemporaryDirectory() as home:
-            self.run_python(["-c", "import sys, estudio; assert 'estudio.nucleo.config' not in sys.modules; assert 'PySide6' not in sys.modules"], home)
+            self.run_python(["-c", "import sys, estudio; assert 'estudio.config.settings' not in sys.modules; assert 'estudio.nucleo.config' not in sys.modules; assert 'PySide6' not in sys.modules"], home)
             self.assertFalse(list(Path(home).iterdir()))
 
     def test_source_data_paths_unchanged_outside_checkout(self):
         with tempfile.TemporaryDirectory() as home:
-            code = "import json; from estudio.nucleo import config; print(json.dumps([config.RAIZ, config.RUTA_CONFIG, config.RUTA_DATOS]))"
+            code = "import json; from estudio.config import settings as config; print(json.dumps([config.RAIZ, config.RUTA_CONFIG, config.RUTA_DATOS]))"
             result = self.run_python(["-c", code], home)
             self.assertEqual(list(map(Path, json.loads(result.stdout))), [ROOT / "agente", ROOT / "agente/config.json", ROOT / "agente/datos"])
             profile = Path(home) / "isolated profile"

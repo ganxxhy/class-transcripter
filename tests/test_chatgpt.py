@@ -15,7 +15,7 @@ os.environ['AGENTE_CLASES_DATOS'] = tempfile.mkdtemp()
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from estudio.infrastructure import chatgpt
 from estudio.infrastructure.providers import ChatGPTProvider, elegir_proveedor
-from estudio.nucleo import config
+from estudio.config import settings as config
 
 
 VALID = {'titulo': 'T', 'resumen': '## Tema\nTexto', 'puntos_clave': [], 'conceptos': [],

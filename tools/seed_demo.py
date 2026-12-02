@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / 'src'))
 from estudio.domain import academics
 from estudio.infrastructure.sqlite_store import SQLiteClassRepository
 from estudio.infrastructure.storage_activation import DATABASE, MARKER
-from estudio.nucleo.config import vacia
+from estudio.config.settings import vacia
 
 SUBJECTS = [
     ('prog', 'Programación concurrente', '#2563EB', ('Monitores y exclusión mutua', 'Semáforos y sincronización', 'Productor y consumidor')),

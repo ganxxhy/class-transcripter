@@ -1,6 +1,6 @@
 """Compatibility facade for the recording engine."""
 from . import almacen, horario, resumen
-from .config import RUTA_DATOS, cargar, nombre_asignatura, resumen_en_pc
+from estudio.config.settings import RUTA_DATOS, cargar, nombre_asignatura, resumen_en_pc
 from .transcripcion import Transcriptor
 from estudio.application.recording import RecordingEngine, SR, MIN_FRAG_S, MAX_FRAG_S, SILENCIO_S, _a_16k
 from estudio.infrastructure.recording_files import write_status, open_wave

@@ -1,6 +1,6 @@
 """Composition root for desktop and MCP entry points."""
 from estudio.infrastructure.audio import SoundDeviceInput
-from estudio.nucleo.config import cargar, RUTA_DATOS
+from estudio.config.settings import cargar, RUTA_DATOS
 
 
 def build_repository():
@@ -59,7 +59,7 @@ def build_motor(log=print, repository=None, *, audio_input=None):
     from estudio.infrastructure.recording_files import write_status, open_wave
     from estudio.domain.scheduling import current_subject
     from estudio.domain.academics import subject_name
-    from estudio.nucleo.config import resumen_en_pc
+    from estudio.config.settings import resumen_en_pc
     repository = repository if repository is not None else build_repository()
     return RecordingEngine(log, transcriptor=build_transcriber(log=log),
                            repositorio=repository, audio_input=SoundDeviceInput() if audio_input is None else audio_input,
@@ -77,7 +77,7 @@ def build_recording_service():
     from estudio.infrastructure.audio_meter import MeteredAudioInput
     from estudio.infrastructure.hardware_maintenance import HardwareMaintenance
     from estudio.infrastructure.recording_files import append_recording_log
-    from estudio.nucleo.config import guardar, resumen_en_pc
+    from estudio.config.settings import guardar, resumen_en_pc
 
     return RecordingService(
         repository=build_repository(),
@@ -92,7 +92,7 @@ def build_recording_service():
 def build_summary_service():
     """Compose summary jobs using the existing config and provider adapters."""
     from estudio.application.summaries import SummaryService
-    from estudio.nucleo.config import api_key, resumen_en_pc
+    from estudio.config.settings import api_key, resumen_en_pc
     from estudio.infrastructure.providers import elegir_proveedor
     return SummaryService(load_config=cargar, get_key=api_key,
                           is_enabled=resumen_en_pc, select_provider=elegir_proveedor)

@@ -9,7 +9,8 @@ Estado de referencia: interfaz Qt nativa, paquete `src/estudio/` y separación i
 | Dominio | `src/estudio/domain/` | Registros tipados y contratos `AudioInput`, `ITranscriber`, `IAIProvider`, `IClassRepository`. |
 | Aplicación | `src/estudio/application/` | Casos de uso de clases, generación de resúmenes y motor de grabación con dependencias inyectadas. |
 | Infraestructura | `src/estudio/infrastructure/` | Captura de audio, transcripción, proveedores de IA, almacenamiento, descargas y motores de aceleración. |
-| Compatibilidad | `src/estudio/nucleo/` | Fachadas históricas y configuración todavía utilizada; horario y formato de resumen delegan en los módulos canónicos. |
+| Configuración | `src/estudio/config/` | Adaptador de ajustes y resolución de rutas de datos; pertenece a infraestructura. |
+| Compatibilidad | `src/estudio/nucleo/` | Fachadas históricas; configuración, horario y formato de resumen delegan en módulos canónicos. |
 | Escritorio | `src/estudio/desktop_qt/` | Qt Quick/QML, controladores, modelos de presentación, configurador, cielo, bandeja y ejecución de la ventana. |
 | Servicio de sesión | `src/estudio/application/recording_service.py` | Ciclo de vida de grabación, resúmenes, estado de sesión y coordinación del mantenimiento mediante contratos inyectados. |
 | Composición | `src/estudio/app.py`, `src/estudio/bootstrap.py`, `src/estudio/desktop_qt/launch.py` | Preparación del entorno, selección de modo de ejecución, construcción de servicios y arranque. |
@@ -74,11 +75,11 @@ El dominio no depende de la UI, infraestructura ni composición. La aplicación 
 | Deuda | Relaciones | Destino de la corrección |
 | --- | ---: | --- |
 | Servicio de grabación → composición, Qt, infraestructura y fachadas | 11 → 0 | Resuelto: contratos inyectados, política y mapeo en aplicación, captura medida y mantenimiento en infraestructura. |
-| Infraestructura → configuración/formato heredados | 4 → 3 | Contrato de resumen separado; pendientes las rutas y configuración. |
-| Actualización → Qt y configuración heredada | 3 | Separar operación de actualización y presentación. |
+| Infraestructura → configuración/formato heredados | 4 → 0 | Resuelto: contrato de resumen y adaptador de configuración canónicos. |
+| Actualización → Qt y configuración heredada | 3 → 2 | Configuración resuelta; pendiente separar actualización y presentación. |
 | Lanzador Linux → registro de sesión en Qt | 1 | Adaptador de sistema operativo independiente. |
 
-Los grupos de ciclos detectados son `actualizacion` ↔ `desktop_qt.update_dialog` y `infrastructure.model_download` ↔ `infrastructure.model_storage`. El análisis incluye imports diferidos y no implica que exista un fallo de inicialización en ejecución. Se registran como grupos exactos: un grupo nuevo o una excepción de ciclo ya resuelta hacen fallar el control.
+Permanece el ciclo `actualizacion` ↔ `desktop_qt.update_dialog`. El ciclo entre `infrastructure.model_download` e `infrastructure.model_storage` se ha resuelto extrayendo la propiedad y resolución de caché a `infrastructure/model_cache.py`. El análisis incluye imports diferidos y no implica que exista un fallo de inicialización en ejecución. Se registran como grupos exactos: un grupo nuevo o una excepción de ciclo ya resuelta hacen fallar el control.
 
 Las excepciones de `tools/check_architecture.py` se limitan a pares de módulos concretos y deben desaparecer cuando se resuelva su deuda. Una nueva dependencia prohibida, una excepción obsoleta o un módulo de primer nivel no clasificado hacen fallar el control. No se aceptará un aumento de excepciones para ocultar regresiones. Además, el dominio queda limitado a la biblioteca estándar y la aplicación a la biblioteca estándar y NumPy (utilizado por el motor de grabación); los SDK de infraestructura y Qt no se importan directamente desde estas capas. Las capas de presentación e integración todavía tienen accesos directos a adaptadores que se revisarán durante sus respectivas migraciones.
 
@@ -92,7 +93,8 @@ Las excepciones de `tools/check_architecture.py` se limitan a pares de módulos 
 | 26 | Paquete Python, `pyproject.toml`, metadatos/dependencias, puntos de entrada y separación de rutas. |
 | 27 | Sesión de grabación: desacoplar adaptadores, política de resúmenes y lectura de transcripción. |
 | 27a | Completar el desacoplamiento de horario, contratos de resúmenes y lógica académica existente. |
-| 28 | Infraestructura: almacenamiento, proveedores, audio, motores, descargas y sistema. |
+| 28 | Configuración canónica y separación de propiedad de caché de modelos de su descarga y mantenimiento. |
+| 28a y siguientes | Infraestructura: almacenamiento, proveedores, audio, motores, descargas y sistema. |
 | 29 | Presentación Python: responsabilidades de controladores y modelos de presentación. |
 | 30 | Presentación QML: vistas y componentes sin cambiar el diseño validado. |
 | 31 | Integraciones MCP, empaquetado y componentes nativos. |
@@ -151,3 +153,9 @@ El desacoplamiento de la sesión redujo las excepciones de 19 a 8 sin alterar lo
 - `application/summaries.py` contiene la coordinación de trabajos, errores, reintentos y ejecución en segundo plano. `bootstrap.build_summary_service()` inyecta configuración y proveedor; el motor y la sesión utilizan sus operaciones canónicas. Las fachadas de compatibilidad delegan en la misma implementación, sin duplicar reglas.
 
 Quedan siete excepciones explícitas y dos grupos de ciclos. Los modelos de presentación de estadísticas, tareas y documentos permanecen en Qt hasta la intervención correspondiente; la gestión de configuración y las rutas se resolverán en infraestructura. No se añaden funcionalidades académicas ni se modifica el almacenamiento.
+
+### Configuración y caché de modelos
+
+`config/settings.py` es el adaptador canónico de persistencia y rutas, clasificado como infraestructura. `nucleo.config` es únicamente un alias del mismo módulo, sin estado ni bloqueos duplicados. Se conservan las rutas, claves, valores predeterminados y escritura atómica existentes. La ubicación histórica de desarrollo sigue siendo `agente/` hasta su migración explícita.
+
+`infrastructure/model_cache.py` resuelve la caché privada y verifica su identificador de propietario. Tanto la descarga como el mantenimiento reutilizan este módulo; la descarga no importa el mantenimiento. Se mantienen los nombres de caché, marcadores de propiedad y restricciones de borrado.

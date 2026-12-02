@@ -11,12 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # These are existing, exact dependency edges, not permission to add more.
 # Remove entries as their dependencies are extracted. Stale entries fail CI.
 LEGACY_EDGES = {
-    ("infrastructure.json_store", "nucleo.config"): "Legacy data path",
-    ("infrastructure.model_storage", "nucleo.config"): "Legacy data path",
-    ("infrastructure.whisper", "nucleo.config"): "Legacy data path",
     ("actualizacion", "desktop_qt.update_cache"): "Update staging",
     ("actualizacion", "desktop_qt.update_dialog"): "Update UI",
-    ("actualizacion", "nucleo.config"): "Legacy configuration",
     ("linux_desktop", "desktop_qt.desktop_integration"): "Login registration",
 }
 
@@ -24,13 +20,14 @@ LEGACY_EDGES = {
 # Static cycles include lazy imports; these are known groups to dismantle.
 LEGACY_CYCLES = {
     ("actualizacion", "desktop_qt.update_dialog"),
-    ("infrastructure.model_download", "infrastructure.model_storage"),
 }
 
 
 def layer(name: str) -> str:
     """Classify current modules; update explicitly when moving the package."""
     head = name.split('.')[0]
+    if head == "config":
+        return "infrastructure"
     if head in {"domain", "application", "infrastructure"}:
         return head
     if head == "desktop_qt":

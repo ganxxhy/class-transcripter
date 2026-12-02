@@ -5,7 +5,7 @@ import os
 from estudio.infrastructure.file_lock import FileLock
 from datetime import datetime
 
-from estudio.nucleo.config import RUTA_DATOS
+from estudio.config.settings import RUTA_DATOS
 
 DIR_CLASES = os.path.join(RUTA_DATOS, "clases")
 RUTA_ESTADO = os.path.join(RUTA_DATOS, "estado.json")

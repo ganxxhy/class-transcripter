@@ -20,7 +20,7 @@ def _run(code, **env):
 def test_xdg_paths():
     with tempfile.TemporaryDirectory() as t:
         r = _run("import sys; sys.platform = 'linux'; sys.frozen = True; "
-                 "from estudio.nucleo import config; print(__import__('json').dumps([config.RAIZ, config.RUTA_CONFIG]))",
+                 "from estudio.config import settings as config; print(__import__('json').dumps([config.RAIZ, config.RUTA_CONFIG]))",
                  XDG_DATA_HOME=t + "/d", XDG_CONFIG_HOME=t + "/c")
         assert r == [t + "/d/estudio", t + "/c/estudio/config.json"]
 
@@ -28,13 +28,13 @@ def test_xdg_paths():
 def test_data_env_wins():
     with tempfile.TemporaryDirectory() as t:
         r = _run("import sys; sys.platform = 'linux'; sys.frozen = True; "
-                 "from estudio.nucleo import config; print(__import__('json').dumps([config.RAIZ, config.RUTA_CONFIG]))",
+                 "from estudio.config import settings as config; print(__import__('json').dumps([config.RAIZ, config.RUTA_CONFIG]))",
                  AGENTE_CLASES_DATOS=t)
         assert r == [t, t + "/config.json"]
 
 
 def test_source_mode_unchanged():
-    r = _run("from estudio.nucleo import config; print(__import__('json').dumps([config.RAIZ, config.RUTA_CONFIG]))")
+    r = _run("from estudio.config import settings as config; print(__import__('json').dumps([config.RAIZ, config.RUTA_CONFIG]))")
     assert r == [AGENTE, os.path.join(AGENTE, "config.json")]
 
 

@@ -6,7 +6,7 @@ from .interfaces import IAIProvider, IClassRepository
 from .proveedores import (ClaudeProvider, GeminiProvider, OpenAIProvider, ChatGPTProvider, elegir_proveedor,
                           _con_claude, _con_gemini, _con_openai, _chat_url, _sin_additional)
 from .formato_resumen import ESQUEMA, SISTEMA, sistema, extract_json, check_summary
-from .config import api_key, cargar, resumen_en_pc
+from estudio.config.settings import api_key, cargar, resumen_en_pc
 
 from estudio.application.summaries import (generate_summary, generate_safely, schedule_summary,
     pending_summaries, _formatear, DIAS)

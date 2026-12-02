@@ -26,7 +26,7 @@ def show_update(info, mode):
     from PySide6.QtWidgets import QApplication, QDialog, QLabel, QPushButton, QProgressBar, QVBoxLayout, QHBoxLayout, QPlainTextEdit, QMessageBox
     from PySide6.QtGui import QIcon
     from estudio.infrastructure.file_lock import try_file_lock
-    from estudio.nucleo import config
+    from estudio.config import settings as config
     from estudio.actualizacion import UpdateJob, VERSION
     app = QApplication.instance() or QApplication([])
     app.setApplicationName("Estudio")

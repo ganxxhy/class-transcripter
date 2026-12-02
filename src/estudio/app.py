@@ -23,7 +23,7 @@ def configure_data_dir(args):
 
 def prepare_environment(args):
     configure_data_dir(args)
-    from estudio.nucleo.config import RUTA_DATOS
+    from estudio.config.settings import RUTA_DATOS
     os.environ["HF_XET_CACHE"] = str(Path(RUTA_DATOS) / "hf-xet")
     if sys.platform.startswith("linux") and getattr(sys, "frozen", False):
         portaudio = os.path.join(sys._MEIPASS, "libportaudio.so.2")
@@ -36,7 +36,7 @@ def prepare_environment(args):
 def run_offline_model_operation(operation):
     """Headless accelerator downloads must not race desktop maintenance."""
     from estudio.infrastructure.file_lock import try_file_lock
-    from estudio.nucleo.config import RUTA_DATOS
+    from estudio.config.settings import RUTA_DATOS
     with try_file_lock(str(Path(RUTA_DATOS) / ".recording.lock")) as acquired:
         if not acquired:
             raise RuntimeError("Cierra Estudio antes de preparar modelos desde la consola.")
@@ -52,7 +52,7 @@ def main(args=None):
         if (sys.platform != "win32" or not getattr(sys, "frozen", False)
                 or os.environ.get("AGENTE_CLASES_DATOS")):
             return 2
-        from estudio.nucleo import config
+        from estudio.config import settings as config
         from estudio.infrastructure.uninstall_data import assert_standard_data_idle, purge_standard_data
         try:
             root = Path(config._documentos()) / "AgenteClases"
@@ -170,7 +170,7 @@ def main(args=None):
         return whisper_smoke()
     if "--descargar-modelo" in args:
         from estudio.bootstrap import prefetch_speech_model
-        from estudio.nucleo.config import RUTA_DATOS
+        from estudio.config.settings import RUTA_DATOS
         directory = Path(RUTA_DATOS)
         directory.mkdir(parents=True, exist_ok=True)
         with (directory / "model-download.log").open("a", encoding="utf-8") as log_file:
@@ -201,7 +201,7 @@ def main(args=None):
 def _registrar_error():
     """En el .exe no hay consola: si algo revienta, que quede escrito en error.log."""
     import traceback
-    from estudio.nucleo.config import RAIZ
+    from estudio.config.settings import RAIZ
     try:
         os.makedirs(RAIZ, exist_ok=True)
         with open(os.path.join(RAIZ, "error.log"), "a", encoding="utf-8") as f:

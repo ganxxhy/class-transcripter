@@ -102,7 +102,7 @@ class NativeEntryTests(unittest.TestCase):
                     external.assert_not_called()
 
     def test_headless_model_operation_cannot_race_desktop(self):
-        from estudio.nucleo import config
+        from estudio.config import settings as config
         with tempfile.TemporaryDirectory() as tmp, patch.object(config, 'RUTA_DATOS', tmp):
             with try_file_lock(str(Path(tmp) / '.recording.lock')) as acquired:
                 self.assertTrue(acquired)

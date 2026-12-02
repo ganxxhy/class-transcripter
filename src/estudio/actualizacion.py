@@ -20,7 +20,7 @@ import sys
 import threading
 import urllib.request
 
-from estudio.nucleo import config
+from estudio.config import settings as config
 from estudio.version import VERSION
 
 REPO = "ganxxhy/class-transcripter"

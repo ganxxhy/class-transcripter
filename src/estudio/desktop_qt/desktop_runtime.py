@@ -27,7 +27,7 @@ def available_update(*, download=False, report=lambda text: None, announce=lambd
     report(f"Estudio {version} disponible")
     if download and getattr(sys, "frozen", False) and info.get("sha256"):
         from .update_cache import stage
-        from estudio.nucleo.config import RUTA_DATOS
+        from estudio.config.settings import RUTA_DATOS
         try:
             stage(RUTA_DATOS, info, actualizacion._verificar_descarga,
                   lambda done, total: report(f"Descargando Estudio {version} · {int(100*done/total)} %"), cancelled)

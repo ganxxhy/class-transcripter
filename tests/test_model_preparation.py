@@ -17,7 +17,7 @@ class PreparationTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.cache = self.root / "owned-cache"
-        self.enterContext(patch("estudio.infrastructure.model_storage.current_cache", side_effect=lambda **kw: self.cache))
+        self.enterContext(patch("estudio.infrastructure.model_cache.current_cache", side_effect=lambda **kw: self.cache))
         self.directory = self.root / "snapshots" / ("a" * 40)
         self.directory.mkdir(parents=True)
         self.files = {"config.json": b"{}", "model.bin": b"complete model", "tokenizer.json": b"{}", "vocabulary.txt": b"hello"}
@@ -172,7 +172,7 @@ class PreparationTests(unittest.TestCase):
         self.report.assert_any_call("downloading", "model.bin (2/4)", 100)
 
     def test_cli_returns_error_and_logs_failure(self):
-        with patch("estudio.nucleo.config.RUTA_DATOS", str(self.root)), patch("estudio.bootstrap.prefetch_speech_model", side_effect=RuntimeError("network unavailable")):
+        with patch("estudio.config.settings.RUTA_DATOS", str(self.root)), patch("estudio.bootstrap.prefetch_speech_model", side_effect=RuntimeError("network unavailable")):
             self.assertEqual(app.main(["--descargar-modelo"]), 1)
         self.assertIn("network unavailable", (self.root / "model-download.log").read_text(encoding="utf-8"))
 

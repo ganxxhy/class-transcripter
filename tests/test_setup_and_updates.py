@@ -14,7 +14,7 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src'))
 from estudio.desktop_qt import setup_state, data, desktop_integration, update_cache, provider_settings, appearance, title_bar
-from estudio.nucleo import config
+from estudio.config import settings as config
 from estudio import actualizacion
 
 

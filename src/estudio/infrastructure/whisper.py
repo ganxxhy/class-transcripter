@@ -41,7 +41,7 @@ def _cpu_potente():
 
 def _preparar_dlls_cuda():
     """Expose NVIDIA libraries and return those that the native loader cannot load."""
-    from estudio.nucleo.config import RUTA_DATOS
+    from estudio.config.settings import RUTA_DATOS
     from .cuda_runtime import missing_libraries
     return missing_libraries(os.path.join(RUTA_DATOS, "cuda"))
 

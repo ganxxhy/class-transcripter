@@ -4,7 +4,7 @@ from datetime import datetime
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 from estudio.nucleo import horario  # noqa: E402
-from estudio.nucleo.config import AJUSTES_POR_DEFECTO  # noqa: E402
+from estudio.config.settings import AJUSTES_POR_DEFECTO  # noqa: E402
 
 def _c(dia, ini, fin, a):
     return {"dia": dia, "inicio": ini, "fin": fin, "asignatura": a, "aula": ""}

@@ -1,6 +1,6 @@
 """Compatibility facade for existing class service consumers."""
 from . import almacen
-from .config import RUTA_DATOS, cargar
+from estudio.config.settings import RUTA_DATOS, cargar
 from estudio.application.classes import ClassService, MAX_SEGMENTOS
 from estudio.infrastructure.status import read_status
 

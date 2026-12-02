@@ -43,7 +43,7 @@ def run(args):
     app.setApplicationName("Estudio")
     app.setOrganizationName("Estudio")
     app.setQuitOnLastWindowClosed(False)
-    from estudio.nucleo import config
+    from estudio.config import settings as config
     from estudio.infrastructure.file_lock import try_file_lock
     from estudio.desktop_qt.single_instance import ActivationRouter, ActivationServer, endpoint_name, forward_activation
     if data_dir is not None:
@@ -204,7 +204,7 @@ def migrate_sqlite():
     from PySide6.QtWidgets import QApplication, QMessageBox
     from estudio.infrastructure.storage_activation import activate_sqlite
     from estudio.infrastructure.file_lock import try_file_lock
-    from estudio.nucleo.config import RUTA_DATOS
+    from estudio.config.settings import RUTA_DATOS
     app = QApplication.instance() or QApplication([])
     with try_file_lock(os.path.join(RUTA_DATOS, ".recording.lock")) as acquired:
         if not acquired:
