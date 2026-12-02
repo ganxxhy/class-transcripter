@@ -20,8 +20,13 @@ def preview_sky(step, actual=None):
     """Use the shared Jornada palette without changing persisted appearance choices."""
     altitude, phase = SOLAR_STEPS[max(0, min(len(SOLAR_STEPS) - 1, step))]
     step = max(0, min(len(SOLAR_STEPS) - 1, step))
-    sun = {"x": .10 + step*.10, "y": .82 - .68*max(0, altitude)/90, "altitude": altitude}
-    moon = {"x": .22 + max(0, step-7)*.15, "y": .32, "altitude": 30 if step >= 7 else -20,
+    # Same visual scale as the real sky, but a deliberately illustrative
+    # day/night journey so first-run users can preview both bodies any time.
+    sun = {"x": .15 + min(step, 6)*.70/6,
+           "y": sky.decorative_height(altitude, 55), "altitude": altitude}
+    moon_altitude = -20 if step < 7 else (12 if step == 7 else 42)
+    moon = {"x": .30 + max(0, step-7)*.18,
+            "y": sky.decorative_height(moon_altitude, 55), "altitude": moon_altitude,
             "illumination": .78, "waxing": True}
     return {"weather": weather.preview_samples()["partly_cloudy"], "weatherSamples": weather.preview_samples(),
             **(actual or {}), **sky.palette(altitude), "celestial": {"sun": sun, "moon": moon},

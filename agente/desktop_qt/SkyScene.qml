@@ -54,7 +54,15 @@ Item {
                 required property int index
                 readonly property bool lunar: index===1
                 readonly property var position: (lunar ? scene.bodies.moon : scene.bodies.sun) || ({})
-                width: Math.max(32,Math.min(64,scenery.width*.07)); height: width
+                // Adapt to both full windows and the smaller settings previews.
+                readonly property real altitude: position.altitude === undefined ? -90 : position.altitude
+                readonly property real illumination: lunar ? Math.max(0,Math.min(1,position.illumination === undefined ? 1 : position.illumination)) : 1
+                readonly property real warmth: Math.max(0,Math.min(1,(24-altitude)/24))
+                readonly property color glowTint: lunar ? "#b7d1ff" : scene.mix("#fff1c5", "#ffab62", warmth)
+                width: Math.min(lunar ? 144 : 156,
+                                Math.max(28,Math.min(scenery.width*.15,scenery.height*.19)),
+                                scenery.width*.30,scenery.height*.30)
+                height: width
                 objectName: lunar ? "moonOrb" : "sunOrb"
                 // Bind to the current ephemeris directly. Animating screen
                 // coordinates also animates initial layout, resize and setup
@@ -62,41 +70,100 @@ Item {
                 // Real-time samples move only by the elapsed astronomical time.
                 x: (position.x === undefined ? .5 : position.x)*scenery.width-width/2
                 y: (position.y === undefined ? .5 : position.y)*scenery.height-height/2
-                opacity: Math.max(0,Math.min(1,((position.altitude === undefined ? -90 : position.altitude)+3)/6)) * (1-scene.cover*.86)*scene.visibilityFactor*(lunar ? .85 : .95)
+                // The actual cloud sprites still pass in front of both bodies.
+                // Attenuate less in broken cloud; retain dense cloud and fog.
+                opacity: Math.max(0,Math.min(1,(altitude+3)/6)) * (1-scene.cover*.70)*scene.visibilityFactor
+                visible: opacity > 0 && width > 0
                 Behavior on opacity { enabled: scene.moving; NumberAnimation { duration: 800 } }
-                Repeater {
-                    model: 5
-                    Rectangle {
-                        required property int index
-                        anchors.centerIn: parent; width: orb.width*(1.15+index*.25); height: width; radius: width/2
-                        color: orb.lunar ? "#cddcff" : "#ffe2a0"; opacity: .045
+                Canvas {
+                    id: halo
+                    objectName: orb.lunar ? "moonHalo" : "sunHalo"
+                    anchors.centerIn: parent
+                    width: orb.width*3.1; height: width
+                    readonly property color tint: orb.glowTint
+                    // Moonlight fades with the illuminated fraction; the halo
+                    // must not turn a new moon into a bright full moon.
+                    opacity: orb.lunar ? .85*Math.sqrt(orb.illumination) : 1
+                    onTintChanged: requestPaint()
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+                    onAvailableChanged: if (available) requestPaint()
+                    onPaint: {
+                        var c=getContext("2d"), r=width/2
+                        c.clearRect(0,0,width,height)
+                        if (r <= 0) return
+                        var g=c.createRadialGradient(r,r,0,r,r,r)
+                        g.addColorStop(0,Qt.rgba(tint.r,tint.g,tint.b,.40))
+                        g.addColorStop(.32,Qt.rgba(tint.r,tint.g,tint.b,.30))
+                        g.addColorStop(.52,Qt.rgba(tint.r,tint.g,tint.b,.13))
+                        g.addColorStop(.78,Qt.rgba(tint.r,tint.g,tint.b,.045))
+                        g.addColorStop(1,Qt.rgba(tint.r,tint.g,tint.b,0))
+                        c.fillStyle=g; c.fillRect(0,0,width,height)
                     }
                 }
                 Canvas {
                     id: disc
                     anchors.fill: parent
-                    readonly property real illumination: orb.lunar ? (orb.position.illumination === undefined ? 1 : orb.position.illumination) : 1
+                    readonly property real illumination: orb.illumination
                     readonly property bool waxing: !!orb.position.waxing
                     readonly property color shadowTint: scene.skyState.top || "#14223f"
+                    readonly property color lightTint: orb.lunar ? "#e4edff" : scene.mix("#fff7da", "#ffcf89", orb.warmth)
+                    readonly property real night: scene.nightAmount
                     onIlluminationChanged: requestPaint()
                     onWaxingChanged: requestPaint()
                     onShadowTintChanged: requestPaint()
+                    onLightTintChanged: requestPaint()
+                    onNightChanged: requestPaint()
                     onWidthChanged: requestPaint()
                     onHeightChanged: requestPaint()
+                    onAvailableChanged: if (available) requestPaint()
                     onPaint: {
                         var c=getContext("2d"), r=width/2-1, cx=width/2, cy=height/2
                         c.clearRect(0,0,width,height)
-                        c.beginPath(); c.arc(cx,cy,r,0,Math.PI*2); c.closePath()
-                        c.fillStyle=orb.lunar ? "#e4ecff" : "#fff0c4"; c.fill()
-                        if (orb.lunar && illumination < .995) {
-                            // Polygonal sampling of the illuminated lunar limb.
-                            c.fillStyle=shadowTint; c.beginPath(); c.arc(cx,cy,r,0,Math.PI*2); c.fill()
-                            c.beginPath()
-                            var side=waxing ? 1 : -1
-                            for (var i=0;i<=40;i++) { var a=-Math.PI/2+i*Math.PI/40; var px=cx+side*r*Math.cos(a); var py=cy+r*Math.sin(a); if(i===0)c.moveTo(px,py);else c.lineTo(px,py) }
-                            for (var j=40;j>=0;j--) { var b=-Math.PI/2+j*Math.PI/40; c.lineTo(cx+side*(1-2*illumination)*r*Math.cos(b),cy+r*Math.sin(b)) }
-                            c.closePath(); c.fillStyle="#e4ecff"; c.fill()
+                        if (r <= 0) return
+                        c.save()
+                        c.beginPath(); c.arc(cx,cy,r,0,Math.PI*2); c.closePath(); c.clip()
+                        if (orb.lunar) {
+                            // Restrained earthshine on the unlit side at night.
+                            c.fillStyle=scene.mix(shadowTint,"#899dbc",night*.12)
+                            c.fillRect(0,0,width,height)
+                            if (illumination > .001) {
+                                // The illuminated limb remains phase-correct;
+                                // use the same path for the light and texture.
+                                c.beginPath()
+                                var side=waxing ? 1 : -1
+                                for (var i=0;i<=48;i++) {
+                                    var a=-Math.PI/2+i*Math.PI/48
+                                    var px=cx+side*r*Math.cos(a), py=cy+r*Math.sin(a)
+                                    if(i===0)c.moveTo(px,py);else c.lineTo(px,py)
+                                }
+                                for (var j=48;j>=0;j--) {
+                                    var b=-Math.PI/2+j*Math.PI/48
+                                    c.lineTo(cx+side*(1-2*illumination)*r*Math.cos(b),cy+r*Math.sin(b))
+                                }
+                                c.closePath(); c.clip()
+                                var moonLight=c.createLinearGradient(0,0,width,height)
+                                moonLight.addColorStop(0,"#f6f9ff")
+                                moonLight.addColorStop(.55,lightTint)
+                                moonLight.addColorStop(1,"#b7c9e6")
+                                c.fillStyle=moonLight; c.fillRect(0,0,width,height)
+                                // Fixed, subtle lunar markings, never randomized
+                                // on a repaint and never drawn over the dark limb.
+                                var markings=[[-.34,-.24,.23],[.25,-.31,.16],[.09,.29,.26],[-.44,.32,.11],[.42,.09,.13]]
+                                c.fillStyle=Qt.rgba(.40,.49,.65,.11)
+                                for (var k=0;k<markings.length;k++) {
+                                    var m=markings[k]
+                                    c.beginPath(); c.arc(cx+m[0]*r,cy+m[1]*r,m[2]*r,0,Math.PI*2); c.fill()
+                                }
+                            }
+                        } else {
+                            var sunlight=c.createRadialGradient(cx-r*.24,cy-r*.28,0,cx,cy,r)
+                            sunlight.addColorStop(0,"#fffdf2")
+                            sunlight.addColorStop(.68,lightTint)
+                            sunlight.addColorStop(1,orb.glowTint)
+                            c.fillStyle=sunlight; c.fillRect(0,0,width,height)
                         }
+                        c.restore()
                     }
                 }
             }
