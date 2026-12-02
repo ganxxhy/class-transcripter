@@ -6,8 +6,8 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agente"))
-import actualizacion as a
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from estudio import actualizacion as a
 
 
 class ActualizacionTests(unittest.TestCase):

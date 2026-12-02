@@ -7,9 +7,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # Must be set before importing nucleo, so the tests never read the real config.json
 os.environ["AGENTE_CLASES_DATOS"] = tempfile.mkdtemp()
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "agente"))
-from nucleo import config, resumen  # noqa: E402
-from nucleo.config import AJUSTES_POR_DEFECTO  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
+from estudio.nucleo import config, resumen  # noqa: E402
+from estudio.nucleo.config import AJUSTES_POR_DEFECTO  # noqa: E402
 
 RESPUESTAS = []  # queued (status, body) pairs, consumed in order
 PETICIONES = []  # what the fake server received

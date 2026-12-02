@@ -128,14 +128,15 @@ Antes de grabar una clase, asegúrate de tener permiso del profesorado y de cump
 
 ## Para desarrollar
 
-- `agente/`: la aplicación (grabación, transcripción con faster-whisper, resúmenes, interfaz Qt y servidor MCP para el panel). `config.ejemplo.json` es una plantilla; tu `config.json` real nunca se sube.
+- `src/estudio/`: la aplicación y sus recursos (grabación, transcripción, resúmenes, Qt y MCP). `config.ejemplo.json` es una plantilla.
+- `agente/`: lanzadores de compatibilidad y ubicación de datos de desarrollo; tu `config.json` real nunca se sube.
 - `hub/`: el panel "Mis clases".
 - `docs/`: la web de la app (GitHub Pages), con la guía de diseño "Jornada" en `docs/DISENO.md`.
 - `packaging/`: icono, imágenes y script del instalador (Inno Setup), y `linux/install.sh` para instalar desde el código en Linux.
 - `CAMBIOS.md`: novedades de cada versión (salen en Releases y en el aviso de actualización).
 - `tests/`: pruebas (`python tests/test_horario.py`, `python tests/test_linux.py` y `python tests/test_resumen.py` y `python tests/test_chatgpt.py`).
 
-Desde el código: `pip install -r agente/requirements.txt` y `python agente/app.py`. En Linux, `bash packaging/linux/install.sh` crea el entorno y el lanzador del menú; el modelo se prepara al abrir Estudio (necesita Python 3.10–3.13, PortAudio y las bibliotecas de Qt para X11 o Wayland).
+Desde el código: `python -m pip install -e .` y `python -m estudio` (también `python agente/app.py`). En Linux, `bash packaging/linux/install.sh` crea el entorno y el lanzador del menú; el modelo se prepara al abrir Estudio (necesita Python 3.10–3.13, PortAudio y las bibliotecas de Qt para X11 o Wayland).
 
 El instalador de Windows y el AppImage los compila GitHub Actions en cada cambio (pestaña Actions). Para publicar una versión: añade su sección `## X.Y.Z` en `CAMBIOS.md`, crea la etiqueta `vX.Y.Z` y se sube sola a Releases. Las apps ya instaladas avisarán de la actualización.
 

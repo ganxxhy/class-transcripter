@@ -12,10 +12,10 @@ import unittest
 from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT/'agente'))
-from desktop_qt import setup_state, data, desktop_integration, update_cache, provider_settings, appearance, title_bar
-from nucleo import config
-import actualizacion
+sys.path.insert(0,str(ROOT/'src'))
+from estudio.desktop_qt import setup_state, data, desktop_integration, update_cache, provider_settings, appearance, title_bar
+from estudio.nucleo import config
+from estudio import actualizacion
 
 
 class SetupTests(unittest.TestCase):
@@ -131,7 +131,7 @@ class SetupTests(unittest.TestCase):
 
 class CacheTests(unittest.TestCase):
     def test_cleanup_managed_updates_only_and_respects_download_lock(self):
-        from infrastructure.file_lock import try_file_lock
+        from estudio.infrastructure.file_lock import try_file_lock
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             directory = root / "updates"
@@ -185,7 +185,7 @@ class CacheTests(unittest.TestCase):
 class WizardSourceTests(unittest.TestCase):
     def test_setup_uses_qml_and_no_dialog_lifecycle_override(self):
         import ast, re
-        root = ROOT / 'agente' / 'desktop_qt'
+        root = ROOT / 'src/estudio' / 'desktop_qt'
         source = (root / 'setup_wizard.py').read_text(encoding='utf-8')
         tree = ast.parse(source)
         controller = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'SetupController')
@@ -203,7 +203,7 @@ class WizardSourceTests(unittest.TestCase):
 
 
     def test_setup_applies_shared_card_design_and_initial_loading_placeholders(self):
-        root=ROOT/'agente'/'desktop_qt'
+        root=ROOT/'src/estudio' / 'desktop_qt'
         qml=(root/'Setup.qml').read_text(encoding='utf-8')
         for name in ('setupMicSkeleton','setupHardwareSkeleton','setupChatModelsSkeleton','setupExitConfirm'):
             self.assertIn(f'objectName: "{name}"',qml)
@@ -220,7 +220,7 @@ class WizardSourceTests(unittest.TestCase):
 
     def test_setup_shadow_assets_fade_to_transparent_edges(self):
         from PIL import Image
-        assets = ROOT / 'agente' / 'desktop_qt' / 'assets'
+        assets = ROOT / 'src/estudio' / 'desktop_qt' / 'assets'
         for theme in ('light', 'dark'):
             with Image.open(assets / f'setup-shadow-{theme}.png') as image:
                 self.assertEqual(image.size, (192, 192))
@@ -233,7 +233,7 @@ class WizardSourceTests(unittest.TestCase):
                     self.assertIsNone(alpha.crop(box).getbbox())
 
     def test_preview_and_sidebar_share_the_same_component(self):
-        qt = ROOT / 'agente' / 'desktop_qt'
+        qt = ROOT / 'src/estudio' / 'desktop_qt'
         self.assertIn('ActivityPanel {', (qt / 'Main.qml').read_text(encoding='utf-8'))
         setup = (qt / 'Setup.qml').read_text(encoding='utf-8')
         self.assertIn('ActivityPanel {', setup)
@@ -300,7 +300,7 @@ class WizardSmokeTests(unittest.TestCase):
     def test_wizard_loads_every_page_and_finishes_after_hardware_detection(self):
         from PySide6.QtCore import QObject
         from PySide6.QtTest import QTest
-        from desktop_qt.setup_wizard import SetupController, create_setup_window
+        from estudio.desktop_qt.setup_wizard import SetupController, create_setup_window
         from shiboken6 import delete
         with tempfile.TemporaryDirectory() as root:
             fake = SetupTests().fake_config(root)
@@ -399,7 +399,7 @@ class WizardSmokeTests(unittest.TestCase):
         from PySide6.QtCore import QObject, QPointF, QMetaObject, Qt
         from PySide6.QtQuick import QQuickItem
         from PySide6.QtTest import QTest
-        from desktop_qt.setup_wizard import SetupController, create_setup_window
+        from estudio.desktop_qt.setup_wizard import SetupController, create_setup_window
         from shiboken6 import delete
 
         with tempfile.TemporaryDirectory() as root:
@@ -620,7 +620,7 @@ class WizardSmokeTests(unittest.TestCase):
 
     def test_native_close_after_worker_saves_draft_without_committing(self):
         from PySide6.QtTest import QTest
-        from desktop_qt.setup_wizard import SetupController,create_setup_window
+        from estudio.desktop_qt.setup_wizard import SetupController,create_setup_window
         from shiboken6 import delete
         with tempfile.TemporaryDirectory() as root:
             fake=SetupTests().fake_config(root)

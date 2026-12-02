@@ -28,7 +28,7 @@ PYEOF
 echo "Creando el entorno virtual…"
 "$PY" -m venv .venv
 .venv/bin/pip install --quiet --upgrade pip
-.venv/bin/pip install --quiet -r agente/requirements.txt
+.venv/bin/pip install --quiet -e .
 
 echo "Creando los lanzadores del menú…"
 .venv/bin/python agente/app.py --integrar

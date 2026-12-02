@@ -49,7 +49,7 @@ def layer(name: str) -> str:
         return "composition" if name == "desktop_qt.launch" else "presentation"
     if head == "nucleo":
         return "legacy"
-    if head in {"app", "bootstrap"}:
+    if head in {"app", "bootstrap", "__main__"}:
         return "composition"
     if head == "recording_service":
         return "application"
@@ -57,7 +57,7 @@ def layer(name: str) -> str:
         return "infrastructure"
     if head in {"mcp_servidor", "registrar_mcp"}:
         return "integration"
-    if head in {"device_choices", "acceleration_advice", "version", "tema"}:
+    if head in {"device_choices", "acceleration_advice", "version", "tema", "paths"}:
         return "shared"
     if head == "comprobar":
         return "diagnostics"
@@ -67,6 +67,7 @@ def layer(name: str) -> str:
 def scan_imports(root: Path):
     """Return modules and static local import sites, including lazy imports."""
     modules = {}
+    qualified = root.name == "estudio"
     paths = []
     for folder, dirs, files in os.walk(root):
         dirs[:] = [name for name in dirs if not name.startswith(".") and name not in
@@ -87,18 +88,30 @@ def scan_imports(root: Path):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))):
             if isinstance(node, ast.Import):
                 targets = [alias.name for alias in node.names]
+                if qualified and any(target.split(".")[0] in modules for target in targets):
+                    raise ValueError(f"Unqualified local import: {source}:{node.lineno}")
             elif isinstance(node, ast.ImportFrom):
                 base = node.module or ""
+                if qualified and not node.level:
+                    if base.split(".")[0] in modules:
+                        raise ValueError(f"Unqualified local import: {source}:{node.lineno}")
+                    if base == "estudio":
+                        base = ""
+                    elif base.startswith("estudio."):
+                        base = base.removeprefix("estudio.")
                 if node.level:
                     parts = package.split(".") if package else []
-                    if node.level > len(parts):
+                    if node.level > len(parts) + int(qualified):
                         raise ValueError(f"Invalid relative import: {source}:{node.lineno}")
-                    base = ".".join(parts[:len(parts) - node.level + 1] + ([base] if base else []))
-                targets = [f"{base}.{alias.name}" if f"{base}.{alias.name}" in modules else base
+                    base = ".".join(parts[:max(0, len(parts) - node.level + 1)] + ([base] if base else []))
+                targets = [(f"{base}.{alias.name}" if base else alias.name)
+                           if (f"{base}.{alias.name}" if base else alias.name) in modules else base
                            for alias in node.names]
             else:
                 continue
             for target in targets:
+                if qualified and target.startswith("estudio."):
+                    target = target.removeprefix("estudio.")
                 original = target
                 # Imported attributes are not modules; retain the longest known prefix.
                 while target and target not in modules:
@@ -172,7 +185,7 @@ def cycles(modules, edges):
 
 
 def main():
-    modules, edges, unexpected, stale, unknown = audit(ROOT / "agente")
+    modules, edges, unexpected, stale, unknown = audit(ROOT / "src/estudio")
     print(f"Architecture: {len(modules)} modules, {len(edges)} local dependency edges")
     for edge, reason in sorted(LEGACY_EDGES.items()):
         if edge in edges:
@@ -186,7 +199,7 @@ def main():
         print("New static cycle: " + ", ".join(group), file=sys.stderr)
     for group in sorted(stale_cycles):
         print("Remove resolved cycle baseline: " + ", ".join(group), file=sys.stderr)
-    _, _, external = scan_imports(ROOT / "agente")
+    _, _, external = scan_imports(ROOT / "src/estudio")
     bad_external = external_violations(external)
     for source, target in sorted(bad_external):
         print(f"Forbidden external import: {source} -> {target} (lines {external[source, target]})", file=sys.stderr)

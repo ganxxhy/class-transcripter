@@ -6,9 +6,9 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agente"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from infrastructure.gpu_detection import detect_gpu_vendors
+from estudio.infrastructure.gpu_detection import detect_gpu_vendors
 
 
 def fake_drm(root, entries):

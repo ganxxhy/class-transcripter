@@ -8,10 +8,10 @@ from unittest.mock import patch
 
 DATA = tempfile.TemporaryDirectory()
 os.environ["AGENTE_CLASES_DATOS"] = DATA.name
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agente"))
-from nucleo import config
-from bootstrap import build_repository, build_class_service
-from desktop_qt import data
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from estudio.nucleo import config
+from estudio.bootstrap import build_repository, build_class_service
+from estudio.desktop_qt import data
 
 
 class LocalPanelTests(unittest.TestCase):
@@ -57,7 +57,7 @@ class LocalPanelTests(unittest.TestCase):
         self.assertFalse(any(c["id"] == self.cid for c in self.repo.listar()))
 
     def test_native_guard_rejects_open_and_processing_classes(self):
-        from recording_service import RecordingService
+        from estudio.recording_service import RecordingService
         service = RecordingService.__new__(RecordingService)
         service.repository = self.repo
         self.repo.actualizar(self.cid, en_curso=True)
@@ -70,10 +70,10 @@ class LocalPanelTests(unittest.TestCase):
         self.assertEqual(service.require_idle_class(self.cid)["id"], self.cid)
 
     def test_manual_summary_uses_existing_provider_when_auto_disabled(self):
-        from recording_service import RecordingService
+        from estudio.recording_service import RecordingService
         service = RecordingService.__new__(RecordingService)
         service.repository = self.repo
-        with patch("recording_service.resumen.generar_seguro", return_value=True) as generate:
+        with patch("estudio.recording_service.resumen.generar_seguro", return_value=True) as generate:
             service.generate_manual_summary(self.cid)
             generate.assert_called_once_with(self.cid, service.log, repositorio=self.repo, retry_completed=True)
 

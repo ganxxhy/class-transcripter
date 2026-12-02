@@ -7,11 +7,11 @@ import random
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'agente'))
-from desktop_qt import data
-from infrastructure.sqlite_store import SQLiteClassRepository
-from infrastructure.storage_activation import DATABASE, MARKER
-from nucleo.config import vacia
+sys.path.insert(0, str(ROOT / 'src'))
+from estudio.desktop_qt import data
+from estudio.infrastructure.sqlite_store import SQLiteClassRepository
+from estudio.infrastructure.storage_activation import DATABASE, MARKER
+from estudio.nucleo.config import vacia
 
 SUBJECTS = [
     ('prog', 'Programación concurrente', '#2563EB', ('Monitores y exclusión mutua', 'Semáforos y sincronización', 'Productor y consumidor')),

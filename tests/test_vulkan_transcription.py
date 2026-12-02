@@ -8,18 +8,18 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agente"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from infrastructure.transcription import LocalTranscriber
-from infrastructure.vulkan_whisper import VulkanWhisper, read_segments, resolve_worker
+from estudio.infrastructure.transcription import LocalTranscriber
+from estudio.infrastructure.vulkan_whisper import VulkanWhisper, read_segments, resolve_worker
 
 
 class VulkanSelectionTests(unittest.TestCase):
     def setUp(self):
         directory = self.enterContext(TemporaryDirectory())
         self.log = Mock()
-        self.make_legacy = self.enterContext(patch("infrastructure.transcription.Transcriptor"))
-        self.cuda = self.enterContext(patch("infrastructure.transcription.cuda_available", return_value=False))
+        self.make_legacy = self.enterContext(patch("estudio.infrastructure.transcription.Transcriptor"))
+        self.cuda = self.enterContext(patch("estudio.infrastructure.transcription.cuda_available", return_value=False))
         self.backend = LocalTranscriber({}, directory, self.log)
         self.backend.vulkan = Mock()
         self.backend.openvino = Mock()
@@ -101,7 +101,7 @@ class VulkanSelectionTests(unittest.TestCase):
         self.legacy.transcribir.return_value = [{"ini": 0.0, "fin": 1.0, "texto": "Hola"}]
         self.backend.vulkan.transcribir.side_effect = RuntimeError("device lost")
         self.legacy.descripcion = "cpu"
-        with patch("infrastructure.transcription.perf_counter", side_effect=[0, 100, 101]):
+        with patch("estudio.infrastructure.transcription.perf_counter", side_effect=[0, 100, 101]):
             self.backend.transcribir(self.audio, 0)
         self.assertIn("1.00×", self.log.call_args_list[-1].args[0])
 
@@ -134,7 +134,7 @@ class VulkanSelectionTests(unittest.TestCase):
 
 class TranscriberContractTests(unittest.TestCase):
     def test_transcribers_expose_ui_contract(self):
-        from infrastructure.whisper import Transcriptor
+        from estudio.infrastructure.whisper import Transcriptor
         with TemporaryDirectory() as directory:
             backends = [LocalTranscriber({}, directory), Transcriptor({})]
         for backend in backends:
@@ -147,8 +147,8 @@ class TranscriberContractTests(unittest.TestCase):
 
 class PrefetchTests(unittest.TestCase):
     def test_prefetch_maps_vulkan_to_legacy_auto(self):
-        from bootstrap import prefetch_speech_model
-        with patch("infrastructure.whisper.Transcriptor") as legacy:
+        from estudio.bootstrap import prefetch_speech_model
+        with patch("estudio.infrastructure.whisper.Transcriptor") as legacy:
             prefetch_speech_model({"dispositivo": "vulkan"})
             legacy.assert_called_once_with({"dispositivo": "auto"}, print)
             legacy.return_value.cargar.assert_called_once_with()
@@ -160,7 +160,7 @@ class PrefetchTests(unittest.TestCase):
 class VulkanProtocolTests(unittest.TestCase):
     def setUp(self):
         # Tiny fixture files stand in for the pinned model sizes in protocol tests.
-        self.enterContext(patch("infrastructure.vulkan_models.VULKAN_MODELS", (
+        self.enterContext(patch("estudio.infrastructure.vulkan_models.VULKAN_MODELS", (
             ("ggml-large-v3-turbo.bin", "", 1, ""), ("ggml-silero-v6.2.0.bin", "", 1, ""))))
 
     def test_bundled_worker_and_models_have_independent_directories(self):
@@ -174,16 +174,16 @@ class VulkanProtocolTests(unittest.TestCase):
             bundled.touch()
             self.assertEqual(resolve_worker(data, frozen=True, executable=install / "Estudio.exe", platform="win32"), bundled.resolve())
             self.assertEqual(resolve_worker(data, frozen=False, platform="win32"), data.resolve() / bundled.name)
-            with patch("infrastructure.vulkan_whisper.resolve_worker", return_value=bundled.resolve()):
+            with patch("estudio.infrastructure.vulkan_whisper.resolve_worker", return_value=bundled.resolve()):
                 adapter = VulkanWhisper(data, {}, Mock())
                 adapter.model.write_bytes(b"m")
                 adapter.vad_model.write_bytes(b"v")
                 self.assertEqual(adapter.model_resources(), (True, True))
-                with patch("infrastructure.vulkan_whisper.subprocess.run", return_value=Mock(returncode=0, stdout=b"GPU Radeon\n")):
+                with patch("estudio.infrastructure.vulkan_whisper.subprocess.run", return_value=Mock(returncode=0, stdout=b"GPU Radeon\n")):
                     self.assertEqual(adapter.hardware_probe(), ("Radeon", ""))
-                with patch("infrastructure.vulkan_whisper.subprocess.run", return_value=Mock(returncode=1, stdout=b"ERROR no gpu\n")):
+                with patch("estudio.infrastructure.vulkan_whisper.subprocess.run", return_value=Mock(returncode=1, stdout=b"ERROR no gpu\n")):
                     self.assertTrue(adapter.hardware_probe()[1])
-                with patch("infrastructure.vulkan_whisper.subprocess.run", side_effect=OSError("missing loader")):
+                with patch("estudio.infrastructure.vulkan_whisper.subprocess.run", side_effect=OSError("missing loader")):
                     self.assertTrue(adapter.hardware_probe()[1])
                 adapter.model.write_bytes(b"")
                 self.assertEqual(adapter.model_resources(), (False, True))
@@ -202,7 +202,7 @@ class VulkanProtocolTests(unittest.TestCase):
             adapter = VulkanWhisper(directory, {}, Mock())
             adapter.worker.touch()
             adapter.model.write_bytes(b"m")
-            with patch("infrastructure.vulkan_whisper.subprocess.Popen") as launch:
+            with patch("estudio.infrastructure.vulkan_whisper.subprocess.Popen") as launch:
                 with self.assertRaisesRegex(RuntimeError, "detección de voz"):
                     adapter.cargar()
             launch.assert_not_called()
@@ -218,7 +218,7 @@ class VulkanProtocolTests(unittest.TestCase):
             process = Mock()
             process.stdin.write.side_effect = written.write
             process.stdout = BytesIO(b"READY 2 Fake GPU\nSEGMENTS 0\n")
-            with patch("infrastructure.vulkan_whisper.subprocess.Popen", return_value=process):
+            with patch("estudio.infrastructure.vulkan_whisper.subprocess.Popen", return_value=process):
                 adapter.cargar()
         sent = written.getvalue()
         self.assertTrue(sent.startswith(str(adapter.model).encode("utf-8") + b"\n"))

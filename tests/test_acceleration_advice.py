@@ -3,9 +3,9 @@ from pathlib import Path
 import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agente"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from acceleration_advice import AccelerationStatus, acceleration_advice, install_done_text, vulkan_advice
+from estudio.acceleration_advice import AccelerationStatus, acceleration_advice, install_done_text, vulkan_advice
 
 
 def status(vendors, ready=False, vulkan=False, pack=True, running=False):
@@ -87,17 +87,17 @@ class AdviceTests(unittest.TestCase):
     def test_failure_checking_nvidia_does_not_hide_amd_or_intel(self):
         from tempfile import TemporaryDirectory
         from unittest.mock import Mock, patch
-        from recording_service import RecordingService
+        from estudio.recording_service import RecordingService
         service = RecordingService.__new__(RecordingService)
         service.log = Mock()
         service.cuda_status = Mock(side_effect=RuntimeError("DLL failure"))
         cfg = {"ajustes": {"modelo_whisper": "small", "dispositivo": "cpu"}}
         vendors = ["amd", "intel", "nvidia"]
-        with TemporaryDirectory() as tmp, patch("recording_service.RUTA_DATOS", tmp), \
-                patch("recording_service.cargar", return_value=cfg), \
-                patch("infrastructure.gpu_detection.detect_gpu_vendors", return_value=vendors), \
-                patch("recording_service.acceleration_status", return_value=status(vendors)), \
-                patch("infrastructure.vulkan_whisper.VulkanWhisper") as engine:
+        with TemporaryDirectory() as tmp, patch("estudio.recording_service.RUTA_DATOS", tmp), \
+                patch("estudio.recording_service.cargar", return_value=cfg), \
+                patch("estudio.infrastructure.gpu_detection.detect_gpu_vendors", return_value=vendors), \
+                patch("estudio.recording_service.acceleration_status", return_value=status(vendors)), \
+                patch("estudio.infrastructure.vulkan_whisper.VulkanWhisper") as engine:
             engine.return_value.directory = Path(tmp)
             engine.return_value.model_resources.return_value = (False, False)
             engine.return_value.installed.return_value = True

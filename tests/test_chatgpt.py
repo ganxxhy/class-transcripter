@@ -12,10 +12,10 @@ from urllib import parse, request
 from unittest.mock import patch
 
 os.environ['AGENTE_CLASES_DATOS'] = tempfile.mkdtemp()
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'agente'))
-from infrastructure import chatgpt
-from infrastructure.providers import ChatGPTProvider, elegir_proveedor
-from nucleo import config
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+from estudio.infrastructure import chatgpt
+from estudio.infrastructure.providers import ChatGPTProvider, elegir_proveedor
+from estudio.nucleo import config
 
 
 VALID = {'titulo': 'T', 'resumen': '## Tema\nTexto', 'puntos_clave': [], 'conceptos': [],

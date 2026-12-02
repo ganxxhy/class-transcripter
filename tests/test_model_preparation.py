@@ -8,16 +8,16 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agente"))
-from infrastructure import model_download as models
-import app
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from estudio.infrastructure import model_download as models
+from estudio import app
 
 
 class PreparationTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.cache = self.root / "owned-cache"
-        self.enterContext(patch("infrastructure.model_storage.current_cache", side_effect=lambda **kw: self.cache))
+        self.enterContext(patch("estudio.infrastructure.model_storage.current_cache", side_effect=lambda **kw: self.cache))
         self.directory = self.root / "snapshots" / ("a" * 40)
         self.directory.mkdir(parents=True)
         self.files = {"config.json": b"{}", "model.bin": b"complete model", "tokenizer.json": b"{}", "vocabulary.txt": b"hello"}
@@ -172,14 +172,14 @@ class PreparationTests(unittest.TestCase):
         self.report.assert_any_call("downloading", "model.bin (2/4)", 100)
 
     def test_cli_returns_error_and_logs_failure(self):
-        with patch("nucleo.config.RUTA_DATOS", str(self.root)), patch("bootstrap.prefetch_speech_model", side_effect=RuntimeError("network unavailable")):
+        with patch("estudio.nucleo.config.RUTA_DATOS", str(self.root)), patch("estudio.bootstrap.prefetch_speech_model", side_effect=RuntimeError("network unavailable")):
             self.assertEqual(app.main(["--descargar-modelo"]), 1)
         self.assertIn("network unavailable", (self.root / "model-download.log").read_text(encoding="utf-8"))
 
 
 class PrivateStorageTests(unittest.TestCase):
     def setUp(self):
-        from infrastructure import model_storage
+        from estudio.infrastructure import model_storage
         self.storage = model_storage
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.data = self.root / "app-data"
@@ -304,7 +304,7 @@ class PrivateStorageTests(unittest.TestCase):
         self.assertTrue(all(p.exists() for p in (live, ambiguous, hardlinked)))
 
     def test_accelerator_cleanup_protects_configured_and_running_engines(self):
-        from infrastructure import vulkan_models, openvino_models
+        from estudio.infrastructure import vulkan_models, openvino_models
         vulkan = self.data / "vulkan"
         vulkan.mkdir(parents=True)
         model = vulkan / vulkan_models.TURBO

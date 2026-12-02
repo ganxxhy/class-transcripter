@@ -11,9 +11,9 @@ import zipfile
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agente"))
-from infrastructure import cuda_runtime as cuda
-from infrastructure.transcription import LocalTranscriber
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from estudio.infrastructure import cuda_runtime as cuda
+from estudio.infrastructure.transcription import LocalTranscriber
 
 
 class CudaRuntimeTests(unittest.TestCase):
@@ -66,7 +66,7 @@ class CudaRuntimeTests(unittest.TestCase):
         probe.assert_not_called()
 
     def test_explicit_cuda_startup_falls_back_to_cpu(self):
-        with tempfile.TemporaryDirectory() as tmp, patch("infrastructure.transcription.Transcriptor") as factory:
+        with tempfile.TemporaryDirectory() as tmp, patch("estudio.infrastructure.transcription.Transcriptor") as factory:
             gpu, cpu = Mock(), Mock()
             gpu.cargar.side_effect = RuntimeError("missing cublas")
             factory.side_effect = [gpu, cpu]
@@ -76,7 +76,7 @@ class CudaRuntimeTests(unittest.TestCase):
             self.assertEqual(factory.call_args.args[0]["dispositivo"], "cpu")
 
     def test_cuda_inference_failure_keeps_cpu(self):
-        with tempfile.TemporaryDirectory() as tmp, patch("infrastructure.transcription.Transcriptor") as factory:
+        with tempfile.TemporaryDirectory() as tmp, patch("estudio.infrastructure.transcription.Transcriptor") as factory:
             gpu, cpu = Mock(device="cuda"), Mock(device="cpu")
             gpu.transcribir.side_effect = RuntimeError("device lost")
             cpu.transcribir.return_value = [{"texto": "ok"}]

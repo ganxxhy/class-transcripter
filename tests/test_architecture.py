@@ -15,13 +15,13 @@ import run_tests
 
 class ArchitectureTests(unittest.TestCase):
     def test_existing_debt_is_exact_and_no_new_forbidden_edges(self):
-        modules, edges, unexpected, stale, unknown = architecture.audit(ROOT / 'agente')
+        modules, edges, unexpected, stale, unknown = architecture.audit(ROOT / 'src/estudio')
         self.assertGreater(len(modules), 1)
         self.assertFalse(unexpected, sorted(unexpected))
         self.assertFalse(stale, sorted(stale))
         self.assertFalse(unknown, sorted(unknown))
         self.assertEqual(set(architecture.cycles(modules, edges)), architecture.LEGACY_CYCLES)
-        _, _, external = architecture.scan_imports(ROOT / 'agente')
+        _, _, external = architecture.scan_imports(ROOT / 'src/estudio')
         self.assertFalse(architecture.external_violations(external))
 
     def test_absolute_relative_and_lazy_imports(self):
@@ -50,6 +50,23 @@ class ArchitectureTests(unittest.TestCase):
             self.assertEqual(edges['application.service', 'infrastructure.adapter'], [2, 4])
             self.assertEqual(unexpected, {('application.service', 'infrastructure.adapter')})
             self.assertFalse(stale or unknown)
+
+    def test_qualified_package_imports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'estudio'
+            for name, code in {
+                '__init__.py': '', 'domain/__init__.py': '', 'domain/models.py': '',
+                'application/__init__.py': '',
+                'application/service.py': 'from estudio.domain import models\nfrom ..domain import models\n',
+            }.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(code, encoding='utf-8')
+            _, edges = architecture.local_imports(root)
+            self.assertEqual(edges['application.service', 'domain.models'], [1, 2])
+            (root / 'application/service.py').write_text('from domain import models\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'Unqualified local import'):
+                architecture.local_imports(root)
 
     def test_exact_exception_cannot_cover_new_edge(self):
         with tempfile.TemporaryDirectory() as tmp:

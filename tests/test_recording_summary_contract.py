@@ -4,10 +4,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agente"))
-import bootstrap
-from nucleo import config, resumen
-from desktop_qt import summary_policy
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from estudio import bootstrap
+from estudio.nucleo import config, resumen
+from estudio.desktop_qt import summary_policy
 
 
 class RecordingSummaryContractTests(unittest.TestCase):

@@ -6,12 +6,12 @@ import unittest
 from unittest.mock import patch
 
 os.environ["AGENTE_CLASES_DATOS"] = tempfile.mkdtemp()
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "agente"))
-from nucleo import resumen, motor
-from nucleo.servicio_clases import ServicioClases
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
+from estudio.nucleo import resumen, motor
+from estudio.nucleo.servicio_clases import ServicioClases
 from copy import deepcopy
 import subprocess
-from nucleo import almacen
+from estudio.nucleo import almacen
 
 
 class RepositorioFalso:
@@ -69,7 +69,7 @@ class ContratosTest(unittest.TestCase):
     def setUp(self):
         # The legacy module stores its paths at import time. Isolate these
         # contracts even when another suite has activated SQLite in its profile.
-        from infrastructure.file_lock import FileLock
+        from estudio.infrastructure.file_lock import FileLock
         root = self.enterContext(tempfile.TemporaryDirectory())
         data = os.path.join(root, "datos")
         self.enterContext(patch.multiple(almacen, RUTA_DATOS=data,
@@ -121,7 +121,7 @@ class ContratosTest(unittest.TestCase):
     def test_application_import_boundaries(self):
         import ast
         from pathlib import Path
-        root = Path(__file__).resolve().parents[1] / "agente"
+        root = Path(__file__).resolve().parents[1] / "src/estudio"
         for layer in ("domain", "application"):
             for path in (root / layer).rglob("*.py"):
                 for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
@@ -132,7 +132,7 @@ class ContratosTest(unittest.TestCase):
                         forbidden = ("infrastructure", "nucleo", "bootstrap", "app")
                         if layer == "domain":
                             forbidden += ("application",)
-                        self.assertNotIn(name.split(".")[0], forbidden, str(path))
+                        self.assertNotIn(name.removeprefix("estudio.").split(".")[0], forbidden, str(path))
 
     def test_audio_adapter(self):
         class FakeAudio:
@@ -148,8 +148,8 @@ class ContratosTest(unittest.TestCase):
 
     def test_cross_process_storage(self):
         cid = almacen.crear_clase("test", "Test", "manual")
-        source = ("import sys; sys.path.insert(0, 'agente'); "
-                  "from nucleo import almacen; "
+        source = ("import sys; sys.path.insert(0, 'src'); "
+                  "from estudio.nucleo import almacen; "
                   "cid=sys.argv[1]; "
                   "[(almacen.anadir_segmentos(cid, [{'ini': i, 'fin': i+1, 'texto': 'test'}])) "
                   "for i in range(20)]")
@@ -219,12 +219,12 @@ class ContratosTest(unittest.TestCase):
     def test_preload_failure_is_visible(self):
         engine = motor.Motor(log=lambda _: None, transcriptor=TranscriptorFalso(), repositorio=RepositorioFalso())
         with patch.object(engine.transcriptor, "cargar", side_effect=RuntimeError("401")), \
-             patch("application.recording.threading.Thread") as thread:
+             patch("estudio.application.recording.threading.Thread") as thread:
             engine.precargar()
             thread.call_args.kwargs["target"]()
         self.assertTrue(engine.model_load_failed)
         self.assertFalse(engine.cargando_modelo)
-        with patch("application.recording.threading.Thread") as thread:
+        with patch("estudio.application.recording.threading.Thread") as thread:
             engine.precargar()
             thread.call_args.kwargs["target"]()
         self.assertFalse(engine.model_load_failed)

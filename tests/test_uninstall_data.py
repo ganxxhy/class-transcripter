@@ -8,11 +8,11 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'agente'))
-from infrastructure.file_lock import try_file_lock
-from infrastructure.model_storage import private_cache
-from infrastructure.uninstall_data import assert_standard_data_idle, purge_standard_data
-import app
+sys.path.insert(0, str(ROOT / 'src'))
+from estudio.infrastructure.file_lock import try_file_lock
+from estudio.infrastructure.model_storage import private_cache
+from estudio.infrastructure.uninstall_data import assert_standard_data_idle, purge_standard_data
+from estudio import app
 
 
 class UninstallTests(unittest.TestCase):

@@ -10,12 +10,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'agente'))
-import app
-from desktop_qt.launch import requested_page, activation_request
-from desktop_qt.single_instance import ActivationRouter, endpoint_name
-from infrastructure.file_lock import try_file_lock
-from desktop_qt import desktop_integration
+sys.path.insert(0, str(ROOT / 'src'))
+from estudio import app
+from estudio.desktop_qt.launch import requested_page, activation_request
+from estudio.desktop_qt.single_instance import ActivationRouter, endpoint_name
+from estudio.infrastructure.file_lock import try_file_lock
+from estudio.desktop_qt import desktop_integration
 
 
 class NativeEntryTests(unittest.TestCase):
@@ -65,7 +65,7 @@ class NativeEntryTests(unittest.TestCase):
 
     def test_mcp_registration_is_opt_in_and_preserves_other_servers(self):
         import json
-        import registrar_mcp
+        from estudio import registrar_mcp
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'claude_desktop_config.json'
             original = {'mcpServers': {'other': {'command': 'keep'}}, 'preferences': {'keep': True}}
@@ -85,15 +85,15 @@ class NativeEntryTests(unittest.TestCase):
     def test_installer_and_first_run_never_register_mcp(self):
         installer = (ROOT / 'packaging/instalador.iss').read_text(encoding='utf-8')
         linux = (ROOT / 'packaging/linux/install.sh').read_text(encoding='utf-8')
-        launcher = (ROOT / 'agente/desktop_qt/launch.py').read_text(encoding='utf-8')
+        launcher = (ROOT / 'src/estudio/desktop_qt/launch.py').read_text(encoding='utf-8')
         self.assertNotIn('--registrar-mcp', installer)
         self.assertNotIn('--registrar-mcp', linux)
         self.assertNotIn('registrar_mcp.registrar', launcher)
         self.assertIn('--quitar-mcp', installer)
 
     def test_isolated_cli_cannot_modify_external_registrations(self):
-        import registrar_mcp
-        import linux_desktop
+        from estudio import registrar_mcp
+        from estudio import linux_desktop
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {'AGENTE_CLASES_DATOS': tmp}):
             with patch.object(registrar_mcp, 'registrar') as mcp, patch.object(linux_desktop, 'install') as install, patch.object(linux_desktop, 'uninstall') as uninstall, patch.object(desktop_integration.LoginRegistration, 'set') as login:
                 for flag in ('--registrar-mcp', '--quitar-mcp', '--integrar', '--quitar-integracion', '--quitar-inicio'):
@@ -102,7 +102,7 @@ class NativeEntryTests(unittest.TestCase):
                     external.assert_not_called()
 
     def test_headless_model_operation_cannot_race_desktop(self):
-        from nucleo import config
+        from estudio.nucleo import config
         with tempfile.TemporaryDirectory() as tmp, patch.object(config, 'RUTA_DATOS', tmp):
             with try_file_lock(str(Path(tmp) / '.recording.lock')) as acquired:
                 self.assertTrue(acquired)
@@ -141,7 +141,7 @@ class NativeEntryTests(unittest.TestCase):
 
     def test_packaging_contract(self):
         workflow = (ROOT / '.github/workflows/compilar.yml').read_text(encoding='utf-8')
-        for path in ('agente/desktop_qt/Main.qml', 'agente/desktop_qt/Setup.qml', 'agente/desktop_qt/ActivityPanel.qml', 'agente/desktop_qt/SkyScene.qml', 'agente/desktop_qt/SkyPreferences.qml', 'agente/desktop_qt/Chevron.qml', 'agente/desktop_qt/icons', 'agente/desktop_qt/assets', 'agente/fonts'):
+        for path in ('src/estudio/desktop_qt/Main.qml', 'src/estudio/desktop_qt/Setup.qml', 'src/estudio/desktop_qt/ActivityPanel.qml', 'src/estudio/desktop_qt/SkyScene.qml', 'src/estudio/desktop_qt/SkyPreferences.qml', 'src/estudio/desktop_qt/Chevron.qml', 'src/estudio/desktop_qt/icons', 'src/estudio/desktop_qt/assets', 'src/estudio/fonts'):
             self.assertEqual(workflow.count(path), 2)
         self.assertEqual(workflow.count('--smoke-qt'), 3)
         self.assertEqual(workflow.count('python packaging/build_manifest.py \"'), 2)
@@ -156,13 +156,13 @@ class NativeEntryTests(unittest.TestCase):
         self.assertNotIn('pywebview', workflow)
         self.assertNotIn('recortar.sh', workflow)
         for obsolete in ('asistente', 'ventana_web.py', 'recording_bridge.py', 'recording_session.py', 'recording_window.py', 'qt_app.py'):
-            self.assertFalse((ROOT / 'agente' / obsolete).exists(), obsolete)
+            self.assertFalse((ROOT / 'agente' / obsolete).exists() or (ROOT / 'src/estudio' / obsolete).exists(), obsolete)
 
 
 class SingleInstanceTests(unittest.TestCase):
     def test_socket_timeout_uses_python_callback(self):
         import ast
-        source = ROOT / 'agente/desktop_qt/single_instance.py'
+        source = ROOT / 'src/estudio/desktop_qt/single_instance.py'
         tree = ast.parse(source.read_text(encoding='utf-8'))
         incoming = next(node for node in ast.walk(tree)
                         if isinstance(node, ast.FunctionDef) and node.name == '_incoming')
@@ -227,13 +227,13 @@ class SingleInstanceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             lock = Path(tmp) / 'data' / '.recording.lock'
             script = (
-                'import sys,time; from infrastructure.file_lock import try_file_lock\n'
+                'import sys,time; from estudio.infrastructure.file_lock import try_file_lock\n'
                 'with try_file_lock(sys.argv[1]) as acquired:\n'
                 ' print(acquired, flush=True)\n'
                 ' time.sleep(60)\n'
             )
             process = subprocess.Popen([sys.executable, '-c', script, str(lock)],
-                                       cwd=ROOT / 'agente', stdout=subprocess.PIPE, text=True)
+                                       cwd=ROOT / 'src', stdout=subprocess.PIPE, text=True)
             try:
                 self.assertEqual(process.stdout.readline().strip(), 'True')
                 with try_file_lock(lock) as acquired:
@@ -260,8 +260,8 @@ from pathlib import Path
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QWindow
 from types import SimpleNamespace
-from desktop_qt import launch, single_instance
-from desktop_qt.desktop_runtime import DesktopRuntime
+from estudio.desktop_qt import launch, single_instance
+from estudio.desktop_qt.desktop_runtime import DesktopRuntime
 root = Path(sys.argv[1]); args = sys.argv[2:]
 os.environ['AGENTE_CLASES_DATOS'] = str(root)
 root.mkdir(parents=True, exist_ok=True)
@@ -308,7 +308,7 @@ raise SystemExit(launch.run(args))
             processes = []
             def start(directory, *args):
                 p = subprocess.Popen([sys.executable, '-c', script, str(directory), *args],
-                                     cwd=ROOT / 'agente', env=env,
+                                     cwd=ROOT / 'src', env=env,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
                 processes.append(p)
                 return p

@@ -23,7 +23,7 @@ Inference calls `https://api.openai.com/v1/responses` with `store: false`, `stre
 Run from the root:
 
 ```sh
-python -m pip install -r agente/requirements.txt
+python -m pip install -e .
 python tests/test_chatgpt.py
 python tests/test_resumen.py
 python tests/test_interfaces.py

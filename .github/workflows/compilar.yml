@@ -9,6 +9,8 @@ on:
     tags: ["v*"]
     paths:
       - "agente/**"
+      - "src/**"
+      - "pyproject.toml"
       - "hub/**"
       - "packaging/**"
       - "tests/**"
@@ -17,6 +19,8 @@ on:
   pull_request:
     paths:
       - "agente/**"
+      - "src/**"
+      - "pyproject.toml"
       - "packaging/**"
       - "tests/**"
       - "tools/**"
@@ -48,13 +52,13 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: agente/requirements.txt
+          cache-dependency-path: pyproject.toml
       - name: Dependencias para las pruebas
         run: |
           sudo apt-get update
           sudo apt-get install -y libportaudio2 libegl1 libgl1 libxkbcommon0 libxcb-cursor0 xvfb
           python -m pip install --upgrade pip
-          pip install -r agente/requirements.txt
+          pip install -e .
       - name: Pruebas automatizadas
         run: |
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
@@ -104,21 +108,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: agente/requirements.txt
-
-      - name: Dependencias
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r agente/requirements.txt pyinstaller
-          python -m pip check
-          python -m pip list --format=json --disable-pip-version-check > build-dependencies.json
-          python packaging/license_inventory.py build-license-evidence.zip
-
-      - name: Pruebas
-        shell: bash
-        run: |
-          python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
-          python tools/run_tests.py
+          cache-dependency-path: pyproject.toml
 
       - name: Versión
         id: version
@@ -129,7 +119,21 @@ jobs:
 
       - name: Escribir la versión en la app
         shell: bash
-        run: printf 'VERSION = "%s"\n' "${{ steps.version.outputs.v }}" > agente/version.py
+        run: printf 'VERSION = "%s"\n' "${{ steps.version.outputs.v }}" > src/estudio/version.py
+
+      - name: Dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e . pyinstaller
+          python -m pip check
+          python -m pip list --format=json --disable-pip-version-check > build-dependencies.json
+          python packaging/license_inventory.py build-license-evidence.zip
+
+      - name: Pruebas
+        shell: bash
+        run: |
+          python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
+          python tools/run_tests.py
 
       - name: Icono e imágenes del instalador
         run: python packaging/generar_imagenes.py
@@ -159,19 +163,19 @@ jobs:
           pyinstaller --noconfirm --clean --windowed
           --name AgenteClases
           --icon packaging/build/icono.ico
-          --paths agente
-          --add-data "agente/desktop_qt/Main.qml;desktop_qt"
-          --add-data "agente/desktop_qt/Setup.qml;desktop_qt"
-          --add-data "agente/desktop_qt/ActivityPanel.qml;desktop_qt"
-          --add-data "agente/desktop_qt/SkyScene.qml;desktop_qt"
-          --add-data "agente/desktop_qt/SkyPreferences.qml;desktop_qt"
-          --add-data "agente/desktop_qt/ThemeTransition.qml;desktop_qt"
-          --add-data "agente/desktop_qt/Chevron.qml;desktop_qt"
-          --add-data "agente/desktop_qt/ScrollEdgeFade.qml;desktop_qt"
-          --add-data "agente/desktop_qt/icons;desktop_qt/icons"
-          --add-data "agente/desktop_qt/assets;desktop_qt/assets"
-          --add-data "agente/fonts;fonts"
-          --add-data "agente/config.ejemplo.json;."
+          --paths src
+          --add-data "src/estudio/desktop_qt/Main.qml;estudio/desktop_qt"
+          --add-data "src/estudio/desktop_qt/Setup.qml;estudio/desktop_qt"
+          --add-data "src/estudio/desktop_qt/ActivityPanel.qml;estudio/desktop_qt"
+          --add-data "src/estudio/desktop_qt/SkyScene.qml;estudio/desktop_qt"
+          --add-data "src/estudio/desktop_qt/SkyPreferences.qml;estudio/desktop_qt"
+          --add-data "src/estudio/desktop_qt/ThemeTransition.qml;estudio/desktop_qt"
+          --add-data "src/estudio/desktop_qt/Chevron.qml;estudio/desktop_qt"
+          --add-data "src/estudio/desktop_qt/ScrollEdgeFade.qml;estudio/desktop_qt"
+          --add-data "src/estudio/desktop_qt/icons;estudio/desktop_qt/icons"
+          --add-data "src/estudio/desktop_qt/assets;estudio/desktop_qt/assets"
+          --add-data "src/estudio/fonts;estudio/fonts"
+          --add-data "src/estudio/config.ejemplo.json;estudio"
           --collect-data faster_whisper
           --collect-binaries ctranslate2
           --hidden-import PySide6.QtQuick
@@ -179,9 +183,9 @@ jobs:
           --hidden-import PySide6.QtSvg
           --hidden-import PySide6.QtPrintSupport
           --hidden-import PySide6.QtNetwork
-          --hidden-import registrar_mcp
-          --hidden-import actualizacion
-          --hidden-import version
+          --hidden-import estudio.registrar_mcp
+          --hidden-import estudio.actualizacion
+          --hidden-import estudio.version
           agente/app.py
 
       - name: Compilar el servidor del hub (MCP)
@@ -189,7 +193,7 @@ jobs:
           pyinstaller --noconfirm --onefile --console
           --name agente-mcp
           --icon packaging/build/icono.ico
-          --paths agente
+          --paths src
           agente/mcp_servidor.py
 
       - name: Compilar lanzador de escritorio Windows
@@ -445,7 +449,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: agente/requirements.txt
+          cache-dependency-path: pyproject.toml
 
       - name: Dependencias del sistema
         run: |
@@ -454,10 +458,17 @@ jobs:
             libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libegl1 libnss3 \
             libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2 libxkbfile1 libgl1 libxkbcommon0 libdbus-1-3 libwayland-client0 libwayland-egl1 libvulkan-dev
 
+      - name: Versión
+        id: version
+        run: |
+          v="${{ needs.preparar.outputs.version }}"
+          echo "v=$v" >> "$GITHUB_OUTPUT"
+          printf 'VERSION = "%s"\n' "$v" > src/estudio/version.py
+
       - name: Dependencias
         run: |
           python -m pip install --upgrade pip
-          pip install -r agente/requirements.txt pyinstaller
+          pip install -e . pyinstaller
           python -m pip check
           python -m pip list --format=json --disable-pip-version-check > build-dependencies.json
           python packaging/license_inventory.py build-license-evidence.zip
@@ -466,13 +477,6 @@ jobs:
         run: |
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
           python tools/run_tests.py
-
-      - name: Versión
-        id: version
-        run: |
-          v="${{ needs.preparar.outputs.version }}"
-          echo "v=$v" >> "$GITHUB_OUTPUT"
-          printf 'VERSION = "%s"\n' "$v" > agente/version.py
 
       - name: Icono
         run: python packaging/generar_imagenes.py
@@ -497,19 +501,19 @@ jobs:
         run: >
           pyinstaller --noconfirm --clean --windowed
           --name Estudio
-          --paths agente
-          --add-data "agente/desktop_qt/Main.qml:desktop_qt"
-          --add-data "agente/desktop_qt/Setup.qml:desktop_qt"
-          --add-data "agente/desktop_qt/ActivityPanel.qml:desktop_qt"
-          --add-data "agente/desktop_qt/SkyScene.qml:desktop_qt"
-          --add-data "agente/desktop_qt/SkyPreferences.qml:desktop_qt"
-          --add-data "agente/desktop_qt/ThemeTransition.qml:desktop_qt"
-          --add-data "agente/desktop_qt/Chevron.qml:desktop_qt"
-          --add-data "agente/desktop_qt/ScrollEdgeFade.qml:desktop_qt"
-          --add-data "agente/desktop_qt/icons:desktop_qt/icons"
-          --add-data "agente/desktop_qt/assets:desktop_qt/assets"
-          --add-data "agente/fonts:fonts"
-          --add-data "agente/config.ejemplo.json:."
+          --paths src
+          --add-data "src/estudio/desktop_qt/Main.qml:estudio/desktop_qt"
+          --add-data "src/estudio/desktop_qt/Setup.qml:estudio/desktop_qt"
+          --add-data "src/estudio/desktop_qt/ActivityPanel.qml:estudio/desktop_qt"
+          --add-data "src/estudio/desktop_qt/SkyScene.qml:estudio/desktop_qt"
+          --add-data "src/estudio/desktop_qt/SkyPreferences.qml:estudio/desktop_qt"
+          --add-data "src/estudio/desktop_qt/ThemeTransition.qml:estudio/desktop_qt"
+          --add-data "src/estudio/desktop_qt/Chevron.qml:estudio/desktop_qt"
+          --add-data "src/estudio/desktop_qt/ScrollEdgeFade.qml:estudio/desktop_qt"
+          --add-data "src/estudio/desktop_qt/icons:estudio/desktop_qt/icons"
+          --add-data "src/estudio/desktop_qt/assets:estudio/desktop_qt/assets"
+          --add-data "src/estudio/fonts:estudio/fonts"
+          --add-data "src/estudio/config.ejemplo.json:estudio"
           --add-binary "$(ldconfig -p | awk '/libportaudio.so.2 /{print $NF; exit}'):."
           --collect-data faster_whisper
           --collect-binaries ctranslate2
@@ -518,9 +522,9 @@ jobs:
           --hidden-import PySide6.QtSvg
           --hidden-import PySide6.QtPrintSupport
           --hidden-import PySide6.QtNetwork
-          --hidden-import registrar_mcp
-          --hidden-import actualizacion
-          --hidden-import version
+          --hidden-import estudio.registrar_mcp
+          --hidden-import estudio.actualizacion
+          --hidden-import estudio.version
           --hidden-import mcp_servidor
           --hidden-import linux_desktop
           --hidden-import comprobar

@@ -3,9 +3,9 @@ from pathlib import Path
 import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agente"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from device_choices import DEVICE_CHOICES, device_help, device_label, device_value
+from estudio.device_choices import DEVICE_CHOICES, device_help, device_label, device_value
 
 
 class DeviceChoicesTests(unittest.TestCase):
@@ -31,13 +31,13 @@ class DeviceChoicesTests(unittest.TestCase):
         from threading import RLock
         from unittest.mock import Mock, patch
         from types import SimpleNamespace
-        from recording_service import RecordingService
+        from estudio.recording_service import RecordingService
         service = RecordingService.__new__(RecordingService)
         service._lock = RLock()
         service._maintenance = service._closing = False
         service.motor = SimpleNamespace(activo=False, transcribiendo=lambda: False)
         cfg = {"ajustes": {"modelo_whisper": "auto", "dispositivo": "cpu", "unrelated": True}}
-        with patch("recording_service.cargar", return_value=cfg), patch("recording_service.guardar") as save:
+        with patch("estudio.recording_service.cargar", return_value=cfg), patch("estudio.recording_service.guardar") as save:
             self.assertTrue(service.save_settings("auto", "openvino", False)["restart"])
             save.assert_called_once_with(cfg)
         self.assertEqual(cfg["ajustes"]["dispositivo"], "openvino")

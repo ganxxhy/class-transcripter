@@ -13,9 +13,9 @@ import unittest
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "agente"))
-from desktop_qt import data, sky, weather, appearance, profile, diagnostics, summary_policy, system_accent, desktop_integration, title_bar
-from desktop_qt.audio_meter import AudioBatcher
+sys.path.insert(0, str(ROOT / "src"))
+from estudio.desktop_qt import data, sky, weather, appearance, profile, diagnostics, summary_policy, system_accent, desktop_integration, title_bar
+from estudio.desktop_qt.audio_meter import AudioBatcher
 import tempfile
 import numpy as np
 
@@ -45,7 +45,7 @@ def task_filter_dashboard():
 
 class DataTests(unittest.TestCase):
     def test_modal_surfaces_and_stable_loading_placeholders(self):
-        base = ROOT / "agente" / "desktop_qt"
+        base = ROOT / "src/estudio" / "desktop_qt"
         for name in ("Main.qml", "Setup.qml"):
             qml = (base / name).read_text(encoding="utf-8")
             dialog = qml.split("component JDialog : Dialog", 1)[1].split("    component ", 1)[0]
@@ -61,7 +61,7 @@ class DataTests(unittest.TestCase):
             self.assertIn(f'objectName: "{name}"', qml)
 
     def test_context_routes_and_local_save_indicators(self):
-        qml = (ROOT / "agente/desktop_qt/Main.qml").read_text(encoding="utf-8")
+        qml = (ROOT / "src/estudio/desktop_qt/Main.qml").read_text(encoding="utf-8")
         opening = qml.split("function openClass(id)", 1)[1].split("function backFromClass", 1)[0]
         self.assertIn('page === "Resúmenes" ? "Resúmenes" : "Clases"', opening)
         self.assertLess(opening.index("backend.openClass(id)"), opening.index("page = destination"))
@@ -81,7 +81,7 @@ class DataTests(unittest.TestCase):
         self.assertNotIn("win.accent", notice)
         self.assertNotIn("win.blue", notice)
         self.assertIn("pendingChanges ? win.blend(win.surface, win.warningColor", qml)
-        self.assertTrue((ROOT / "agente/desktop_qt/icons/circle-alert.svg").is_file())
+        self.assertTrue((ROOT / "src/estudio/desktop_qt/icons/circle-alert.svg").is_file())
         self.assertIn('confirmation=message; confirmationTimer.restart()', qml)
         # Never clear a key when submitting a save that can still fail.
         provider_save = qml.split('objectName: "saveProviderButton"', 1)[1].split("\n", 1)[0]
@@ -89,8 +89,8 @@ class DataTests(unittest.TestCase):
 
     def test_demo_profile_isolated_real_storage_and_varied_contents(self):
         import importlib.util
-        from infrastructure.storage_activation import active_database
-        from infrastructure.sqlite_store import SQLiteClassRepository
+        from estudio.infrastructure.storage_activation import active_database
+        from estudio.infrastructure.sqlite_store import SQLiteClassRepository
         spec = importlib.util.spec_from_file_location("seed_demo", ROOT / "tools" / "seed_demo.py")
         demo = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(demo)
@@ -191,7 +191,7 @@ class DataTests(unittest.TestCase):
                          [(False, "week"), (False, "week")])
 
     def test_task_page_shares_filters_without_subject_management(self):
-        source = (ROOT / "agente/desktop_qt/Main.qml").read_text(encoding="utf-8")
+        source = (ROOT / "src/estudio/desktop_qt/Main.qml").read_text(encoding="utf-8")
         page = source.split("id: taskPage", 1)[1].split("id: statsPage", 1)[0]
         for name in ("taskSubjectPicker", "taskStatusPicker", "taskDatePicker", "taskSubjectGroups", "taskEmptyState"):
             self.assertIn('objectName: "' + name + '"', page)
@@ -203,7 +203,7 @@ class DataTests(unittest.TestCase):
         self.assertNotIn("Eliminar asignatura", page)
 
     def test_celestial_position_has_no_screen_coordinate_animation(self):
-        source = (ROOT / "agente/desktop_qt/SkyScene.qml").read_text(encoding="utf-8")
+        source = (ROOT / "src/estudio/desktop_qt/SkyScene.qml").read_text(encoding="utf-8")
         orb = source.split("id: orb", 1)[1].split("id: disc", 1)[0]
         self.assertNotIn("Behavior on x", orb)
         self.assertNotIn("Behavior on y", orb)
@@ -251,7 +251,7 @@ class DataTests(unittest.TestCase):
         self.assertEqual(sky.sky_state(now)['weather'], weather.simulated(now))
 
     def test_sky_preview_controls_use_switches_and_no_internal_scene_clip(self):
-        path = ROOT / 'agente' / 'desktop_qt'
+        path = ROOT / 'src/estudio' / 'desktop_qt'
         prefs = (path / 'SkyPreferences.qml').read_text(encoding='utf-8')
         setup = (path / 'Setup.qml').read_text(encoding='utf-8')
         scene = (path / 'SkyScene.qml').read_text(encoding='utf-8')
@@ -266,7 +266,7 @@ class DataTests(unittest.TestCase):
         self.assertIn('property alias weatherPreview: setupSkyOptions.previewWeather', setup)
 
     def test_dropdowns_share_vector_chevron_and_advanced_section_is_disclosure(self):
-        path = ROOT / 'agente' / 'desktop_qt'
+        path = ROOT / 'src/estudio' / 'desktop_qt'
         for file in ('Main.qml', 'Setup.qml', 'SkyPreferences.qml'):
             source = (path / file).read_text(encoding='utf-8')
             self.assertIn('indicator: Chevron {', source)
@@ -281,7 +281,7 @@ class DataTests(unittest.TestCase):
         self.assertNotIn('checkable: true', prefs)
 
     def test_filled_selectors_and_advanced_sections_keep_text_input_outlines(self):
-        path = ROOT / "agente" / "desktop_qt"
+        path = ROOT / "src/estudio" / "desktop_qt"
         for file in ("Main.qml", "Setup.qml"):
             source = (path / file).read_text(encoding="utf-8")
             combo = source.split("component JCombo : ComboBox", 1)[1].split("    component ", 1)[0]
@@ -300,7 +300,7 @@ class DataTests(unittest.TestCase):
         self.assertIn("border.width: 0", section)
 
     def test_dropdown_popup_has_contrasting_surface_and_only_outer_row_corners(self):
-        path = ROOT / "agente" / "desktop_qt"
+        path = ROOT / "src/estudio" / "desktop_qt"
         for file, control, palette_ref in (("Main.qml", "combo", "win.theme"),
                                            ("Setup.qml", "combo", "win.theme"),
                                            ("SkyPreferences.qml", "picker", "options.colors")):
@@ -351,14 +351,14 @@ class DataTests(unittest.TestCase):
                 for role in roles:
                     for ink in ("ink", "controlAccentInk"):
                         self.assertGreaterEqual(appearance.contrast(p[role], p[ink]), 4.5, (mode, role, ink))
-        qml = (ROOT / "agente/desktop_qt/Main.qml").read_text(encoding="utf-8")
+        qml = (ROOT / "src/estudio/desktop_qt/Main.qml").read_text(encoding="utf-8")
         actions = qml.split('objectName: "homeQuickActions"', 1)[1].split('            Card {', 1)[0]
         self.assertEqual(actions.count("quickAction: true"), 4)
         self.assertIn("columns: homeOverview.wide ? 4 : 2", actions)
         self.assertIn("quickAction ? (down ? win.theme.quickActionPressed : hovered ? win.theme.quickActionHover : win.theme.quickAction)", qml)
 
     def test_icon_raster_size_independent_and_github_solid(self):
-        path = ROOT / "agente" / "desktop_qt"
+        path = ROOT / "src/estudio" / "desktop_qt"
         for name in ("Main.qml", "Setup.qml"):
             qml = (path / name).read_text(encoding="utf-8")
             icon = qml.split("component JIcon : Image", 1)[1].split("component Small", 1)[0]
@@ -377,7 +377,7 @@ class DataTests(unittest.TestCase):
                     self.assertGreaterEqual(appearance.contrast(p[role], bg), 1.18, (mode, role, bg))
 
     def test_interaction_styles_share_tokens_and_statistics_cards_fill_row(self):
-        path = ROOT / "agente" / "desktop_qt"
+        path = ROOT / "src/estudio" / "desktop_qt"
         for name in ("Main.qml", "Setup.qml"):
             qml = (path / name).read_text(encoding="utf-8")
             self.assertIn('symbol === "github" ? 22 : 16', qml)
@@ -429,7 +429,7 @@ class DataTests(unittest.TestCase):
             upper = appearance.palette({**base, 'cardOpacity': 100}, False, None, {'altitude': 0})
             self.assertEqual(lower['cardOpacity'], 75)
             self.assertEqual(upper['cardOpacity'], 100)
-        root = ROOT / 'agente' / 'desktop_qt'
+        root = ROOT / 'src/estudio' / 'desktop_qt'
         shared = (root / 'SkyPreferences.qml').read_text(encoding='utf-8')
         self.assertIn('options.previewOpacity', shared)
         self.assertIn('spacing: options.previewSpacing', shared)
@@ -451,10 +451,10 @@ class DataTests(unittest.TestCase):
         self.assertIn('enabled: false', transition)
         workflow = (ROOT / '.github' / 'workflows' / 'compilar.yml').read_text(encoding='utf-8')
         for separator in (';', ':'):
-            self.assertIn(f'ThemeTransition.qml{separator}desktop_qt', workflow)
+            self.assertIn(f'ThemeTransition.qml{separator}estudio/desktop_qt', workflow)
 
     def test_model_preparation_has_stationary_dots_and_rectangular_accent_progress(self):
-        source = (ROOT / 'agente' / 'desktop_qt' / 'Main.qml').read_text(encoding='utf-8')
+        source = (ROOT / 'src/estudio' / 'desktop_qt' / 'Main.qml').read_text(encoding='utf-8')
         loading = source.split('id: preparationRow', 1)[1].split('text: "Reintentar carga del modelo"', 1)[0]
         spinner, progress = loading.split('id: modelProgress', 1)
         self.assertIn('objectName: "modelPreparationSpinner"', spinner)
@@ -485,7 +485,7 @@ class DataTests(unittest.TestCase):
         self.assertNotIn('BusyIndicator', loading)
 
     def test_real_weather_option_is_visibly_disabled_in_shared_preferences(self):
-        path = ROOT / 'agente' / 'desktop_qt'
+        path = ROOT / 'src/estudio' / 'desktop_qt'
         source = (path / 'SkyPreferences.qml').read_text(encoding='utf-8')
         self.assertRegex(source, r'objectName: "weatherRealOption"; text: "Meteorología real · En desarrollo"\s+enabled: false; checked: false')
         for file in ('Main.qml', 'Setup.qml'):
@@ -645,7 +645,7 @@ class DataTests(unittest.TestCase):
 
     def test_auto_summary_recovery_does_not_dispatch_and_respects_job_lock(self):
         from hashlib import sha256
-        from infrastructure.file_lock import try_file_lock
+        from estudio.infrastructure.file_lock import try_file_lock
         from unittest.mock import Mock
         with tempfile.TemporaryDirectory() as folder:
             repo = Mock()
@@ -680,7 +680,7 @@ class DataTests(unittest.TestCase):
                         self.assertGreaterEqual(appearance.contrast(result["onAccent"], result[state]), 4.5)
                     self.assertNotEqual(result["accentHover"].lower(), result["accent"].lower())
                     self.assertNotEqual(result["accentPressed"].lower(), result["accent"].lower())
-        qml = (ROOT / "agente" / "desktop_qt" / "Main.qml").read_text(encoding="utf-8")
+        qml = (ROOT / "src/estudio" / "desktop_qt" / "Main.qml").read_text(encoding="utf-8")
         button = qml.split("component JButton : Button", 1)[1].split("component JField", 1)[0]
         self.assertIn("primary ? win.accentForeground", button)
         self.assertIn("down ? win.accentPressed : hovered ? win.accentHover", button)
@@ -890,7 +890,7 @@ class DataTests(unittest.TestCase):
     def test_shadow_asset_has_transparent_center_and_diffuse_edges(self):
         from PIL import Image
         for theme in ("light", "dark"):
-            with Image.open(ROOT / "agente" / "desktop_qt" / "assets" / f"card-shadow-{theme}.png") as im:
+            with Image.open(ROOT / "src/estudio" / "desktop_qt" / "assets" / f"card-shadow-{theme}.png") as im:
                 self.assertEqual(im.mode, "RGBA")
                 alpha = im.getchannel("A")
                 self.assertEqual(alpha.getpixel((80, 80)), 0)
@@ -973,7 +973,7 @@ class DataTests(unittest.TestCase):
         self.assertEqual(len(annual["buckets"]),5)
 
     def test_statistics_single_page_and_compact_unblurred_status_bar(self):
-        source = (ROOT / "agente/desktop_qt/Main.qml").read_text(encoding="utf-8")
+        source = (ROOT / "src/estudio/desktop_qt/Main.qml").read_text(encoding="utf-8")
         stats = source.split("id: statsPage", 1)[1].split("id: settingsPage", 1)[0]
         self.assertIn('backend.setStatisticsRange(modelData.value)', stats)
         self.assertIn('property var days: statsRoot.overview.buckets', stats)
@@ -1111,7 +1111,7 @@ class DataTests(unittest.TestCase):
         self.assertEqual([b["key"] for b in data.summary_sections({"resumen": {"resumen": "Text", "tareas": []}})], ["summary"])
 
     def test_summary_layout_uses_independent_cards_and_shared_wheel_policy(self):
-        root = ROOT / "agente/desktop_qt"
+        root = ROOT / "src/estudio/desktop_qt"
         qml = (root / "Main.qml").read_text(encoding="utf-8")
         layout = qml.split("id: summaryGrid", 1)[1].split("id: schedulePage", 1)[0]
         self.assertIn("detail.summarySections", layout)
@@ -1132,7 +1132,7 @@ class DataTests(unittest.TestCase):
         self.assertEqual(*handlers)
 
     def test_summary_subject_filter_is_not_a_management_panel(self):
-        qml = (ROOT / "agente/desktop_qt/Main.qml").read_text(encoding="utf-8")
+        qml = (ROOT / "src/estudio/desktop_qt/Main.qml").read_text(encoding="utf-8")
         filters = qml.split('objectName: "summarySubjectFilter"', 1)[1].split('            Card {', 1)[0]
         self.assertIn('label: "Filtrar por asignatura"', filters)
         self.assertIn('onClicked: win.subjectFilter=modelData.id', filters)
@@ -1144,7 +1144,7 @@ class DataTests(unittest.TestCase):
             self.assertIn(action, library)
 
     def test_arc_uses_qml_text_and_explicit_visibility_handler(self):
-        qml = (ROOT / "agente" / "desktop_qt" / "Main.qml").read_text(encoding="utf-8")
+        qml = (ROOT / "src/estudio" / "desktop_qt" / "Main.qml").read_text(encoding="utf-8")
         arc = qml.split("component DayArc : Canvas", 1)[1].split("component Wave", 1)[0]
         self.assertIn("model: arc.tickMinutes", arc)
         self.assertIn("font.family: monoFont", arc)
@@ -1153,7 +1153,7 @@ class DataTests(unittest.TestCase):
         self.assertIn("win.visibility !== Window.Minimized", qml)
 
     def test_home_overview_bounds_previews_and_preserves_chart_proportions(self):
-        qml = (ROOT / "agente" / "desktop_qt" / "Main.qml").read_text(encoding="utf-8")
+        qml = (ROOT / "src/estudio" / "desktop_qt" / "Main.qml").read_text(encoding="utf-8")
         home = qml.split("id: homePage", 1)[1].split("id: recordingPage", 1)[0]
         arc = qml.split("component DayArc : Canvas", 1)[1].split("component Wave", 1)[0]
         self.assertIn("columns: wide ? 2 : 1", home)
@@ -1174,7 +1174,7 @@ class DataTests(unittest.TestCase):
         self.assertIn('navigate("Exámenes")', home)
 
     def test_detail_bindings_are_qualified_and_block_has_no_trailing_semicolon(self):
-        qml = (ROOT / "agente" / "desktop_qt" / "Main.qml").read_text(encoding="utf-8")
+        qml = (ROOT / "src/estudio" / "desktop_qt" / "Main.qml").read_text(encoding="utf-8")
         # QML statement blocks differ from JavaScript expression bindings:
         # a semicolon after a completed handler block is invalid QML.
         self.assertNotRegex(qml, r"\}\s*;\s*[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*\s*:")
@@ -1205,7 +1205,7 @@ class DataTests(unittest.TestCase):
         self.assertGreaterEqual(appearance.contrast(night["scrollAccent"], sky.mix(sky.palette(-30)["bottom"], night["scrollTrackInk"], night["scrollTrackOpacity"])), 3)
 
     def test_shared_scrollbar_uses_overflow_not_pointer_activity(self):
-        qml = (ROOT / "agente" / "desktop_qt" / "Main.qml").read_text(encoding="utf-8")
+        qml = (ROOT / "src/estudio" / "desktop_qt" / "Main.qml").read_text(encoding="utf-8")
         shared = qml.split('objectName: "pageScroll"', 1)[1].split('id: pageLoader', 1)[0]
         self.assertIn("contentHeight: pageColumn.implicitHeight", shared)
         self.assertIn("policy: scroll.hasOverflow ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff", shared)
@@ -1217,7 +1217,7 @@ class DataTests(unittest.TestCase):
         self.assertIn(" : win.scrollAccent", shared)
 
     def test_qml_calls_only_declared_backend_methods(self):
-        path = ROOT / "agente" / "desktop_qt"
+        path = ROOT / "src/estudio" / "desktop_qt"
         qml = (path / "Main.qml").read_text(encoding="utf-8")
         module = ast.parse((path / "controller.py").read_text(encoding="utf-8"))
         controller = next(n for n in module.body if isinstance(n, ast.ClassDef) and n.name == "DesktopController")
@@ -1239,15 +1239,15 @@ class QtSmokeTests(unittest.TestCase):
         from shiboken6 import delete, isValid
         from PySide6.QtQuickControls2 import QQuickStyle
         from PySide6.QtWidgets import QApplication
-        from desktop_qt.controller import DesktopController
-        from desktop_qt.icon_provider import IconProvider
+        from estudio.desktop_qt.controller import DesktopController
+        from estudio.desktop_qt.icon_provider import IconProvider
         from PySide6.QtCore import QSize, QObject, QMetaObject, QPointF, Qt
         from PySide6.QtTest import QTest
         QQuickStyle.setStyle("Basic")
         app = QApplication.instance() or QApplication([])
         from PySide6.QtGui import QIcon
-        from desktop_qt.desktop_runtime import DesktopRuntime
-        icon_source = SimpleNamespace(icon=QIcon(str(ROOT / "agente" / "desktop_qt" / "icons" / "sun.svg")))
+        from estudio.desktop_qt.desktop_runtime import DesktopRuntime
+        icon_source = SimpleNamespace(icon=QIcon(str(ROOT / "src/estudio" / "desktop_qt" / "icons" / "sun.svg")))
         error_pixmap = DesktopRuntime._status_icon(icon_source, "error").pixmap(64, 64).toImage()
         record_pixmap = DesktopRuntime._status_icon(icon_source, "recording").pixmap(64, 64).toImage()
         # The centre of the red error badge is white; the recording badge stays red.
@@ -1273,7 +1273,7 @@ class QtSmokeTests(unittest.TestCase):
         previous_handler = qInstallMessageHandler(lambda _kind, _context, message: warnings.append(str(message)))
         try:
             try:
-                engine.load(QUrl.fromLocalFile(str(ROOT / "agente" / "desktop_qt" / "Main.qml")))
+                engine.load(QUrl.fromLocalFile(str(ROOT / "src/estudio" / "desktop_qt" / "Main.qml")))
                 self.assertTrue(engine.rootObjects(), "QML load failed: " + "\n".join(warnings))
                 window = engine.rootObjects()[0]
                 # The celestial bodies must be positioned on the very first

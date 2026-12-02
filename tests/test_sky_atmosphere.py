@@ -6,7 +6,7 @@ from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SCENE = ROOT / 'agente' / 'desktop_qt' / 'SkyScene.qml'
+SCENE = ROOT / 'src/estudio' / 'desktop_qt' / 'SkyScene.qml'
 
 
 class AtmosphereContracts(unittest.TestCase):

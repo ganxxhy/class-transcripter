@@ -8,9 +8,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agente"))
-from infrastructure import whisper
-from bootstrap import prefetch_speech_model
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from estudio.infrastructure import whisper
+from estudio.bootstrap import prefetch_speech_model
 
 
 class AnonymousWhisperTests(unittest.TestCase):

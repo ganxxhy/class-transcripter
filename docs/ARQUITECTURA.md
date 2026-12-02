@@ -6,14 +6,14 @@ Estado de referencia: interfaz Qt nativa e integración de las mejoras visuales 
 
 | Área | Ubicación actual | Responsabilidad |
 | --- | --- | --- |
-| Dominio | `agente/domain/` | Registros tipados y contratos `AudioInput`, `ITranscriber`, `IAIProvider`, `IClassRepository`. |
-| Aplicación | `agente/application/` | Casos de uso de clases, generación de resúmenes y motor de grabación con dependencias inyectadas. |
-| Infraestructura | `agente/infrastructure/` | Captura de audio, transcripción, proveedores de IA, almacenamiento, descargas y motores de aceleración. |
-| Compatibilidad | `agente/nucleo/` | Fachadas históricas, configuración, horario, formato de resumen y adaptadores todavía utilizados. |
-| Escritorio | `agente/desktop_qt/` | Qt Quick/QML, controladores, modelos de presentación, configurador, cielo, bandeja y ejecución de la ventana. |
-| Servicio de sesión | `agente/recording_service.py` | Ciclo de vida de grabación, resúmenes, mantenimiento de modelos y estado de sesión. Todavía mezcla capas. |
-| Composición | `agente/app.py`, `agente/bootstrap.py`, `agente/desktop_qt/launch.py` | Preparación del entorno, selección de modo de ejecución, construcción de servicios y arranque. |
-| Integraciones | `agente/mcp_servidor.py`, `agente/registrar_mcp.py`, `hub/` | Protocolo MCP, registro opcional y artefacto externo «Mis clases». |
+| Dominio | `src/estudio/domain/` | Registros tipados y contratos `AudioInput`, `ITranscriber`, `IAIProvider`, `IClassRepository`. |
+| Aplicación | `src/estudio/application/` | Casos de uso de clases, generación de resúmenes y motor de grabación con dependencias inyectadas. |
+| Infraestructura | `src/estudio/infrastructure/` | Captura de audio, transcripción, proveedores de IA, almacenamiento, descargas y motores de aceleración. |
+| Compatibilidad | `src/estudio/nucleo/` | Fachadas históricas, configuración, horario, formato de resumen y adaptadores todavía utilizados. |
+| Escritorio | `src/estudio/desktop_qt/` | Qt Quick/QML, controladores, modelos de presentación, configurador, cielo, bandeja y ejecución de la ventana. |
+| Servicio de sesión | `src/estudio/recording_service.py` | Ciclo de vida de grabación, resúmenes, mantenimiento de modelos y estado de sesión. Todavía mezcla capas. |
+| Composición | `src/estudio/app.py`, `src/estudio/bootstrap.py`, `src/estudio/desktop_qt/launch.py` | Preparación del entorno, selección de modo de ejecución, construcción de servicios y arranque. |
+| Integraciones | `src/estudio/mcp_servidor.py`, `src/estudio/registrar_mcp.py`, `hub/` | Protocolo MCP, registro opcional y artefacto externo «Mis clases». |
 | Distribución | `packaging/`, `.github/workflows/compilar.yml` | Instalador Windows, AppImage, trabajadores nativos, pruebas de paquetes, manifiestos y publicaciones. |
 
 ### Persistencia y ejecución
@@ -82,7 +82,7 @@ Los grupos de ciclos detectados son `actualizacion` ↔ `desktop_qt.update_dialo
 
 Las excepciones de `tools/check_architecture.py` se limitan a pares de módulos concretos y deben desaparecer cuando se resuelva su deuda. Una nueva dependencia prohibida, una excepción obsoleta o un módulo de primer nivel no clasificado hacen fallar el control. No se aceptará un aumento de excepciones para ocultar regresiones. Además, el dominio queda limitado a la biblioteca estándar y la aplicación a la biblioteca estándar y NumPy (utilizado por el motor de grabación); los SDK de infraestructura y Qt no se importan directamente desde estas capas. Las capas de presentación e integración todavía tienen accesos directos a adaptadores que se revisarán durante sus respectivas migraciones.
 
-**Límites:** el control estático no cubre imports dinámicos por cadenas, dependencias externas transitivas, referencias QML ni dependencias mediante estado global; no sustituye pruebas de ejecución. Las reglas se adaptarán explícitamente al nuevo espacio de nombres cuando se introduzca `src/estudio/`.
+**Límites:** el control estático no cubre imports dinámicos por cadenas, dependencias externas transitivas, referencias QML ni dependencias mediante estado global; no sustituye pruebas de ejecución. El analizador reconoce el espacio de nombres `estudio` y rechaza imports locales absolutos sin calificar.
 
 ## Migración incremental
 
@@ -98,7 +98,7 @@ Las excepciones de `tools/check_architecture.py` se limitan a pares de módulos 
 | 32 | Organización de pruebas, documentación y web; validar publicación de Pages. |
 | 33 | Auditoría final, pruebas de instalación, actualizaciones y PR. |
 
-La numeración es orientativa; cada intervención deberá dejar una aplicación ejecutable y pruebas coherentes. Al mover módulos se actualizarán en el mismo cambio imports, rutas, recursos, tests, scripts de instalación y workflows que dependan de ellos. El `pyproject.toml` se introduce junto al paquete real para evitar declarar un paquete inexistente o duplicar las dependencias de `agente/requirements.txt`.
+La numeración es orientativa; cada intervención deberá dejar una aplicación ejecutable y pruebas coherentes. Al mover módulos se actualizarán en el mismo cambio imports, rutas, recursos, tests, scripts de instalación y workflows que dependan de ellos. `pyproject.toml` define las dependencias y los metadatos del paquete; `agente/requirements.txt` es una entrada de compatibilidad para instalar desde la raíz.
 
 ### Contratos de compatibilidad
 
@@ -121,3 +121,11 @@ python tools/run_tests.py
 El mismo ejecutor se usa en los tres trabajos de CI de tests: Linux en `main`, Windows y Linux en compilación. Descubre recursivamente `test_*.py`, conserva un proceso independiente por script, excluye `fixtures` y omite `test_linux.py` en plataformas no Linux. Una colección vacía o cualquier fallo devuelve un código distinto de cero. Las suites visuales se incluyen automáticamente; se conserva la comprobación previa de importación Qt en CI. Los tests específicos de instaladores y artefactos empaquetados permanecen como pasos independientes.
 
 Para validación manual ejecutar `python agente/app.py --data-dir <ruta-temporal>` con un perfil aislado. Cerrar la instancia antes de limpiar los datos privados de pruebas. No borrar cachés globales ni perfiles de usuario. Para la integración final se exige CI de Windows/Linux y comprobación real del instalador, actualizaciones y recursos empaquetados; las pruebas estáticas no son suficientes.
+
+## Paquete Python y arranque
+
+El código vive en `src/estudio/` y los imports internos utilizan el espacio de nombres `estudio`. Desde la raíz, instalar en el entorno de desarrollo con `python -m pip install -e .`. Arrancar mediante `python -m estudio` o `estudio`; los scripts `agente/app.py` y `agente/mcp_servidor.py` permanecen como lanzadores de compatibilidad, también utilizados por PyInstaller. No hay una segunda copia de la implementación.
+
+En una copia de desarrollo, las rutas de configuración y datos por defecto siguen siendo `agente/config.json` y `agente/datos/`. Una instalación del paquete fuera del repositorio utiliza las rutas estándar de usuario (Documentos/AgenteClases en Windows, XDG en Linux), nunca el directorio de instalación del paquete. `--data-dir` y `AGENTE_CLASES_DATOS` conservan prioridad. Los recursos Qt, fuentes y plantilla de configuración se distribuyen dentro del paquete. Las opciones de CLI, el protocolo MCP y los formatos de almacenamiento no cambian.
+
+Para reconstruir una release histórica anterior a esta migración, utilizar el workflow de su propia referencia (por ejemplo, `gh workflow run compilar.yml --ref v1.4.0 -f release_tag=v1.4.0`), no el workflow nuevo contra una estructura antigua.

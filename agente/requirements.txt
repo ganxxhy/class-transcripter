@@ -1,11 +1,3 @@
-faster-whisper>=1.2  # explicit anonymous model downloads (use_auth_token=False)
-huggingface_hub>=1.0,<2  # explicit download progress and repository file metadata
-ctranslate2>=4.5,<5  # CUDA 12 and cuDNN 9
-sounddevice>=0.4.6
-numpy<2.6  # the optional OpenVINO runtime (2026.4.1) requires numpy<2.6
-anthropic>=2.13
-pillow
-PyJWT[crypto]>=2.10,<3
-
-# Native Qt Quick desktop; no Qt WebEngine or Addons wheel.
-PySide6-Essentials>=6.8,<7
+# Compatibility command: run from the repository root.
+# Dependencies are defined only in pyproject.toml.
+-e .
