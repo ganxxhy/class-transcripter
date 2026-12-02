@@ -6,6 +6,12 @@ Si cambia el panel `hub/mis-clases.html`, sube su `VERSION_PANEL` y cuenta lo nu
 
 ## Sin publicar
 
+### Interfaz de escritorio
+- Desvanecimiento progresivo de los bordes del contenido desplazable mediante una máscara de transparencia reutilizable, tanto en la aplicación como en el configurador inicial.
+- Rediseño visual del sol y la luna, con mayor tamaño, halos luminosos, textura lunar y una proyección más amplia de sus trayectorias astronómicas.
+- Refinamiento del cielo dinámico mediante estrellas de luminosidad variable, nubes con mayor profundidad e iluminación ambiental adaptada a las condiciones atmosféricas.
+- Nuevas pruebas de integración, geometría y renderizado de los componentes visuales.
+
 ## 1.4.0
 
 ### Mantenimiento y distribución
