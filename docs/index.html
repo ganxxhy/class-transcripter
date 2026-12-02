@@ -749,7 +749,6 @@ function onScroll(){
 addEventListener('scroll',()=>{if(!ticking){ticking=true;requestAnimationFrame(onScroll)}},{passive:true});
 /* Download only validated, published assets of the latest stable release.
    If release metadata is unavailable or incomplete, keep the Releases page as fallback. */
-const releaseFallback='https://github.com/ganxxhy/class-transcripter/releases/latest';
 const downloadTargets={
  windows:{link:document.getElementById('download-windows'),meta:document.getElementById('download-windows-meta'),release:document.getElementById('download-windows-release'),filename:v=>`Estudio-${v}-instalador.exe`,platform:'Windows 10/11 · x64'},
  linux:{link:document.getElementById('download-linux'),meta:document.getElementById('download-linux-meta'),release:document.getElementById('download-linux-release'),filename:v=>`Estudio-${v}-x86_64.AppImage`,platform:'Linux · x86_64'}
