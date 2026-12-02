@@ -10,7 +10,7 @@ BorderImage {
     anchors.leftMargin: -24; anchors.rightMargin: -24
     anchors.topMargin: -20; anchors.bottomMargin: -24
     z: -1
-    source: widgetRoot.themeWindow.darkTheme ? "../assets/card-shadow-dark.png" : "../assets/card-shadow-light.png"
+    source: widgetRoot.themeWindow.cardShadowSource
     border.left: 48; border.right: 48; border.top: 44; border.bottom: 48
     horizontalTileMode: BorderImage.Stretch; verticalTileMode: BorderImage.Stretch
     opacity: widgetRoot.themeWindow.darkTheme ? .68 : .58

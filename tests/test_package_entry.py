@@ -57,7 +57,7 @@ class PackageEntryTests(unittest.TestCase):
             self.assertIsNone(paths.source_checkout())
             self.assertEqual(paths.source_command(), [sys.executable, "-m", "estudio"])
             self.assertEqual(login_command(paths.desktop_script())[1:3], ["-m", "estudio"])
-        for path in ("config.ejemplo.json", "presentation/desktop/Main.qml", "presentation/desktop/Setup.qml", "presentation/desktop/ScrollEdgeFade.qml", "presentation/desktop/controls/JCombo.qml", "presentation/desktop/pages/StatisticsPage.qml", "presentation/desktop/pages/HomePage.qml", "presentation/desktop/pages/RecordingPage.qml", "presentation/desktop/pages/LibraryPage.qml", "presentation/desktop/pages/SchedulePage.qml", "presentation/desktop/pages/SettingsPage.qml", "presentation/desktop/widgets/JDialog.qml", "presentation/desktop/widgets/ConfirmationDialog.qml", "presentation/desktop/widgets/DayArc.qml", "presentation/desktop/widgets/Card.qml", "presentation/desktop/icons/sun.svg", "fonts/Figtree.ttf", "fonts/Figtree-OFL.txt"):
+        for path in ("config.ejemplo.json", "presentation/desktop/Main.qml", "presentation/desktop/Setup.qml", "presentation/desktop/setup_pages/AppearancePage.qml", "presentation/desktop/setup_widgets/Choice.qml", "presentation/desktop/ScrollEdgeFade.qml", "presentation/desktop/controls/JCombo.qml", "presentation/desktop/pages/StatisticsPage.qml", "presentation/desktop/pages/HomePage.qml", "presentation/desktop/pages/RecordingPage.qml", "presentation/desktop/pages/LibraryPage.qml", "presentation/desktop/pages/SchedulePage.qml", "presentation/desktop/pages/SettingsPage.qml", "presentation/desktop/widgets/JDialog.qml", "presentation/desktop/widgets/ConfirmationDialog.qml", "presentation/desktop/widgets/DayArc.qml", "presentation/desktop/widgets/Card.qml", "presentation/desktop/icons/sun.svg", "fonts/Figtree.ttf", "fonts/Figtree-OFL.txt"):
             self.assertTrue((paths.PACKAGE_ROOT / path).is_file(), path)
 
     def test_view_models_load_without_qt_or_infrastructure(self):
@@ -96,7 +96,7 @@ assert not any(n.startswith(("PySide6", "estudio.infrastructure", "estudio.confi
             for sep in (";", ":"):
                 destination = "estudio/fonts" if resource == "fonts" else "estudio/presentation/desktop"
                 self.assertIn(f'src/estudio/{resource}{sep}{destination}', workflow)
-        for folder in ("controls", "widgets", "pages"):
+        for folder in ("controls", "widgets", "pages", "setup_pages", "setup_widgets"):
             for sep in (";", ":"):
                 self.assertIn(f'src/estudio/presentation/desktop/{folder}{sep}estudio/presentation/desktop/{folder}', workflow)
         self.assertEqual(workflow.count("--hidden-import estudio.version"), 2)

@@ -22,6 +22,8 @@ ApplicationWindow {
     font.pixelSize: 14
     property var theme: backend.appearance
     property bool darkTheme: !!theme.dark
+    // Resolve the asset at the window boundary, not at an inline component call site.
+    readonly property url cardShadowSource: Qt.resolvedUrl(darkTheme ? "assets/card-shadow-dark.png" : "assets/card-shadow-light.png")
     property color ink: theme.ink
     property color mute: theme.muted
     property color surface: theme.surface

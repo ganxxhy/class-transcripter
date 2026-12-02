@@ -195,11 +195,13 @@ class WizardSourceTests(unittest.TestCase):
         self.assertNotIn('done', methods)
         self.assertNotIn('QDialog', source)
         qml = (root / 'Setup.qml').read_text(encoding='utf-8')
-        for name in set(re.findall(r"\bsetup\.([A-Za-z_]\w*)\s*\(", qml)):
+        steps = "\n".join(path.read_text(encoding='utf-8') for path in (root / 'setup_pages').glob('*.qml'))
+        widgets = "\n".join(path.read_text(encoding='utf-8') for path in (root / 'setup_widgets').glob('*.qml'))
+        for name in set(re.findall(r"\b(?:setup|setupBackend)\.([A-Za-z_]\w*)\s*\(", qml + steps + widgets)):
             self.assertIn(name, methods)
         self.assertIn('event.accepted = setup.cancel()', qml)
         self.assertIn('exitConfirm.open()', qml)
-        self.assertIn('model: 7', qml)
+        self.assertIn('model: 7', steps)
         self.assertIn('QtQuick', qml)
         self.assertNotIn('QtWebEngine', qml)
 
@@ -207,18 +209,20 @@ class WizardSourceTests(unittest.TestCase):
     def test_setup_applies_shared_card_design_and_initial_loading_placeholders(self):
         root=ROOT/'src/estudio' / 'presentation/desktop'
         qml=(root/'Setup.qml').read_text(encoding='utf-8')
+        steps = '\n'.join(path.read_text(encoding='utf-8') for path in (root / 'setup_pages').glob('*.qml'))
+        widgets = '\n'.join(path.read_text(encoding='utf-8') for path in (root / 'setup_widgets').glob('*.qml'))
         for name in ('setupMicSkeleton','setupHardwareSkeleton','setupChatModelsSkeleton','setupExitConfirm'):
-            self.assertIn(f'objectName: "{name}"',qml)
+            self.assertIn(f'objectName: "{name}"', qml + steps)
         self.assertIn('win.theme.cardOpacity',qml)
-        self.assertIn('spacing: win.cardSpacing',qml)
+        self.assertIn('spacing: stepRoot.windowContext.cardSpacing', steps)
         self.assertIn('blurMax: 28; blur: .82',qml)
         self.assertIn('layer.smooth: true',qml)
-        self.assertIn('win.effectiveCardOpacity',qml)
+        self.assertIn('card.themeWindow.effectiveCardOpacity', widgets)
         self.assertIn('cardPreview.previewSpacing',qml)
-        self.assertIn('setup.chooseModelLocation(false)',qml)
-        self.assertIn('preference: "mcpEnabled"',qml)
+        self.assertIn('stepRoot.setupBackend.chooseModelLocation(false)', steps)
+        self.assertIn('preference: "mcpEnabled"', steps)
         self.assertIn('border.width: exitButton.visualFocus ? 2 : 0',qml)
-        self.assertNotIn('Sin proveedor local / panel externo de Claude',qml)
+        self.assertNotIn('Sin proveedor local / panel externo de Claude', qml + steps)
 
     def test_setup_shadow_assets_fade_to_transparent_edges(self):
         from PIL import Image
@@ -237,7 +241,7 @@ class WizardSourceTests(unittest.TestCase):
     def test_preview_and_sidebar_share_the_same_component(self):
         qt = ROOT / 'src/estudio' / 'presentation/desktop'
         self.assertIn('ActivityPanel {', (qt / 'Main.qml').read_text(encoding='utf-8'))
-        setup = (qt / 'Setup.qml').read_text(encoding='utf-8')
+        setup = (qt / 'setup_pages/AppearancePage.qml').read_text(encoding='utf-8')
         self.assertIn('ActivityPanel {', setup)
         self.assertIn('preview: true', setup)
         panel = (qt / 'ActivityPanel.qml').read_text(encoding='utf-8')
@@ -368,6 +372,10 @@ class WizardSmokeTests(unittest.TestCase):
                         for step in range(9):
                             wizard.show_step(step); QTest.qWait(40)
                             self.assert_visible_navigation(window)
+                            step_names = ('Welcome', 'Profile', 'Schedule', 'Microphone',
+                                          'Transcription', 'Provider', 'Appearance', 'System', 'Finish')
+                            page = window.findChild(QObject, 'setupStep' + step_names[step])
+                            self.assertIsNotNone(page, step_names[step])
                 wizard.show_step(3); QTest.qWait(30)
                 switch=window.findChild(QObject,'setupAutoListen')
                 self.assertIsNotNone(switch)

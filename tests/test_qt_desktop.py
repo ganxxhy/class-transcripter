@@ -275,9 +275,10 @@ class DataTests(unittest.TestCase):
         self.assertLess(prefs.index('objectName: "skyAdvancedOptions"'), prefs.index('objectName: "cardOpacitySlider"'))
         self.assertLess(prefs.index('objectName: "skyAdvancedOptions"'), prefs.index('objectName: "weatherRealOption"'))
         self.assertNotIn('protectedLeft', setup + scene)
-        self.assertIn('fullBackgroundPreview: true', setup)
+        appearance_page = (path / 'setup_pages/AppearancePage.qml').read_text(encoding='utf-8')
+        self.assertIn('fullBackgroundPreview: true', appearance_page)
         self.assertIn('pageLoader.item.weatherPreview', setup)
-        self.assertIn('property alias weatherPreview: setupSkyOptions.previewWeather', setup)
+        self.assertIn('property alias weatherPreview: setupSkyOptions.previewWeather', appearance_page)
 
     def test_dropdowns_share_vector_chevron_and_advanced_section_is_disclosure(self):
         path = ROOT / 'src/estudio' / 'presentation/desktop'
@@ -399,13 +400,13 @@ class DataTests(unittest.TestCase):
         path = ROOT / "src/estudio" / "presentation/desktop"
         for name in ("Main.qml", "Setup.qml"):
             qml = (path / name).read_text(encoding="utf-8")
-            button = (path / "widgets/JButton.qml").read_text(encoding="utf-8") if name == "Main.qml" else qml
-            context = "action.themeWindow" if name == "Main.qml" else "win"
+            button = (path / ("widgets" if name == "Main.qml" else "setup_widgets") / "JButton.qml").read_text(encoding="utf-8")
+            context = "action.themeWindow"
             self.assertIn('symbol === "github" ? 22 : 16', button)
             self.assertIn('Layout.preferredWidth: action.symbolSize; Layout.preferredHeight: action.symbolSize', button)
             self.assertIn(f'down ? {context}.secondaryPressed : hovered ? {context}.secondaryHover', button)
-            disclosure = (path / 'widgets/AdvancedOptions.qml').read_text(encoding='utf-8') if name == 'Main.qml' else qml
-            self.assertIn('color: advanced.themeWindow.disclosureColor; border.width: 0' if name == 'Main.qml' else 'color: win.disclosureColor; border.width: 0', disclosure)
+            disclosure = (path / ('widgets' if name == 'Main.qml' else 'setup_widgets') / 'AdvancedOptions.qml').read_text(encoding='utf-8')
+            self.assertIn('color: advanced.themeWindow.disclosureColor; border.width: 0', disclosure)
             self.assertIn('combo.hovered ? combo.themeWindow.hoverColor : combo.themeWindow.controlColor',
                           (path / 'controls/JCombo.qml').read_text(encoding='utf-8'))
         main = (path / "pages/StatisticsPage.qml").read_text(encoding="utf-8")
@@ -513,7 +514,7 @@ class DataTests(unittest.TestCase):
         self.assertRegex(source, r'objectName: "weatherRealOption"; text: "Meteorología real · En desarrollo"\s+enabled: false; checked: false')
         for file in ('Main.qml', 'Setup.qml'):
             qml = (path / file).read_text(encoding='utf-8')
-            preferences = (path / 'pages/SettingsPage.qml').read_text(encoding='utf-8') if file == 'Main.qml' else qml
+            preferences = (path / ('pages/SettingsPage.qml' if file == 'Main.qml' else 'setup_pages/AppearancePage.qml')).read_text(encoding='utf-8')
             self.assertIn('SkyPreferences {', preferences)
             self.assertIn('SkyScene {', qml)
 

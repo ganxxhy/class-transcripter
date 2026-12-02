@@ -297,5 +297,19 @@ consulta de almacenamiento conserva su ciclo de carga y cancelación, y las
 operaciones sensibles conservan la confirmación previa. No se modifica la
 persistencia ni el comportamiento de los servicios Python.
 
-El configurador inicial conserva su propia composición y será modularizado
-por separado.
+### Pasos del configurador inicial (fase 30b)
+
+Los nueve pasos de `Setup.qml` residen en `setup_pages/`; los diez controles
+específicos del asistente, en `setup_widgets/`. Los pasos reciben explícitamente
+`windowContext`, `setupBackend` y las fuentes. Se mantienen los controles comunes
+en `controls/` y las diferencias visuales del asistente (incluida la opacidad de
+sus sombras). El `Loader` conserva el orden, la política de carga y el reinicio
+del desplazamiento. La vista de apariencia conserva los alias de las vistas
+previas de tarjeta y meteorología que utiliza la ventana.
+
+La ventana sigue siendo propietaria de los diálogos de edición académica,
+importación, salida, aceleración y ubicación. Los pasos solicitan su apertura;
+la consulta de ubicación y la instalación de aceleradores siguen condicionadas
+a la aceptación. No se modifican el borrador, la preparación de modelos ni el
+controlador Python. Los nuevos recursos se incluyen en el wheel y en los
+empaquetados Windows y Linux.

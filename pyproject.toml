@@ -31,4 +31,4 @@ where = ["src"]
 namespaces = false
 
 [tool.setuptools.package-data]
-estudio = ["config.ejemplo.json", "fonts/*.ttf", "fonts/*.txt", "presentation/desktop/*.qml", "presentation/desktop/controls/*.qml", "presentation/desktop/widgets/*.qml", "presentation/desktop/pages/*.qml", "presentation/desktop/icons/*.svg", "presentation/desktop/assets/*.png"]
+estudio = ["config.ejemplo.json", "fonts/*.ttf", "fonts/*.txt", "presentation/desktop/*.qml", "presentation/desktop/controls/*.qml", "presentation/desktop/widgets/*.qml", "presentation/desktop/pages/*.qml", "presentation/desktop/setup_pages/*.qml", "presentation/desktop/setup_widgets/*.qml", "presentation/desktop/icons/*.svg", "presentation/desktop/assets/*.png"]

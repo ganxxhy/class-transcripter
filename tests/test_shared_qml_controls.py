@@ -29,6 +29,19 @@ class SharedResourceTests(unittest.TestCase):
                 self.assertIn(f'component {name} : Shared.{name} {{ themeWindow: win{extra} }}', source)
                 self.assertNotRegex(source, rf'component {name} : (?!Shared\.)')
 
+    def test_shadow_asset_urls_are_resolved_at_window_boundary(self):
+        expression = ('readonly property url cardShadowSource: Qt.resolvedUrl('
+                      'darkTheme ? "assets/card-shadow-dark.png" : "assets/card-shadow-light.png")')
+        for filename, folder in (('Main.qml', 'widgets'), ('Setup.qml', 'setup_widgets')):
+            with self.subTest(window=filename):
+                window = (DESKTOP / filename).read_text(encoding='utf-8')
+                shadow = (DESKTOP / folder / 'SoftShadow.qml').read_text(encoding='utf-8')
+                self.assertIn(expression, window)
+                self.assertIn('source: widgetRoot.themeWindow.cardShadowSource', shadow)
+                self.assertNotIn('../assets/', shadow)
+                for asset in ('card-shadow-dark.png', 'card-shadow-light.png'):
+                    self.assertTrue((DESKTOP / 'assets' / asset).is_file())
+
     def test_resources_are_packaged_and_do_not_use_window_ids(self):
         self.assertEqual({p.stem for p in (DESKTOP / 'controls').glob('*.qml')}, CONTROLS)
         for name in CONTROLS:
@@ -71,9 +84,7 @@ class SharedResourceTests(unittest.TestCase):
             for sep in (';', ':'):
                 self.assertIn(f'src/estudio/presentation/desktop/{folder}{sep}estudio/presentation/desktop/{folder}', workflow)
         shadow = (DESKTOP / 'widgets/SoftShadow.qml').read_text(encoding='utf-8')
-        for asset in ('card-shadow-dark.png', 'card-shadow-light.png'):
-            self.assertIn(f'../assets/{asset}', shadow)
-            self.assertTrue((DESKTOP / 'assets' / asset).is_file())
+        self.assertIn('source: widgetRoot.themeWindow.cardShadowSource', shadow)
         log = (DESKTOP / 'pages/LogPage.qml').read_text(encoding='utf-8')
         self.assertIn('signal reportRequested(string title, string body)', log)
         self.assertIn('logRoot.reportRequested(draft.title, draft.body)', log)
@@ -125,8 +136,100 @@ class SharedResourceTests(unittest.TestCase):
         self.assertNotIn('onAccepted:', confirmation)
 
 
+    def test_setup_steps_and_widgets_receive_explicit_context(self):
+        setup = (DESKTOP / 'Setup.qml').read_text(encoding='utf-8')
+        steps = ('Welcome', 'Profile', 'Schedule', 'Microphone', 'Transcription',
+                 'Provider', 'Appearance', 'System', 'Finish')
+        widgets = {'JButton', 'DesktopSwitch', 'AdvancedOptions', 'SoftShadow',
+                   'Card', 'Choice', 'FieldLabel', 'Hint', 'Rule', 'Info'}
+        self.assertEqual({p.stem for p in (DESKTOP / 'setup_pages').glob('*.qml')},
+                         {name + 'Page' for name in steps})
+        self.assertEqual({p.stem for p in (DESKTOP / 'setup_widgets').glob('*.qml')}, widgets)
+        for name in steps:
+            page = (DESKTOP / 'setup_pages' / (name + 'Page.qml')).read_text(encoding='utf-8')
+            self.assertIn(f'SetupPages.{name}Page {{', setup)
+            self.assertIn(f'objectName: "setupStep{name}"', page)
+            for prop in ('windowContext', 'setupBackend'):
+                self.assertIn(f'required property var {prop}', page)
+            self.assertNotRegex(page, r'\b(?:win|setup|uiFont|displayFont|monoFont)\b')
+            self.assertNotRegex(page, r'\b(?:schedulePromptDialog|importDialog|accelerationConfirm|locationConfirm|pageLoader)\b')
+            self.assertIn('spacing: stepRoot.windowContext.cardSpacing', page)
+        for name in widgets:
+            widget = (DESKTOP / 'setup_widgets' / (name + '.qml')).read_text(encoding='utf-8')
+            self.assertNotRegex(widget, r'\b(?:win|setup|uiFont|displayFont|monoFont)\b')
+            if name in ('Choice', 'FieldLabel', 'Hint'):
+                self.assertRegex(widget, r'(?m)^Shared\.(?:JCombo|Body|Small) \{')
+            else:
+                self.assertIn('required property var themeWindow', widget)
+        self.assertIn('sourceComponent: [welcomePage,profilePage,schedulePage,micPage,transcriptionPage,aiPage,appearancePage,systemPage,finishPage][win.form.step]', setup)
+        self.assertIn('onSourceComponentChanged: { scroll.cancelFlick(); scroll.contentY=0 }', setup)
+        self.assertIn('onAccepted: setup.installAcceleration(kind)', setup)
+        self.assertIn('onAccepted: setup.detectLocation()', setup)
+        for name, request in (('Schedule', 'requestSchedulePrompt'), ('Schedule', 'requestScheduleImport'),
+                              ('Transcription', 'requestAcceleration'), ('Appearance', 'requestLocation')):
+            page = (DESKTOP / 'setup_pages' / (name + 'Page.qml')).read_text(encoding='utf-8')
+            self.assertIn(f'stepRoot.windowContext.{request}(', page)
+            self.assertRegex(setup, rf'function {request}\([^)]*\) \{{[^\n]*\.open\(\)')
+        for name, method in (('Transcription', 'installAcceleration'), ('Appearance', 'detectLocation')):
+            page = (DESKTOP / 'setup_pages' / (name + 'Page.qml')).read_text(encoding='utf-8')
+            self.assertNotIn(f'setupBackend.{method}(', page)
+        shadow = (DESKTOP / 'setup_widgets/SoftShadow.qml').read_text(encoding='utf-8')
+        self.assertIn('opacity: widgetRoot.themeWindow.darkTheme ? .85 : .72', shadow)
+        self.assertIn('source: widgetRoot.themeWindow.cardShadowSource', shadow)
+
+
 @unittest.skipUnless(importlib.util.find_spec('PySide6'), 'PySide6 not installed')
 class SharedControlSmokeTests(unittest.TestCase):
+    def test_shadow_urls_and_images_survive_inline_adapters_and_theme_changes(self):
+        os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+        os.environ.setdefault('QT_QUICK_BACKEND', 'software')
+        from PySide6.QtCore import QUrl, QObject
+        from PySide6.QtQml import QQmlComponent, QQmlEngine
+        from PySide6.QtWidgets import QApplication
+        from shiboken6 import delete
+
+        app = QApplication.instance() or QApplication([])
+        engine = QQmlEngine()
+        for filename, folder, alias in (('Main.qml', 'widgets', 'Widgets'),
+                                         ('Setup.qml', 'setup_widgets', 'SetupWidgets')):
+            with self.subTest(window=filename):
+                source = (DESKTOP / filename).read_text(encoding='utf-8')
+                binding = next(line.strip() for line in source.splitlines()
+                               if 'readonly property url cardShadowSource:' in line)
+                adapter = next(line.strip() for line in source.splitlines()
+                               if 'component SoftShadow :' in line)
+                fixture = f"""import QtQuick
+import "{folder}" as {alias}
+Item {{
+    id: win
+    width: 400; height: 300
+    property bool darkTheme: false
+    {binding}
+    {adapter}
+    SoftShadow {{ id: inlineImage; objectName: "inlineShadow" }}
+    {alias}.SoftShadow {{ id: directImage; objectName: "directShadow"; themeWindow: win }}
+    readonly property bool imagesReady: inlineImage.status === BorderImage.Ready && directImage.status === BorderImage.Ready
+}}
+"""
+                component = QQmlComponent(engine)
+                component.setData(fixture.encode('utf-8'), QUrl.fromLocalFile(str(DESKTOP / 'ShadowFixture.qml')))
+                root = component.create()
+                self.assertIsNotNone(root, '\n'.join(error.toString() for error in component.errors()))
+                try:
+                    for dark in (False, True, False):
+                        root.setProperty('darkTheme', dark)
+                        app.processEvents()
+                        expected = DESKTOP / 'assets' / ('card-shadow-dark.png' if dark else 'card-shadow-light.png')
+                        for name in ('inlineShadow', 'directShadow'):
+                            shadow = root.findChild(QObject, name)
+                            self.assertIsNotNone(shadow)
+                            self.assertEqual(Path(shadow.property('source').toLocalFile()).resolve(), expected.resolve())
+                        self.assertTrue(root.property('imagesReady'))
+                finally:
+                    delete(root)
+                    delete(component)
+        delete(engine)
+
     def test_inline_adapters_and_live_theme_binding(self):
         os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
         os.environ.setdefault('QT_QUICK_BACKEND', 'software')

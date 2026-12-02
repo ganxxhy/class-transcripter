@@ -4,6 +4,8 @@ import QtQuick.Layouts
 import QtQuick.Window
 import QtQuick.Effects
 import "controls" as Shared
+import "setup_widgets" as SetupWidgets
+import "setup_pages" as SetupPages
 
 ApplicationWindow {
     id: win
@@ -21,6 +23,8 @@ ApplicationWindow {
     property var form: setup.state
     property var solar: setup.sky
     property bool darkTheme: !!theme.dark
+    // Resolve the asset at the window boundary, not at an inline component call site.
+    readonly property url cardShadowSource: Qt.resolvedUrl(darkTheme ? "assets/card-shadow-dark.png" : "assets/card-shadow-light.png")
     property color ink: theme.ink
     property color mute: theme.muted
     property color surface: theme.surface
@@ -89,91 +93,22 @@ ApplicationWindow {
         slotRoom.text=slot ? slot.room : ""
         slotEdit.open()
     }
+    function requestSchedulePrompt() { schedulePromptDialog.open() }
+    function requestScheduleImport() { importDialog.open() }
+    function requestLocation() { locationConfirm.open() }
+    function requestAcceleration(kind) { accelerationConfirm.kind=kind; accelerationConfirm.open() }
     component JIcon : Shared.JIcon { themeWindow: win }
     component Small : Shared.Small { themeWindow: win }
     component Body : Shared.Body { themeWindow: win }
     component Head : Shared.Head { themeWindow: win; headingFont: displayFont }
-    component JButton : Button {
-        id: action
-        property bool primary: false
-        property bool danger: false
-        property bool subtle: false
-        property string symbol: ""
-        readonly property int symbolSize: symbol === "github" ? 22 : 16
-        readonly property color buttonFill: !enabled ? win.disabledColor : primary ? (down ? win.accentPressed : hovered ? win.accentHover : win.accent) : down ? win.secondaryPressed : hovered ? win.secondaryHover : subtle ? "transparent" : win.secondaryColor
-        readonly property color buttonInk: !enabled ? win.mute : primary ? win.accentForeground : danger ? win.dangerColor : win.ink
-        font.family: uiFont
-        font.pixelSize: 13
-        font.weight: Font.DemiBold
-        implicitHeight: 38
-        leftPadding: 13
-        rightPadding: 13
-        padding: 8
-        contentItem: RowLayout {
-            spacing: 7
-            JIcon { symbol: action.symbol; visible: action.symbol !== ""; tint: action.primary ? action.buttonInk : !action.enabled ? win.mute : action.danger ? win.dangerColor : win.controlInk; Layout.preferredWidth: action.symbolSize; Layout.preferredHeight: action.symbolSize; Layout.alignment: Qt.AlignVCenter }
-            Label { objectName: "buttonLabel"; text: action.text; color: action.buttonInk; font: action.font; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; Layout.fillWidth: true; textFormat: Text.PlainText }
-        }
-        background: Rectangle {
-            radius: 11
-            color: action.buttonFill
-            border.color: action.visualFocus ? win.controlInk : "transparent"
-            border.width: action.visualFocus ? 2 : 0
-        }
-        opacity: enabled ? 1 : .65
-    }
+    component JButton : SetupWidgets.JButton { themeWindow: win; buttonFont: uiFont }
     component JField : Shared.JField { themeWindow: win }
     component JArea : Shared.JArea { themeWindow: win }
     component JCheck : Shared.JCheck { themeWindow: win }
-    component DesktopSwitch : Switch {
-        id: desktopSwitch
-        property string preference: ""
-        Layout.fillWidth: true
-        spacing: 10; padding: 2; implicitHeight: Math.max(34, contentItem.implicitHeight+4)
-        opacity: enabled ? 1 : .55
-        onToggled: if (preference) setup.setValue(preference, checked)
-        indicator: Rectangle {
-            x: desktopSwitch.leftPadding; y: (desktopSwitch.height-height)/2
-            width: 42; height: 24; radius: 12
-            color: desktopSwitch.checked ? win.accent : win.theme.switchOff
-            border.width: desktopSwitch.visualFocus ? 2 : 0; border.color: win.blue
-            Rectangle { width: 18; height: 18; radius: 9; y: 3; x: 3 + 18*desktopSwitch.visualPosition; color: desktopSwitch.checked ? win.accentForeground : "white"; Behavior on x { NumberAnimation { duration: 120 } } }
-        }
-        contentItem: Label { text: desktopSwitch.text; color: desktopSwitch.enabled ? win.ink : win.mute; font: desktopSwitch.font; leftPadding: desktopSwitch.indicator.width+desktopSwitch.spacing; verticalAlignment: Text.AlignVCenter; wrapMode: Text.Wrap; textFormat: Text.PlainText }
-        background: Rectangle { radius: 9; color: desktopSwitch.enabled && desktopSwitch.hovered ? win.hoverColor : "transparent" }
-    }
+    component DesktopSwitch : SetupWidgets.DesktopSwitch { themeWindow: win; setupBackend: setup }
     component JCombo : Shared.JCombo { themeWindow: win }
     component JSpin : Shared.JSpin { themeWindow: win }
-    component AdvancedOptions : Rectangle {
-        id: advanced
-        default property alias content: advancedBody.data
-        property string description: ""
-        property bool expanded: false
-        Layout.fillWidth: true
-        radius: 12; color: win.disclosureColor; border.width: 0
-        implicitHeight: advancedLayout.implicitHeight + 20
-        ColumnLayout {
-            id: advancedLayout
-            anchors.fill: parent; anchors.margins: 10; spacing: 10
-            Button {
-                id: advancedHeader
-                Layout.fillWidth: true; implicitHeight: advancedHeaderContent.implicitHeight+12
-                onClicked: advanced.expanded = !advanced.expanded
-                background: Rectangle { radius: 8; color: advancedHeader.down ? win.pressedColor : advancedHeader.hovered ? win.hoverColor : "transparent"; border.width: advancedHeader.visualFocus ? 2 : 0; border.color: win.controlInk }
-                contentItem: RowLayout {
-                    id: advancedHeaderContent
-                    ColumnLayout {
-                        Layout.fillWidth: true; spacing: 3
-                        Body { text: "Opciones avanzadas"; font.weight: Font.DemiBold; Layout.fillWidth: true }
-                        Small { text: advanced.description; Layout.fillWidth: true }
-                    }
-                    Chevron { strokeColor: win.mute; expanded: advanced.expanded; Layout.alignment: Qt.AlignVCenter }
-                }
-            }
-            Rule { visible: advanced.expanded }
-            ColumnLayout { id: advancedBody; Layout.fillWidth: true; spacing: 10; visible: advanced.expanded }
-        }
-    }
+    component AdvancedOptions : SetupWidgets.AdvancedOptions { themeWindow: win }
     component SkeletonBlock : Shared.SkeletonBlock { themeWindow: win }
     component JDialog : Dialog {
         id: panel
@@ -197,56 +132,14 @@ ApplicationWindow {
             var cancel = standardButton(Dialog.Cancel); if (cancel) cancel.text = "Cancelar"
         }
     }
-    component SoftShadow : BorderImage {
-        anchors.fill: parent
-        anchors.leftMargin: -24; anchors.rightMargin: -24
-        anchors.topMargin: -20; anchors.bottomMargin: -24
-        z: -1
-        source: win.darkTheme ? "assets/card-shadow-dark.png" : "assets/card-shadow-light.png"
-        border.left: 48; border.right: 48; border.top: 44; border.bottom: 48
-        horizontalTileMode: BorderImage.Stretch; verticalTileMode: BorderImage.Stretch
-        opacity: win.darkTheme ? .85 : .72
-    }
-    component Card : Rectangle {
-        id: card
-        default property alias content: body.data
-        property int inset: 20
-        color: Qt.rgba(win.surface.r,win.surface.g,win.surface.b,win.effectiveCardOpacity); radius: 18
-        border.width: 0
-        implicitHeight: body.implicitHeight + 2*inset
-        implicitWidth: body.implicitWidth + 2*inset
-        property Item shadowItem: SoftShadow { parent: card }
-        ColumnLayout { id: body; anchors.fill: parent; anchors.margins: card.inset; spacing: 13 }
-    }
+    component SoftShadow : SetupWidgets.SoftShadow { themeWindow: win }
+    component Card : SetupWidgets.Card { themeWindow: win }
     component Section : Shared.Section { themeWindow: win }
-    component Choice : JCombo {
-        property string setting: ""
-        property var selected: null
-        Layout.fillWidth: true
-        textRole: "label"; valueRole: "value"
-        currentIndex: win.indexOf(model,selected,"value")
-        onActivated: function(index) {
-            if (optionAvailable(index)) setup.setValue(setting,currentValue)
-            else currentIndex=win.indexOf(model,selected,"value")
-        }
-    }
-    component FieldLabel : Body { font.weight: Font.DemiBold; Layout.fillWidth: true }
-    component Hint : Small { Layout.fillWidth: true }
-    component Rule : Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: win.line }
-    component Info : Rectangle {
-        id: info
-        property string message: ""
-        property string symbol: "doc"
-        property bool warning: false
-        Layout.fillWidth: true; radius: 14
-        color: win.blend(win.paper,warning ? Qt.color("#F08C00") : win.accent,.09)
-        implicitHeight: infoRow.implicitHeight+26
-        RowLayout {
-            id: infoRow; anchors.fill: parent; anchors.margins: 13; spacing: 10
-            JIcon { symbol: info.symbol; tint: info.warning ? win.dangerColor : win.blue; Layout.preferredWidth: 22; Layout.preferredHeight: 22; Layout.alignment: Qt.AlignTop }
-            Body { text: info.message; Layout.fillWidth: true }
-        }
-    }
+    component Choice : SetupWidgets.Choice { themeWindow: win; setupBackend: setup }
+    component FieldLabel : SetupWidgets.FieldLabel { themeWindow: win }
+    component Hint : SetupWidgets.Hint { themeWindow: win }
+    component Rule : SetupWidgets.Rule { themeWindow: win }
+    component Info : SetupWidgets.Info { themeWindow: win }
     component Heading : ColumnLayout {
         property string label: ""
         property string description: ""
@@ -471,374 +364,65 @@ ApplicationWindow {
     } // setupScene
     Component {
         id: welcomePage
-        ColumnLayout {
-            spacing: win.cardSpacing
-            Rectangle {
-                Layout.fillWidth: true; implicitHeight: 154; radius: 18; color: Qt.rgba(win.surface.r,win.surface.g,win.surface.b,win.effectiveCardOpacity)
-                RowLayout { anchors.fill: parent; anchors.margins: 20; spacing: 18
-                    JIcon { symbol: "sun"; Layout.preferredWidth: 78; Layout.preferredHeight: 78; sourceSize: Qt.size(112, 112) }
-                    ColumnLayout { Layout.fillWidth: true; spacing: 8
-                        Head { Layout.fillWidth: true; text: "Tus clases, organizadas."; font.pixelSize: 26 }
-                        Body { Layout.fillWidth: true; text: "Graba, transcribe y convierte tus clases en apuntes con Estudio." }
-                    }
-                }
-            }
-            Card { Layout.fillWidth: true; Section { symbol: "mic"; label: "Transcripción local" } Hint { text: "El audio se procesa en tu equipo. Solo se conserva si decides guardar las grabaciones." } }
-            Card { Layout.fillWidth: true; Section { symbol: "doc"; label: "Inteligencia artificial opcional" } Hint { text: "Si eliges un servicio externo, el texto puede enviarse al proveedor y consumir sus límites o créditos." } }
-            Info { symbol: "shield-alert"; warning: true; message: "Antes de grabar, asegúrate de contar con permiso del profesorado y cumplir las normas de tu universidad. Estudio te pedirá confirmación antes de activar la escucha." }
-            Hint { text: "Puedes saltar pasos, cerrar el asistente y retomarlo después. Todo se puede modificar desde Ajustes."; color: win.solar.muted }
+        SetupPages.WelcomePage {
+            windowContext: win; setupBackend: setup
+            headingFont: displayFont; buttonFont: uiFont; clockFont: monoFont
         }
     }
     Component {
         id: profilePage
-        ColumnLayout { spacing: win.cardSpacing
-            Card {
-                Layout.fillWidth: true
-                Section { symbol: "book"; label: "Tu perfil" }
-                RowLayout { Layout.fillWidth: true; spacing: 14
-                    Rectangle { Layout.preferredWidth: 70; Layout.preferredHeight: 70; radius: 35; color: win.selectedColor
-                        Image { anchors.fill: parent; source: win.form.avatar; visible: win.form.avatar!==""; fillMode: Image.PreserveAspectFit }
-                        Head { anchors.centerIn: parent; visible: !win.form.avatar; text: win.form.name.trim().slice(0,1).toUpperCase() || "?"; color: win.blue }
-                    }
-                    ColumnLayout { Layout.fillWidth: true; JButton { text: "Elegir foto"; onClicked: setup.chooseAvatar() } Hint { text: "Opcional · Se guarda localmente." } }
-                }
-                FieldLabel { text: "Nombre" }
-                JField { objectName: "setupName"; Layout.fillWidth: true; placeholderText: "Cómo quieres que te llamemos"; text: win.form.name; maximumLength: 120; onTextEdited: setup.setValue("name",text) }
-                FieldLabel { text: "Estudios" }
-                JField { Layout.fillWidth: true; placeholderText: "Ej. Ingeniería informática"; text: win.form.studies; maximumLength: 160; onTextEdited: setup.setValue("studies",text) }
-            }
+        SetupPages.ProfilePage {
+            windowContext: win; setupBackend: setup
+            headingFont: displayFont; buttonFont: uiFont; clockFont: monoFont
         }
     }
     Component {
         id: schedulePage
-        ColumnLayout {
-            spacing: win.cardSpacing
-            Card {
-                Layout.fillWidth: true
-                Section { symbol: "doc"; label: "Importar asignaturas y horario con IA" }
-                Hint { text: "Copia el prompt, abre tu IA y adjunta una captura o documento con tu horario. Después pega el JSON que genere para añadir las asignaturas y franjas." }
-                Flow {
-                    Layout.fillWidth: true; spacing: 7
-                    JButton { objectName: "setupCopySchedulePrompt"; text: "Copiar prompt"; primary: true; onClicked: setup.copyPrompt() }
-                    JButton { objectName: "setupViewSchedulePrompt"; text: "Ver prompt"; onClicked: schedulePromptDialog.open() }
-                    JButton { objectName: "setupOpenChatGPT"; text: "ChatGPT"; symbol: "arrow"; onClicked: Qt.openUrlExternally("https://chatgpt.com/") }
-                    JButton { objectName: "setupOpenClaude"; text: "Claude"; symbol: "arrow"; onClicked: Qt.openUrlExternally("https://claude.ai/") }
-                }
-                Flow {
-                    Layout.fillWidth: true; spacing: 7
-                    JButton { objectName: "setupPasteSchedule"; text: "Pegar JSON"; onClicked: importDialog.open() }
-                    JButton { objectName: "setupImportScheduleFile"; text: "Abrir archivo JSON"; onClicked: setup.importFile() }
-                }
-                Hint { text: "También puedes crear o editar las asignaturas y el horario manualmente. La importación no elimina lo que ya tienes." }
-            }
-            Card {
-                Layout.fillWidth: true
-                Section { symbol: "book"; label: "Asignaturas" }
-                Flow {
-                    Layout.fillWidth: true; spacing: 7
-                    Repeater { model: win.form.subjects
-                        Button {
-                            id: subjectChip
-                            required property var modelData
-                            text: modelData.name; implicitHeight: 34; leftPadding: 12; rightPadding: 12; topPadding: 5; bottomPadding: 5
-                            background: Rectangle { radius: 17; color: win.blend(win.surface, Qt.color(subjectChip.modelData.color), subjectChip.hovered ? .25 : .14); border.color: subjectChip.visualFocus ? win.blue : "transparent"; border.width: subjectChip.visualFocus ? 2 : 0 }
-                            contentItem: RowLayout {
-                                spacing: 7
-                                Rectangle { width: 10; height: 10; radius: 5; color: subjectChip.modelData.color }
-                                Label { text: subjectChip.text; color: win.ink; font.weight: Font.DemiBold; font.pixelSize: 13; elide: Text.ElideRight; Layout.maximumWidth: 200 }
-                            }
-                            onClicked: win.editSubject(modelData)
-                        }
-                    }
-                    JButton { text: "+ Añadir asignatura"; primary: !win.form.subjects.length; onClicked: win.editSubject(null) }
-                }
-                Hint { text: "Pulsa una asignatura para cambiar su nombre o color." }
-            }
-            Card {
-                id: calendarCard; Layout.fillWidth: true; inset: 14
-                property int startHour: { var h=8; for(var i=0;i<win.form.schedule.length;i++) h=Math.min(h,Math.floor(win.form.schedule[i].startMin/60)); return h }
-                property int endHour: { var h=20; for(var i=0;i<win.form.schedule.length;i++) h=Math.max(h,Math.ceil(win.form.schedule[i].endMin/60)); return h }
-                property int hourHeight: 34
-                RowLayout { Layout.fillWidth: true
-                    Section { symbol: "calendar"; label: "Semana habitual"; Layout.fillWidth: true }
-                    JButton { text: "Añadir clase"; primary: true; onClicked: win.editSlot(null) }
-                }
-                Hint { text: "Pulsa un hueco libre para añadir una clase, o una franja para editarla." }
-                RowLayout { Layout.fillWidth: true; spacing: 3
-                    Item { Layout.preferredWidth: 40; implicitHeight: 30 }
-                    Repeater { model: 7
-                        Rectangle { required property int index; Layout.fillWidth: true; Layout.preferredWidth: 1; implicitHeight: 30; radius: 8; color: index===win.form.todayIndex ? win.selectedColor : win.paper
-                            Label { anchors.centerIn: parent; text: win.dayNames[index].slice(0,3); color: win.ink; font.weight: Font.DemiBold; font.pixelSize: 12 }
-                        }
-                    }
-                }
-                RowLayout { Layout.fillWidth: true; spacing: 3
-                    Item { Layout.preferredWidth: 40; Layout.preferredHeight: (calendarCard.endHour-calendarCard.startHour)*calendarCard.hourHeight
-                        Repeater { model: calendarCard.endHour-calendarCard.startHour
-                            Label { required property int index; y: index*calendarCard.hourHeight+4; text: ("0"+(calendarCard.startHour+index)).slice(-2)+":00"; color: win.mute; font.family: monoFont; font.pixelSize: 10 }
-                        }
-                    }
-                    Repeater { model: 7
-                        Rectangle {
-                            id: dayColumn; required property int index; Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.preferredHeight: (calendarCard.endHour-calendarCard.startHour)*calendarCard.hourHeight
-                            color: index===win.form.todayIndex ? win.blend(win.paper,win.accent,.09) : win.paper; radius: 7; clip: true
-                            Repeater { model: calendarCard.endHour-calendarCard.startHour
-                                Rectangle { required property int index; width: dayColumn.width; height: 1; y: index*calendarCard.hourHeight; color: win.line }
-                            }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: function(mouse) { win.editSlot(null,dayColumn.index,Math.min(23,calendarCard.startHour+Math.floor(mouse.y/calendarCard.hourHeight))) } }
-                            Repeater { model: win.form.schedule.filter(function(slot){return slot.dayIndex===dayColumn.index})
-                                Button {
-                                    id: slotButton; required property var modelData
-                                    x: 2; width: dayColumn.width-4; y: (modelData.startMin-calendarCard.startHour*60)/60*calendarCard.hourHeight+1
-                                    height: Math.max(12,(modelData.endMin-modelData.startMin)/60*calendarCard.hourHeight-2); padding: 5
-                                    Accessible.name: modelData.subject+" "+modelData.start+" a "+modelData.end
-                                    background: Rectangle { radius: 6; color: win.blend(win.surface,Qt.color(slotButton.modelData.color),(win.darkTheme ? .23 : .18) + (slotButton.down ? .08 : slotButton.hovered ? .04 : 0)); border.color: slotButton.visualFocus ? win.blue : "transparent"; border.width: slotButton.visualFocus ? 2 : 0
-                                        Rectangle { anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom; width: 3; radius: 2; color: slotButton.modelData.color }
-                                    }
-                                    contentItem: Label { text: slotButton.modelData.subject; color: win.ink; font.pixelSize: 11; font.weight: Font.DemiBold; elide: Text.ElideRight; wrapMode: Text.Wrap; maximumLineCount: 2; verticalAlignment: Text.AlignVCenter }
-                                    onClicked: win.editSlot(modelData)
-                                    ToolTip.visible: hovered; ToolTip.text: modelData.subject+" · "+modelData.start+"–"+modelData.end+(modelData.room?" · "+modelData.room:"")
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Info { symbol: "calendar"; message: win.form.scheduleValid ? "Horario preparado. Podrás activar la escucha automática en el paso siguiente." : "Puedes continuar sin horario. La escucha automática permanecerá desactivada hasta que añadas alguna franja válida." }
+        SetupPages.SchedulePage {
+            windowContext: win; setupBackend: setup
+            headingFont: displayFont; buttonFont: uiFont; clockFont: monoFont
         }
     }
     Component {
         id: micPage
-        ColumnLayout { spacing: win.cardSpacing
-            Card { Layout.fillWidth: true
-                Section { symbol: "mic"; label: "Entrada de audio" }
-                SkeletonBlock { objectName: "setupMicSkeleton"; lines: 2; visible: win.form.workerKind === "mics" && !win.form.micsChecked }
-                Choice { setting: "microphone"; model: win.form.microphones; selected: win.form.microphone; visible: !(win.form.workerKind === "mics" && !win.form.micsChecked); enabled: !win.form.micTesting }
-                RowLayout { Layout.fillWidth: true
-                    JButton { text: "Detectar micrófonos"; enabled: !win.form.micTesting; onClicked: setup.detectMics() }
-                    JButton { objectName: "setupTestMic"; text: win.form.micTesting ? "Terminar prueba" : "Probar micrófono"; primary: true; onClicked: setup.testMic() }
-                }
-                Rectangle { Layout.fillWidth: true; implicitHeight: 60; radius: 13; color: win.paper
-                    RowLayout { anchors.fill: parent; anchors.margins: 12; spacing: 10
-                        JIcon { symbol: "mic"; Layout.preferredWidth: 22; Layout.preferredHeight: 22 }
-                        RowLayout { Layout.fillWidth: true; spacing: 3
-                            Repeater { model: 32
-                                Rectangle { required property int index; Layout.fillWidth: true; implicitHeight: 25; radius: 3; color: setup.audioLevel*32>index ? win.accent : win.line; Behavior on color { ColorAnimation { duration: 60 } } }
-                            }
-                        }
-                    }
-                }
-                Hint { text: win.form.micTesting ? win.form.micName+" · Audio descartado" : "La prueba no guarda ni transcribe audio." }
-            }
-            Card { Layout.fillWidth: true
-                Section { symbol: "settings"; label: "Grabación" }
-                DesktopSwitch { preference: "saveAudio"; text: "Conservar el audio de las clases"; checked: win.form.saveAudio }
-                Hint { text: "Desactivado por defecto para ahorrar espacio. Las transcripciones se conservan." }
-                DesktopSwitch { objectName: "setupAutoListen"; preference: "autoListen"; text: "Activar escucha automática al abrir Estudio"; checked: win.form.autoListen; enabled: win.form.scheduleValid }
-                Hint { text: win.form.scheduleValid ? "Se pedirá permiso antes de activar el micrófono." : "Configura un horario antes de activar esta opción." }
-                AdvancedOptions {
-                    description: "Márgenes de grabación automática (minutos)"
-                    GridLayout {
-                        Layout.fillWidth: true; columns: width>=535 ? 3 : 1; columnSpacing: 8; rowSpacing: 8
-                        Repeater {
-                            model: [{key:"startMargin",label:"Antes de clase"},{key:"breakMargin",label:"Descanso"},{key:"endMargin",label:"Después de clase"}]
-                            Rectangle {
-                                required property var modelData
-                                Layout.fillWidth: true; Layout.preferredWidth: 1; radius: 10; color: win.surface
-                                implicitHeight: marginFields.implicitHeight+16
-                                ColumnLayout {
-                                    id: marginFields; anchors.fill: parent; anchors.margins: 8; spacing: 5
-                                    Small { text: modelData.label; Layout.alignment: Qt.AlignHCenter }
-                                    JSpin { from: 0; to: 120; editable: true; value: win.form[modelData.key]; Layout.fillWidth: true; Layout.maximumWidth: 168; Layout.alignment: Qt.AlignHCenter; onValueModified: setup.setValue(modelData.key,value) }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+        SetupPages.MicrophonePage {
+            windowContext: win; setupBackend: setup
+            headingFont: displayFont; buttonFont: uiFont; clockFont: monoFont
         }
     }
     Component {
         id: transcriptionPage
-        ColumnLayout { spacing: win.cardSpacing
-            Card { Layout.fillWidth: true
-                Section { symbol: "mic"; label: "Modelo de voz" }
-                FieldLabel { text: "Modelo Whisper" }
-                Choice { setting: "model"; selected: win.form.model; model: [{value:"auto",label:"Automático · recomendado"},{value:"small",label:"small · aprox. 0,5 GB"},{value:"medium",label:"medium · aprox. 1,5 GB"},{value:"large-v3-turbo",label:"large-v3-turbo · aprox. 1,6 GB"},{value:"large-v3",label:"large-v3 · aprox. 3,1 GB"}] }
-                Hint { text: "Estudio comprobará y preparará el modelo al abrirse. Podrás ver el progreso y reintentar si falla." }
-                FieldLabel { text: "Dispositivo de transcripción" }
-                Choice { setting: "device"; model: win.form.devices; selected: win.form.device }
-                Hint { text: "Automático utiliza un acelerador preparado o CPU. Vulkan se selecciona expresamente." }
-                AdvancedOptions {
-                    description: "Ubicación de los modelos Whisper"
-                    Body { Layout.fillWidth: true; text: win.form.modelLocation || "Carpeta de datos de Estudio" }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        JButton { text: "Elegir carpeta"; enabled: !win.form.existing; onClicked: setup.chooseModelLocation(false) }
-                        JButton { text: "Restablecer"; subtle: true; enabled: !win.form.existing && !!win.form.modelLocation; onClicked: setup.chooseModelLocation(true) }
-                    }
-                    Hint { text: win.form.existing ? "Para trasladar modelos existentes, usa Ajustes." : "Se creará una caché privada al preparar el modelo. No se modificarán otras cachés." }
-                }
-            }
-            Card { Layout.fillWidth: true
-                RowLayout { Layout.fillWidth: true; Section { symbol: "cpu"; label: "Aceleración de hardware"; Layout.fillWidth: true } JButton { text: "Comprobar hardware"; onClicked: setup.detectHardware() } }
-                SkeletonBlock { objectName: "setupHardwareSkeleton"; lines: 3; visible: win.form.workerKind === "hardware" && !win.form.hardwareChecked }
-                Hint { visible: !(win.form.workerKind === "hardware" && !win.form.hardwareChecked); text: win.form.hardwareChecked ? "GPU detectadas: "+(win.form.vendors.length ? win.form.vendors.join(", ").toUpperCase() : "ninguna compatible; CPU disponible") : "Detectando aceleradores…" }
-                Repeater { model: [{key:"cuda",title:"NVIDIA · CUDA / cuDNN",help:"Bibliotecas opcionales para GPU NVIDIA.",vendor:"nvidia"},{key:"openvino",title:"Intel · OpenVINO",help:"Runtime y modelo para GPU Intel.",vendor:"intel"},{key:"vulkan",title:"AMD / Intel · Vulkan",help:win.form.vulkanText,vendor:"amd"}]
-                    ColumnLayout { required property var modelData; Layout.fillWidth: true; spacing: 5; visible: !(win.form.workerKind === "hardware" && !win.form.hardwareChecked)
-                        Rule {}
-                        RowLayout { Layout.fillWidth: true
-                            ColumnLayout { Layout.fillWidth: true; FieldLabel { text: modelData.title } Hint { text: modelData.help || "GPU integrada o dedicada." } }
-                            JButton { text: "Preparar"; enabled: win.form.hardwareChecked && (modelData.key==="vulkan" ? win.form.vulkanAvailable && (win.form.vendors.indexOf("amd")>=0 || win.form.vendors.indexOf("intel")>=0) : win.form.vendors.indexOf(modelData.vendor)>=0); onClicked: { accelerationConfirm.kind=modelData.key; accelerationConfirm.open() } }
-                        }
-                    }
-                }
-                Hint { text: "Las descargas opcionales pueden ocupar varios GB. Puedes prepararlas más adelante desde Ajustes." }
-            }
+        SetupPages.TranscriptionPage {
+            windowContext: win; setupBackend: setup
+            headingFont: displayFont; buttonFont: uiFont; clockFont: monoFont
         }
     }
     Component {
         id: aiPage
-        ColumnLayout { spacing: win.cardSpacing
-            Card { Layout.fillWidth: true
-                Section { symbol: "doc"; label: "Resúmenes automáticos" }
-                DesktopSwitch { preference: "autoSummaries"; text: "Generar resúmenes automáticamente"; checked: win.form.autoSummaries }
-                Hint { text: "Desactivado por defecto. Si lo activas, se enviará texto al proveedor configurado y puede consumir tokens o cuota." }
-            }
-            Card { Layout.fillWidth: true
-                Section { symbol: "settings"; label: "Proveedor de inteligencia artificial" }
-                Choice { id: providerChoice; setting: "provider"; selected: win.form.provider; model: [{value:"off",label:"Sin proveedor de resúmenes"},{value:"chatgpt",label:"Cuenta de ChatGPT"},{value:"claude",label:"Claude API"},{value:"gemini",label:"Gemini API"},{value:"openai",label:"Servidor compatible con OpenAI"}] }
-                ColumnLayout { Layout.fillWidth: true; visible: win.form.provider==="chatgpt"
-                    JButton { text: "Conectar ChatGPT / consultar modelos"; primary: true; onClicked: setup.connectChat() }
-                    SkeletonBlock { objectName: "setupChatModelsSkeleton"; lines: 2; visible: win.form.workerKind === "chatModels" && !win.form.chatModels.length }
-                    FieldLabel { text: "Modelos autorizados"; visible: win.form.chatModels.length>0 }
-                    Choice { setting: "aiModel"; selected: win.form.aiModel; model: win.form.chatModels; visible: win.form.chatModels.length>0 }
-                }
-                ColumnLayout { Layout.fillWidth: true; visible: win.form.provider!=="off"
-                    FieldLabel { text: "Modelo de IA" }
-                    JField { Layout.fillWidth: true; text: win.form.aiModel; placeholderText: "Modelo"; onTextEdited: setup.setValue("aiModel",text) }
-                    FieldLabel { text: "URL del servidor"; visible: win.form.provider==="openai" }
-                    JField { Layout.fillWidth: true; visible: win.form.provider==="openai"; text: win.form.endpoint; onTextEdited: setup.setValue("endpoint",text); placeholderText: "http://localhost:11434/v1" }
-                    FieldLabel { text: "Clave API (si es necesaria)"; visible: win.form.provider!=="chatgpt" }
-                    JField { id: keyField; Layout.fillWidth: true; visible: win.form.provider!=="chatgpt"; echoMode: TextInput.Password; placeholderText: "Opcional si ya está configurada"; onTextEdited: setup.setValue("apiKey",text); property string selectedProvider: win.form.provider; onSelectedProviderChanged: text="" }
-                }
-                Info { message: "No es necesario conectar una cuenta para transcribir tus clases. Puedes configurar el proveedor más adelante." }
-                AdvancedOptions {
-                    description: "Integración opcional con Claude Desktop (MCP)"
-                    DesktopSwitch { preference: "mcpEnabled"; text: "Permitir que Claude Desktop consulte mis clases"; checked: win.form.mcpEnabled; enabled: !win.form.mcp.isolated && !win.form.mcp.invalid && !!win.form.mcp.available }
-                    Hint { text: win.form.mcp.isolated ? "No disponible en perfiles aislados." : win.form.mcp.invalid ? "La configuración de Claude no es válida; no se modificará." : !win.form.mcp.available ? "Claude Desktop no detectado." : "Independiente del proveedor de resúmenes. Se aplicará al finalizar; reinicia Claude después." }
-                }
-            }
+        SetupPages.ProviderPage {
+            windowContext: win; setupBackend: setup
+            headingFont: displayFont; buttonFont: uiFont; clockFont: monoFont
         }
     }
     Component {
         id: appearancePage
-        ColumnLayout {
-            property alias weatherPreview: setupSkyOptions.previewWeather
-            property alias cardPreview: setupSkyOptions
-            spacing: win.cardSpacing
-            Card { objectName: "setupAppearanceCard"; Layout.fillWidth: true
-                Section { symbol: "sun"; label: "Tema y color de acento" }
-                FieldLabel { text: "Tema" }
-                Choice { setting: "theme"; selected: win.form.theme; model: [{value:"sky",label:"Según el cielo"},{value:"system",label:"Según el sistema"},{value:"light",label:"Claro"},{value:"dark",label:"Oscuro"}] }
-                FieldLabel { text: "Color de acento" }
-                Choice { setting: "accent"; selected: win.form.accent; disabledIndexes: win.theme.systemAccentAvailable ? [] : [2]; model: [{value:"solar",label:"Según el cielo"},{value:"jornada",label:"Azul Jornada"},{value:"system",label:win.theme.systemAccentAvailable?"Según el sistema":"Según el sistema (no disponible)"}] }
-                Hint { text: "El asistente recorre un día de Jornada. Si eliges un tema o acento fijo, se aplicará desde ahora; al entrar en Estudio, el cielo seguirá la hora y ubicación reales." }
-                FieldLabel { text: "Ubicación aproximada del cielo" }
-                Choice { setting: "city"; selected: win.form.city; model: win.form.cities }
-                JButton { text: "Detectar ubicación aproximada por IP"; onClicked: locationConfirm.open() }
-                Rule {}
-                SkyPreferences {
-                    id: setupSkyOptions
-                    objectName: "setupSkyPreferences"; Layout.fillWidth: true
-                    fullBackgroundPreview: true
-                    prefs: win.form; colors: win.theme; skyState: win.solar
-                    active: win.visible && win.visibility !== Window.Minimized
-                    onPreferenceChanged: function(key,value) { setup.setValue(key,value) }
-                }
-            }
-            Card { Layout.fillWidth: true
-                Section { symbol: "settings"; label: "Panel de actividad" }
-                Choice { objectName: "setupActivityChoice"; setting: "panel"; selected: win.form.panel; model: [{value:"quick",label:"Widget rápido"},{value:"compact",label:"Compacto"}] }
-                FieldLabel { text: "Vista previa" }
-                RowLayout {
-                    Layout.fillWidth: true; spacing: 14
-                    Rectangle {
-                        // Same sidebar width and insets as the real application.
-                        Layout.preferredWidth: 216; Layout.minimumWidth: 216
-                        implicitHeight: activityPreview.implicitHeight + 30
-                        radius: 15; color: win.sidebar
-                        ActivityPanel {
-                            id: activityPreview
-                            objectName: "setupActivityPreview"
-                            anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-                            anchors.margins: 15; height: implicitHeight
-                            paletteData: win.theme; uiFamily: uiFont
-                            quick: win.form.panel === "quick"
-                            kind: "idle"; activityLabel: "En espera"; description: "Micrófono inactivo"
-                            nextClassText: "Próxima franja · Lunes · 09:00\nProgramación"
-                            modelText: "Whisper local"
-                            primaryText: "Abrir grabadora"; secondaryText: "Activar automático"
-                            preview: true
-                            property Item shadowItem: SoftShadow { parent: activityPreview; opacity: win.darkTheme ? .65 : .55 }
-                        }
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter; spacing: 7
-                        Body { Layout.fillWidth: true; font.weight: Font.DemiBold; text: win.form.panel === "quick" ? "Widget rápido" : "Compacto" }
-                        Hint { text: win.form.panel === "quick" ? "Incluye la próxima clase, el motor de transcripción y un acceso directo a la escucha automática." : "Muestra el estado y la acción principal, ocupando menos espacio en la barra lateral." }
-                        Hint { text: "Ejemplo visual con datos ficticios. No activa el micrófono ni ejecuta acciones." }
-                    }
-                }
-            }
+        SetupPages.AppearancePage {
+            windowContext: win; setupBackend: setup
+            headingFont: displayFont; buttonFont: uiFont; clockFont: monoFont
         }
     }
     Component {
         id: systemPage
-        ColumnLayout { spacing: win.cardSpacing
-            Card { Layout.fillWidth: true
-                Section { symbol: "settings"; label: "Comportamiento de la aplicación" }
-                DesktopSwitch { preference: "login"; text: "Iniciar Estudio al iniciar sesión"; checked: win.form.login; enabled: win.form.loginSupported }
-                Hint { visible: !win.form.loginSupported; text: win.form.loginIsolated ? "No disponible en instancias aisladas de desarrollo: evita crear registros de inicio de prueba." : "El sistema no permite configurar el inicio automático." }
-                FieldLabel { text: "Al iniciar con el sistema" }
-                Choice { setting: "startup"; selected: win.form.desktop.startup; enabled: win.form.login; disabledIndexes: win.form.trayAvailable ? [] : [1]; model: [{value:"window",label:"Mostrar ventana"},{value:"tray",label:win.form.trayAvailable?"Iniciar en la bandeja":"Bandeja (no disponible)"},{value:"minimize",label:"Minimizado en la barra de tareas"}] }
-                FieldLabel { text: "Al cerrar la ventana" }
-                Choice { setting: "close"; selected: win.form.desktop.close; disabledIndexes: win.form.trayAvailable ? [] : [0]; model: [{value:"tray",label:win.form.trayAvailable?"Minimizar a la bandeja":"Bandeja (no disponible)"},{value:"minimize",label:"Minimizar a la barra de tareas"},{value:"exit",label:"Salir de Estudio"},{value:"ask",label:"Preguntar cada vez"}] }
-                Hint { text: "Si no hay bandeja compatible, se utilizará la barra de tareas. El inicio de sesión no activa el micrófono." }
-            }
-            Card { Layout.fillWidth: true
-                Section { symbol: "check"; label: "Notificaciones" }
-                DesktopSwitch { preference: "notifications"; text: "Notificaciones del sistema"; checked: win.form.desktop.notifications }
-                DesktopSwitch { preference: "backgroundOnly"; text: "Notificar solo en segundo plano"; checked: win.form.desktop.backgroundOnly; enabled: win.form.desktop.notifications }
-                Repeater { model: [{key:"recording",label:"Inicio y fin de grabación"},{key:"transcription",label:"Transcripciones completadas"},{key:"summary",label:"Resúmenes disponibles"},{key:"upcoming",label:"Avisar de próximas clases"},{key:"error",label:"Errores importantes"},{key:"warning",label:"Advertencias técnicas"}]
-                    DesktopSwitch { required property var modelData; preference: modelData.key; text: modelData.label; checked: win.form.desktop.categories[modelData.key]; enabled: win.form.desktop.notifications }
-                }
-            }
-            Card { Layout.fillWidth: true
-                Section { symbol: "settings"; label: "Actualizaciones" }
-                DesktopSwitch { preference: "checkUpdates"; text: "Comprobar actualizaciones automáticamente"; checked: win.form.desktop.checkUpdates }
-                DesktopSwitch { preference: "update"; text: "Notificar nuevas versiones"; checked: win.form.desktop.categories.update }
-                DesktopSwitch { preference: "downloadUpdates"; text: "Descargar actualizaciones automáticamente"; checked: win.form.desktop.downloadUpdates }
-                Hint { text: "La instalación siempre requiere confirmación. No interrumpe grabaciones ni tareas en curso." }
-            }
+        SetupPages.SystemPage {
+            windowContext: win; setupBackend: setup
+            headingFont: displayFont; buttonFont: uiFont; clockFont: monoFont
         }
     }
     Component {
         id: finishPage
-        ColumnLayout { spacing: win.cardSpacing
-            Rectangle { Layout.fillWidth: true; implicitHeight: 105; color: Qt.rgba(win.surface.r,win.surface.g,win.surface.b,win.effectiveCardOpacity); radius: 17
-                RowLayout { anchors.fill: parent; anchors.margins: 16
-                    JIcon { symbol: "check"; Layout.preferredWidth: 52; Layout.preferredHeight: 52; sourceSize: Qt.size(64, 64) }
-                    ColumnLayout { Layout.fillWidth: true; Head { text: "¡Todo preparado!" } Hint { text: "Puedes revisar cualquier paso o entrar en Estudio." } }
-                }
-            }
-            Card { Layout.fillWidth: true
-                Section { symbol: "settings"; label: "Tus preferencias" }
-                Repeater { model: [{label:"Perfil",value:win.form.name||"Pendiente"},{label:"Horario",value:win.form.schedule.length ? win.form.schedule.length + (win.form.schedule.length===1 ? " franja" : " franjas") : "Sin franjas programadas"},{label:"Modelo",value:win.form.model+" · "+win.form.device},{label:"Grabaciones automáticas",value:win.form.autoListen?"Activadas":"Desactivadas"},{label:"Resúmenes automáticos",value:win.form.autoSummaries?"Activados":"Desactivados"},{label:"Proveedor",value:win.form.provider==="off"?"Sin proveedor de resúmenes":win.form.provider},{label:"Integración MCP",value:win.form.mcpEnabled?"Activada":"Desactivada"},{label:"Inicio con el sistema",value:win.form.login?"Activado":"Desactivado"},{label:"Actualizaciones",value:win.form.desktop.downloadUpdates?"Descarga automática":"Descarga manual"}]
-                    RowLayout { required property var modelData; Layout.fillWidth: true; Body { text: modelData.label; Layout.fillWidth: true } Body { text: modelData.value; color: win.blue; font.weight: Font.DemiBold; Layout.maximumWidth: 220 } }
-                }
-            }
-            Info { symbol: "cpu"; message: "Al entrar, Estudio preparará Whisper. Si has dejado algo pendiente, podrás configurarlo desde Ajustes." }
+        SetupPages.FinishPage {
+            windowContext: win; setupBackend: setup
+            headingFont: displayFont; buttonFont: uiFont; clockFont: monoFont
         }
     }
     JDialog {
