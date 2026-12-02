@@ -6,6 +6,8 @@ Si cambia el panel `hub/mis-clases.html`, sube su `VERSION_PANEL` y cuenta lo nu
 
 ## Sin publicar
 
+## 1.4.0
+
 ### Mantenimiento y distribución
 - La validación de los archivos de Faster Whisper comprueba el tamaño del archivo abierto y tolera fallos transitorios de acceso durante la descarga mediante reintentos acotados, con diagnóstico del motivo y sin omitir las comprobaciones de integridad.
 - El indicador de preparación sigue el motor activo al cambiar de CUDA a OpenVINO o CPU. Los artefactos de CI incorporan evidencia de licencias de los paquetes Python del entorno de compilación; no certifica el cumplimiento de los binarios.
@@ -44,10 +46,8 @@ Si cambia el panel `hub/mis-clases.html`, sube su `VERSION_PANEL` y cuenta lo nu
 - Resúmenes automáticos opcionales, desactivados por defecto; confirmación de permiso antes de activar la escucha. No se envían clases pendientes al abrir la aplicación.
 - Los instaladores Windows y Linux incluyen Qt, los recursos de diseño y pruebas gráficas del ejecutable empaquetado. Se retiran Tkinter y las ventanas web de escritorio; el artefacto externo de Claude continúa disponible.
 
-### Web experimental
-- Vista preliminar del cielo meteorológico con nubes vectoriales, lluvia, nieve y selector de condiciones. Consulta Open-Meteo para la ciudad seleccionada o aproximada por zona horaria; conserva el cielo original si no hay datos.
-
 ### Web
+- Cielo meteorológico integrado en la web oficial, con nubes vectoriales en movimiento, lluvia, nieve, estrellas nocturnas y selector de condiciones. Consulta Open-Meteo para la ciudad seleccionada o aproximada por zona horaria; conserva el cielo original si no hay datos. Adaptación a pantallas móviles y ajustes de visibilidad según la hora del día.
 - Desplazamiento suave al navegar entre secciones, respetando la preferencia de movimiento reducido.
 - Mejora del contraste del texto sobre el cielo dinámico durante el amanecer, el atardecer y la noche.
 
