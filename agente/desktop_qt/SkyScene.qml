@@ -35,15 +35,84 @@ Item {
         id: scenery
         anchors.fill: parent
         clip: true
+        // A broad, restrained light field behind the stars and celestial discs.
+        // Move cached textures, not a full-screen Canvas on every timer tick.
         Repeater {
-            model: 45
-            Rectangle {
+            model: 2
+            Canvas {
+                id: ambient
                 required property int index
-                x: scenery.width*((index*73+11)%101)/101
-                y: scenery.height*(.09+.65*((index*37+7)%97)/97)
-                width: index%4===0 ? 2 : 1; height: width; radius: width/2; color: "white"
-                opacity: (scene.skyState.stars || 0)*(1-scene.cover*.87)*scene.visibilityFactor*(index%3===0?.85:.45)
-                Behavior on opacity { enabled: scene.moving; NumberAnimation { duration: 700 } }
+                readonly property bool lunar: index === 1
+                readonly property var position: (lunar ? scene.bodies.moon : scene.bodies.sun) || ({})
+                readonly property real altitude: position.altitude === undefined ? -90 : position.altitude
+                readonly property real illumination: lunar ? Math.max(0, Math.min(1, position.illumination === undefined ? 0 : position.illumination)) : 1
+                readonly property real warmth: Math.max(0, Math.min(1, (24-altitude)/24))
+                readonly property color tint: lunar ? "#9ebde9" : scene.mix("#fff0ce", "#ffb078", warmth)
+                readonly property real horizonLight: lunar ? Math.max(0, Math.min(1, (altitude+3)/6)) : Math.max(0, Math.min(1, (altitude+9)/12))
+                objectName: lunar ? "moonAmbientLight" : "sunAmbientLight"
+                width: Math.min(1000, scenery.width*.95, scenery.height*1.65)
+                height: width*.78
+                x: (position.x === undefined ? .5 : position.x)*scenery.width-width/2
+                y: (position.y === undefined ? .76 : position.y)*scenery.height-height/2
+                // Keep the palette readable and respect darkness, cloud and fog.
+                opacity: horizonLight * (1-scene.cover*.8) * scene.visibilityFactor * (lunar ? .11*Math.sqrt(illumination)*scene.nightAmount : .13)
+                visible: opacity > 0 && width > 0
+                Behavior on opacity { enabled: scene.moving; NumberAnimation { duration: 850 } }
+                onTintChanged: requestPaint()
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                onAvailableChanged: if (available) requestPaint()
+                onPaint: {
+                    var c=getContext("2d")
+                    c.clearRect(0,0,width,height)
+                    if (width <= 0 || height <= 0) return
+                    c.save(); c.scale(width,height)
+                    var g=c.createRadialGradient(.5,.5,0,.5,.5,.5)
+                    g.addColorStop(0,Qt.rgba(tint.r,tint.g,tint.b,1))
+                    g.addColorStop(.32,Qt.rgba(tint.r,tint.g,tint.b,.65))
+                    g.addColorStop(.68,Qt.rgba(tint.r,tint.g,tint.b,.20))
+                    g.addColorStop(1,Qt.rgba(tint.r,tint.g,tint.b,0))
+                    c.fillStyle=g; c.fillRect(0,0,1,1); c.restore()
+                }
+            }
+        }
+        Canvas {
+            id: starField
+            objectName: "skyStarField"
+            anchors.fill: parent
+            readonly property int starCount: Math.max(24, Math.min(120, Math.round(width*height/6200)))
+            // Fixed normalized coordinates; resizing or refreshing the sky
+            // never rerolls the stars. No separate animation timer.
+            function sample(index, salt) {
+                var v=Math.sin((index+1)*127.1+salt*311.7)*43758.5453
+                return v-Math.floor(v)
+            }
+            opacity: (scene.skyState.stars || 0)*(1-scene.cover*.93)*scene.visibilityFactor
+            visible: opacity > 0
+            Behavior on opacity { enabled: scene.moving; NumberAnimation { duration: 700 } }
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onStarCountChanged: requestPaint()
+            onAvailableChanged: if (available) requestPaint()
+            onPaint: {
+                var c=getContext("2d")
+                c.clearRect(0,0,width,height)
+                if (width <= 0 || height <= 0) return
+                var scale=Math.max(.6,Math.min(1.2,Math.min(width/700,height/480)))
+                for (var i=0;i<starCount;i++) {
+                    var px=(.02+.96*sample(i,1))*width, py=(.025+.86*sample(i,2))*height
+                    var bright=sample(i,3), radius=(.55+1.05*Math.pow(bright,3))*scale
+                    var alpha=.30+.63*bright
+                    if (bright > .92) {
+                        var halo=radius*3.4
+                        var g=c.createRadialGradient(px,py,0,px,py,halo)
+                        g.addColorStop(0,Qt.rgba(.76,.87,1,.32))
+                        g.addColorStop(1,Qt.rgba(.76,.87,1,0))
+                        c.fillStyle=g; c.fillRect(px-halo,py-halo,halo*2,halo*2)
+                    }
+                    c.fillStyle=Qt.rgba(.89+.11*sample(i,4),.94,1,alpha)
+                    c.beginPath(); c.arc(px,py,radius,0,Math.PI*2); c.fill()
+                }
             }
         }
         // Celestial positions are projected from the local astronomical state.
@@ -173,32 +242,67 @@ Item {
             Canvas {
                 id: cloud
                 required property int index
+                objectName: "skyCloud-"+index
                 readonly property var spec: (scene.atmospheric.cloudSprites || scene.clouds)[index] || ({})
                 readonly property real depth: spec.depth || .65
                 readonly property int form: spec.shape || 0
-                readonly property color upperTint: scene.mix(scene.mix("#f5faff","#bbc6d3",scene.cover*.85),"#24314b",scene.nightAmount)
-                readonly property color lowerTint: scene.mix(scene.mix("#b9d1e4","#718196",scene.cover*.85),"#0e182d",scene.nightAmount)
+                readonly property real solarAltitude: scene.bodies.sun && scene.bodies.sun.altitude !== undefined ? scene.bodies.sun.altitude : -90
+                readonly property real twilight: Math.max(0,1-Math.abs(solarAltitude-2)/18)*(1-scene.cover*.65)
+                readonly property color upperTint: scene.mix(scene.mix(scene.mix("#f5faff","#b3c0d0",scene.cover*.85),"#ffd8bb",twilight*.45),"#354662",scene.nightAmount)
+                readonly property color middleTint: scene.mix(scene.mix("#d4e4f0","#8999ad",scene.cover*.85),"#24334d",scene.nightAmount)
+                readonly property color lowerTint: scene.mix(scene.mix("#9eb9d1","#617085",scene.cover*.85),"#121d32",scene.nightAmount)
                 width: Math.max(90,Math.min(280,scenery.width*.23))*(spec.scale || 1)
                 height: width*.34
                 x: scene.wrap((spec.x || 0)*(scenery.width+width)+scene.elapsed*scene.wind*(spec.speed || 1)*7,scenery.width+width)-width
                 y: (spec.y || 0)*scenery.height
-                opacity: index < scene.clouds.length ? depth*.74 : 0
+                // Keep the same deterministic sprite identities and count;
+                // nearer, denser clouds have more visual weight.
+                opacity: index < scene.clouds.length ? Math.min(.95,depth*(.72+.18*scene.cover)) : 0
                 visible: opacity > 0
                 Behavior on opacity { enabled: scene.moving; NumberAnimation { duration: 1000 } }
                 onUpperTintChanged: requestPaint()
+                onMiddleTintChanged: requestPaint()
                 onLowerTintChanged: requestPaint()
                 onFormChanged: requestPaint()
                 onWidthChanged: requestPaint()
                 onHeightChanged: requestPaint()
-                onPaint: {
-                    var c=getContext("2d"); c.clearRect(0,0,width,height); c.save(); c.scale(width/200,height/68)
-                    var g=c.createLinearGradient(0,0,0,68); g.addColorStop(0,upperTint); g.addColorStop(1,lowerTint)
-                    c.fillStyle=g; c.beginPath(); c.moveTo(6,46)
+                onAvailableChanged: if (available) requestPaint()
+                // The path is sampled in normalized sprite coordinates.
+                function silhouette(c) {
+                    c.beginPath(); c.moveTo(6,46)
                     c.bezierCurveTo(-3,24,17,14,39,21)
                     if(form===0) { c.bezierCurveTo(53,-5,84,-4,102,17); c.bezierCurveTo(119,1,149,10,153,29) }
                     else if(form===1) { c.bezierCurveTo(55,8,73,4,91,23); c.bezierCurveTo(110,-9,151,1,155,28) }
                     else { c.bezierCurveTo(47,-2,67,0,80,14); c.bezierCurveTo(104,4,130,17,151,29) }
-                    c.bezierCurveTo(184,13,207,36,191,51); c.bezierCurveTo(177,64,39,67,12,56); c.bezierCurveTo(7,53,4,50,6,46); c.closePath(); c.fill(); c.restore()
+                    c.bezierCurveTo(184,13,207,36,191,51); c.bezierCurveTo(177,64,39,67,12,56); c.bezierCurveTo(7,53,4,50,6,46); c.closePath()
+                }
+                function softLight(c, px, py, radius, tint, alpha) {
+                    var g=c.createRadialGradient(px,py,0,px,py,radius)
+                    g.addColorStop(0,Qt.rgba(tint.r,tint.g,tint.b,alpha))
+                    g.addColorStop(.48,Qt.rgba(tint.r,tint.g,tint.b,alpha*.50))
+                    g.addColorStop(1,Qt.rgba(tint.r,tint.g,tint.b,0))
+                    c.fillStyle=g; c.fillRect(px-radius,py-radius,radius*2,radius*2)
+                }
+                onPaint: {
+                    var c=getContext("2d"); c.clearRect(0,0,width,height)
+                    if (width <= 0 || height <= 0) return
+                    c.save(); c.scale(width/200,height/68)
+                    silhouette(c)
+                    var g=c.createLinearGradient(0,0,0,68)
+                    g.addColorStop(0,upperTint); g.addColorStop(.38,upperTint)
+                    g.addColorStop(.70,middleTint); g.addColorStop(1,lowerTint)
+                    c.fillStyle=g; c.fill(); c.clip()
+                    // Soft lobes and underside shading give a sense of volume
+                    // without extra sprites, blur shaders, or per-frame paints.
+                    var lobes=form===0 ? [[27,31,34],[69,18,44],[130,24,40],[171,38,30]] :
+                        form===1 ? [[25,33,32],[67,25,38],[123,19,44],[166,36,34]] :
+                        [[24,32,31],[57,17,39],[115,23,41],[169,39,33]]
+                    for (var i=0;i<lobes.length;i++) {
+                        var p=lobes[i]; softLight(c,p[0],p[1],p[2],upperTint,.46)
+                    }
+                    softLight(c,65,66,54,lowerTint,.39)
+                    softLight(c,145,65,62,lowerTint,.46)
+                    c.restore()
                 }
             }
         }
