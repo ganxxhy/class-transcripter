@@ -1197,6 +1197,10 @@ ApplicationWindow {
                     objectName: "pageScroll"
                     Layout.fillWidth: true; Layout.fillHeight: true
                     clip: true
+                    layer.enabled: pageFade.active
+                    layer.sourceRect: Qt.rect(0, 0, width, height)
+                    layer.smooth: true
+                    layer.effect: pageFade.effect
                     contentWidth: width
                     contentHeight: pageColumn.implicitHeight
                     flickableDirection: Flickable.VerticalFlick
@@ -1260,6 +1264,12 @@ ApplicationWindow {
                             sourceComponent: backend.initializing ? initialLoadingPage : win.page === "Inicio" ? homePage : win.page === "Horario" ? schedulePage : win.page === "Grabaciones" ? recordingPage : win.page === "Tareas" || win.page === "Exámenes" ? taskPage : win.page === "Estadísticas" ? statsPage : win.page === "Ajustes" ? settingsPage : win.page === "Registro" ? logPage : libraryPage
                         }
                     }
+                }
+                ScrollEdgeFade {
+                    id: pageFade
+                    objectName: "pageScrollFade"
+                    viewport: scroll
+                    scrollbarGutter: verticalBar.width
                 }
 
             }
@@ -1630,6 +1640,10 @@ ApplicationWindow {
                     Layout.preferredHeight: Math.min(440, Math.max(170, win.height * .45))
                     visible: liveModel.count > 0
                     clip: true
+                    layer.enabled: liveFade.active
+                    layer.sourceRect: Qt.rect(0, 0, width, height)
+                    layer.smooth: true
+                    layer.effect: liveFade.effect
                     spacing: 6
                     boundsBehavior: Flickable.StopAtBounds
                     reuseItems: true
@@ -1718,6 +1732,13 @@ ApplicationWindow {
                             Body { text: words; Layout.fillWidth: true }
                         }
                     }
+                }
+                ScrollEdgeFade {
+                    id: liveFade
+                    objectName: "liveTranscriptFade"
+                    viewport: liveList
+                    scrollbarGutter: liveBar.width
+                    fadeDepth: 18
                 }
                 RowLayout {
                     Layout.fillWidth: true
