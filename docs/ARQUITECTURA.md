@@ -1,35 +1,123 @@
 # Arquitectura modular de Estudio
 
-El núcleo define contratos estructurales mediante `typing.Protocol` en `agente/nucleo/interfaces.py`.
+Estado de referencia: interfaz Qt nativa e integración de las mejoras visuales de la PR #45 (`7f14aae`). Este documento distingue el código existente del objetivo de la refactorización incremental del [issue #43](https://github.com/ganxxhy/class-transcripter/issues/43). No presupone que los módulos ya se hayan trasladado a `src/`.
 
-- `ITranscriber`: carga, transcripción y adaptación de carga. El motor usa faster-whisper por defecto.
-- `IAIProvider`: generación de resúmenes; los adaptadores Claude, Gemini y OpenAI están en `proveedores.py`.
-- `IClassRepository`: operaciones de clases. El módulo `almacen.py` sigue siendo la implementación JSON por defecto.
-- `ServicioClases`: casos de uso de consulta, paginación, estado, resúmenes, movimiento y borrado. MCP delega en este servicio; el futuro Hub podrá reutilizarlo.
+## Arquitectura actual
 
-No cambia el formato de datos, la ubicación de archivos ni el protocolo MCP. El motor y el servicio de resumen admiten dependencias inyectadas. Los adaptadores conservan las peticiones y el tratamiento de errores anteriores.
+| Área | Ubicación actual | Responsabilidad |
+| --- | --- | --- |
+| Dominio | `agente/domain/` | Registros tipados y contratos `AudioInput`, `ITranscriber`, `IAIProvider`, `IClassRepository`. |
+| Aplicación | `agente/application/` | Casos de uso de clases, generación de resúmenes y motor de grabación con dependencias inyectadas. |
+| Infraestructura | `agente/infrastructure/` | Captura de audio, transcripción, proveedores de IA, almacenamiento, descargas y motores de aceleración. |
+| Compatibilidad | `agente/nucleo/` | Fachadas históricas, configuración, horario, formato de resumen y adaptadores todavía utilizados. |
+| Escritorio | `agente/desktop_qt/` | Qt Quick/QML, controladores, modelos de presentación, configurador, cielo, bandeja y ejecución de la ventana. |
+| Servicio de sesión | `agente/recording_service.py` | Ciclo de vida de grabación, resúmenes, mantenimiento de modelos y estado de sesión. Todavía mezcla capas. |
+| Composición | `agente/app.py`, `agente/bootstrap.py`, `agente/desktop_qt/launch.py` | Preparación del entorno, selección de modo de ejecución, construcción de servicios y arranque. |
+| Integraciones | `agente/mcp_servidor.py`, `agente/registrar_mcp.py`, `hub/` | Protocolo MCP, registro opcional y artefacto externo «Mis clases». |
+| Distribución | `packaging/`, `.github/workflows/compilar.yml` | Instalador Windows, AppImage, trabajadores nativos, pruebas de paquetes, manifiestos y publicaciones. |
 
-## Validación
+### Persistencia y ejecución
 
-Ejecutar desde la raíz `python tests/test_interfaces.py` y `python tests/test_resumen.py`. El workflow ejecuta ambas pruebas en Windows y Linux, además de las pruebas existentes y las comprobaciones de los paquetes.
+- `bootstrap.build_repository()` abre SQLite mediante `infrastructure.storage_activation.ensure_sqlite()` y `SQLiteClassRepository`. La activación migra los datos JSON históricos; el almacén JSON mantiene funciones de compatibilidad y bloquea escrituras cuando SQLite está activo. No es el almacén principal de la aplicación actual.
+- `config.json` mantiene las claves persistidas existentes. `--data-dir` se procesa antes de importar la configuración. Los perfiles explícitos aíslan los datos, el puntero y la caché privada de modelos; no deben registrar automáticamente el arranque normal ni modificar registros MCP externos.
+- En Windows empaquetado se conserva `Documentos\AgenteClases`; en Linux empaquetado se conservan las ubicaciones XDG. En desarrollo sin ruta explícita se utiliza actualmente `agente/`. La migración del código deberá separar la raíz del código, los recursos y los datos sin cambiar accidentalmente las ubicaciones existentes.
+- La captura y la transcripción se ejecutan fuera del hilo de UI. El adaptador de audio, el motor de transcripción y el repositorio son dependencias del motor. El final de captura pertenece a la captura; los trabajos de resumen reclaman su estado de forma atómica cuando usan el repositorio SQLite.
+- Los proveedores locales o remotos se seleccionan por configuración. El contrato de resúmenes, las herramientas MCP y los nombres persistidos se mantienen. El adaptador de cuenta ChatGPT permanece en `infrastructure/chatgpt.py`; los detalles están en [CHATGPT.md](CHATGPT.md).
+- La UI local es Qt Quick/QML nativa. El artefacto HTML de Claude sigue separado; no se reintroducen Tkinter ni pywebview.
+- Los paquetes de Windows y Linux incluyen recursos Qt, los trabajadores opcionales, manifiestos de compilación y pruebas de arranque. Los mecanismos de actualización, inicio de sesión, instancia única y desinstalación forman parte de los contratos de distribución. Véanse [REVISION_DISTRIBUCION.md](REVISION_DISTRIBUCION.md) y [SEGURIDAD_DISTRIBUCION.md](SEGURIDAD_DISTRIBUCION.md).
 
-## Límites
+## Arquitectura objetivo
 
-Esta es una migración incremental, no una arquitectura hexagonal completa. La configuración y el estado del agente siguen usando archivos locales. No se incorpora SQLite, sincronización ni una nueva interfaz gráfica. El almacén JSON usa un bloqueo de archivo entre procesos para serializar las transacciones de clases y destacados. No coordina versiones antiguas del agente que no utilicen este bloqueo, ni garantiza coordinación en sistemas de archivos remotos.
+Se propone un paquete Python canónico `src/estudio/`, con imports inequívocos y puntos de entrada definidos, sin crear una segunda implementación de Estudio.
 
-## Domain and composition
+```text
+src/estudio/
+    domain/             # Modelos, reglas y contratos independientes
+    application/        # Casos de uso y coordinación
+    infrastructure/     # Adaptadores concretos
+    presentation/
+        desktop/        # Qt, QML, recursos y modelos de presentación
+    integrations/
+        mcp/            # Adaptador de protocolo y registro
+    config/             # Configuración, rutas y persistencia de ajustes
+    bootstrap.py        # Composición de dependencias
+    __main__.py         # Entrada del paquete
+hub/                    # Artefacto externo
+website/                # Web pública (requiere migración de Pages)
+packaging/              # Windows, Linux, código nativo y recursos comunes
+tests/                  # Unitarias, integración y end-to-end
+docs/                  # Documentación técnica y de usuario
+```
 
-`domain/models.py` defines typed persisted records; `domain/ports.py` defines contracts. `infrastructure/audio.py` implements audio input, `infrastructure/repository.py` exposes the JSON adapter, and `bootstrap.py` wires the desktop and MCP entry points. Legacy names remain available for compatibility. The recording loop lives in `application/recording.py`.
+La división en subpaquetes se realizará cuando existan responsabilidades suficientes. No se introducirán directorios vacíos ni abstracciones sin consumidores. Los servicios de documentos, apuntes acumulativos y colaboración no forman parte de esta refactorización.
 
-## Application boundary
+### Dirección de dependencias
 
-`application/classes.py` and `application/summaries.py` contain use cases with injected dependencies. `infrastructure/status.py` reads agent and panel state. Legacy `nucleo` facades preserve the existing public API. Import-boundary tests prevent domain and application packages from importing concrete adapters. Recording orchestration lives in `application/recording.py`, provider and Whisper implementations in `infrastructure/providers.py` and `infrastructure/whisper.py`. Recording output files are handled by `infrastructure/recording_files.py`. Legacy modules retain compatibility exports. The JSON repository delegates to `infrastructure/json_store.py`; persisted keys and public legacy method names are unchanged.
+```mermaid
+flowchart TD
+  B[Composition root] --> P[Presentation]
+  B --> I[Integrations]
+  B --> A[Application]
+  B --> F[Infrastructure]
+  P --> A
+  I --> A
+  A --> D[Domain]
+  F --> D
+```
 
-## Final audit hardening
+El dominio no depende de la UI, infraestructura ni composición. La aplicación utiliza modelos y contratos del dominio, no adaptadores concretos. Los adaptadores implementan los contratos y la composición conecta las implementaciones. Los controladores traducen eventos y modelos de presentación, no duplican lógica de negocio. Los helpers compartidos deben ser independientes de las capas externas; no se convertirán en un cajón de sastre.
 
-Capture owns the transcription end marker. Storage errors are logged and incomplete classes are marked as errors. Class IDs are allocated under the storage lock. Local summary jobs claim the generating state atomically; interrupted jobs require resetting that state before retrying. External MCP summary writers still use the legacy protocol. Regression tests cover these changes. Existing Spanish identifiers and wire keys remain for compatibility.
+### Deuda arquitectónica y controles
 
+`python tools/check_architecture.py` analiza imports locales mediante AST, incluidos imports dentro de funciones y relativos, sin cargar módulos de Estudio. La referencia inicial contiene **78 módulos, 196 relaciones únicas, 19 excepciones explícitas de dependencias y dos grupos de ciclos estáticos**.
 
-## ChatGPT subscription provider
+| Deuda | Relaciones | Destino de la corrección |
+| --- | ---: | --- |
+| Servicio de grabación → composición, Qt, infraestructura y fachadas | 11 | Inyectar servicios y extraer políticas, captura medida y mapeo de transcripción. |
+| Infraestructura → configuración/formato heredados | 4 | Separar configuración, rutas y contrato de resumen de las fachadas. |
+| Actualización → Qt y configuración heredada | 3 | Separar operación de actualización y presentación. |
+| Lanzador Linux → registro de sesión en Qt | 1 | Adaptador de sistema operativo independiente. |
 
-`infrastructure/chatgpt.py` owns the official OAuth public-client flow, account registrations, local credentials, refresh serialization, model catalog and streaming inference. `ChatGPTProvider` implements the existing `IAIProvider` contract and reuses the existing summary schema and validation. The application use case and persisted summary format remain unchanged. The wizard exposes only account labels and model metadata to its webview. The local pywebview `PanelApi` hosts the same `hub/mis-clases.html` as the Claude artifact, with an explicit local mode. It calls the existing class service, local task state and summary service without using Claude or ChatGPT conversation storage. The Windows and Linux builds bundle this HTML. See [CHATGPT.md](CHATGPT.md) for setup and manual validation.
+Los grupos de ciclos detectados son `actualizacion` ↔ `desktop_qt.update_dialog` y `infrastructure.model_download` ↔ `infrastructure.model_storage`. El análisis incluye imports diferidos y no implica que exista un fallo de inicialización en ejecución. Se registran como grupos exactos: un grupo nuevo o una excepción de ciclo ya resuelta hacen fallar el control.
+
+Las excepciones de `tools/check_architecture.py` se limitan a pares de módulos concretos y deben desaparecer cuando se resuelva su deuda. Una nueva dependencia prohibida, una excepción obsoleta o un módulo de primer nivel no clasificado hacen fallar el control. No se aceptará un aumento de excepciones para ocultar regresiones. Además, el dominio queda limitado a la biblioteca estándar y la aplicación a la biblioteca estándar y NumPy (utilizado por el motor de grabación); los SDK de infraestructura y Qt no se importan directamente desde estas capas. Las capas de presentación e integración todavía tienen accesos directos a adaptadores que se revisarán durante sus respectivas migraciones.
+
+**Límites:** el control estático no cubre imports dinámicos por cadenas, dependencias externas transitivas, referencias QML ni dependencias mediante estado global; no sustituye pruebas de ejecución. Las reglas se adaptarán explícitamente al nuevo espacio de nombres cuando se introduzca `src/estudio/`.
+
+## Migración incremental
+
+| Intervención | Alcance |
+| --- | --- |
+| 25 | Inventario, reglas de dependencias y descubrimiento de tests común para local y CI. |
+| 26 | Paquete Python, `pyproject.toml`, metadatos/dependencias, puntos de entrada y separación de rutas. |
+| 27 | Dominio y aplicación: desacoplar sesión, horario, resúmenes y lógica académica existente. |
+| 28 | Infraestructura: almacenamiento, proveedores, audio, motores, descargas y sistema. |
+| 29 | Presentación Python: responsabilidades de controladores y modelos de presentación. |
+| 30 | Presentación QML: vistas y componentes sin cambiar el diseño validado. |
+| 31 | Integraciones MCP, empaquetado y componentes nativos. |
+| 32 | Organización de pruebas, documentación y web; validar publicación de Pages. |
+| 33 | Auditoría final, pruebas de instalación, actualizaciones y PR. |
+
+La numeración es orientativa; cada intervención deberá dejar una aplicación ejecutable y pruebas coherentes. Al mover módulos se actualizarán en el mismo cambio imports, rutas, recursos, tests, scripts de instalación y workflows que dependan de ellos. El `pyproject.toml` se introduce junto al paquete real para evitar declarar un paquete inexistente o duplicar las dependencias de `agente/requirements.txt`.
+
+### Contratos de compatibilidad
+
+- No cambiar claves persistidas, identificadores de clases, esquema SQLite, rutas de datos o nombres MCP sin una migración explícita y probada.
+- Preservar la ejecución de los comandos actuales, el aislamiento de `--data-dir`, el formato de actualización y la versión inyectada por CI. Mantener compatibilidad donde exista un consumidor real.
+- Mantener la apariencia, el scroll, las animaciones, el cielo y las operaciones de grabación/resumen existentes. No mezclar cambios funcionales con movimientos de código.
+- No ejecutar migraciones destructivas de datos. Probar perfiles existentes y configuraciones de primer uso de forma separada.
+- Adoptar inglés para nuevos nombres, código, comentarios técnicos y tests según [AGENTS.md](../AGENTS.md); mantener las traducciones de usuario y contratos existentes.
+
+## Validación de desarrollo
+
+Desde la raíz, con Python y las dependencias del proyecto instaladas:
+
+```sh
+python tools/check_architecture.py
+python tools/run_tests.py --list
+python tools/run_tests.py
+```
+
+El mismo ejecutor se usa en los tres trabajos de CI de tests: Linux en `main`, Windows y Linux en compilación. Descubre recursivamente `test_*.py`, conserva un proceso independiente por script, excluye `fixtures` y omite `test_linux.py` en plataformas no Linux. Una colección vacía o cualquier fallo devuelve un código distinto de cero. Las suites visuales se incluyen automáticamente; se conserva la comprobación previa de importación Qt en CI. Los tests específicos de instaladores y artefactos empaquetados permanecen como pasos independientes.
+
+Para validación manual ejecutar `python agente/app.py --data-dir <ruta-temporal>` con un perfil aislado. Cerrar la instancia antes de limpiar los datos privados de pruebas. No borrar cachés globales ni perfiles de usuario. Para la integración final se exige CI de Windows/Linux y comprobación real del instalador, actualizaciones y recursos empaquetados; las pruebas estáticas no son suficientes.

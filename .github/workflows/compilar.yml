@@ -12,12 +12,14 @@ on:
       - "hub/**"
       - "packaging/**"
       - "tests/**"
+      - "tools/**"
       - ".github/workflows/compilar.yml"
   pull_request:
     paths:
       - "agente/**"
       - "packaging/**"
       - "tests/**"
+      - "tools/**"
       - ".github/workflows/compilar.yml"
   workflow_dispatch:
     inputs:
@@ -55,33 +57,8 @@ jobs:
           pip install -r agente/requirements.txt
       - name: Pruebas automatizadas
         run: |
-          python tests/test_horario.py
-          python tests/test_linux.py
-          python tests/test_resumen.py
-          python tests/test_whisper_download_auth.py
-          python tests/test_model_preparation.py
-          python tests/test_distribution_inventory.py
-          python tests/test_cuda_runtime.py
-          python tests/test_chatgpt.py
-          python tests/test_local_panel.py
-          python tests/test_recording_summary_contract.py
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
-          python tests/test_qt_desktop.py
-          python tests/test_native_entry.py
-          python tests/test_installer_launch.py
-          python tests/test_uninstall_data.py
-          python tests/test_setup_and_updates.py
-          python tests/test_hub_launchers.py
-          python tests/test_interfaces.py
-          python tests/test_vulkan_transcription.py
-          python tests/test_vulkan_models.py
-          python tests/test_device_choices.py
-          python tests/test_openvino_transcription.py
-          python tests/test_openvino_runtime.py
-          python tests/test_gpu_detection.py
-          python tests/test_acceleration_advice.py
-          python tests/test_sqlite_store.py
-          if [ -f tests/test_actualizacion.py ]; then python tests/test_actualizacion.py; fi
+          python tools/run_tests.py
 
   preparar:
     if: github.event_name != 'push' || github.ref != 'refs/heads/main'
@@ -140,32 +117,8 @@ jobs:
       - name: Pruebas
         shell: bash
         run: |
-          python tests/test_horario.py
-          python tests/test_resumen.py
-          python tests/test_whisper_download_auth.py
-          python tests/test_model_preparation.py
-          python tests/test_distribution_inventory.py
-          python tests/test_cuda_runtime.py
-          python tests/test_chatgpt.py
-          python tests/test_local_panel.py
-          python tests/test_recording_summary_contract.py
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
-          python tests/test_qt_desktop.py
-          python tests/test_native_entry.py
-          python tests/test_installer_launch.py
-          python tests/test_uninstall_data.py
-          python tests/test_setup_and_updates.py
-          python tests/test_hub_launchers.py
-          python tests/test_interfaces.py
-          python tests/test_vulkan_transcription.py
-          python tests/test_vulkan_models.py
-          python tests/test_device_choices.py
-          python tests/test_openvino_transcription.py
-          python tests/test_openvino_runtime.py
-          python tests/test_gpu_detection.py
-          python tests/test_acceleration_advice.py
-          python tests/test_sqlite_store.py
-          if [ -f tests/test_actualizacion.py ]; then python tests/test_actualizacion.py; fi
+          python tools/run_tests.py
 
       - name: Versión
         id: version
@@ -511,33 +464,8 @@ jobs:
 
       - name: Pruebas
         run: |
-          python tests/test_horario.py
-          python tests/test_linux.py
-          python tests/test_resumen.py
-          python tests/test_whisper_download_auth.py
-          python tests/test_model_preparation.py
-          python tests/test_distribution_inventory.py
-          python tests/test_cuda_runtime.py
-          python tests/test_chatgpt.py
-          python tests/test_local_panel.py
-          python tests/test_recording_summary_contract.py
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
-          python tests/test_qt_desktop.py
-          python tests/test_native_entry.py
-          python tests/test_installer_launch.py
-          python tests/test_uninstall_data.py
-          python tests/test_setup_and_updates.py
-          python tests/test_hub_launchers.py
-          python tests/test_interfaces.py
-          python tests/test_vulkan_transcription.py
-          python tests/test_vulkan_models.py
-          python tests/test_device_choices.py
-          python tests/test_openvino_transcription.py
-          python tests/test_openvino_runtime.py
-          python tests/test_gpu_detection.py
-          python tests/test_acceleration_advice.py
-          python tests/test_sqlite_store.py
-          if [ -f tests/test_actualizacion.py ]; then python tests/test_actualizacion.py; fi
+          python tools/run_tests.py
 
       - name: Versión
         id: version

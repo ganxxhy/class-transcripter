@@ -4,6 +4,8 @@ from importlib import metadata, util
 import json
 from pathlib import Path
 import tempfile
+import subprocess
+import sys
 import unittest
 import zipfile
 
@@ -49,7 +51,9 @@ class LicenseInventoryTests(unittest.TestCase):
     def test_ci_collects_evidence_on_both_platforms(self):
         workflow = (ROOT / '.github/workflows/compilar.yml').read_text(encoding='utf-8')
         self.assertEqual(workflow.count('python packaging/license_inventory.py build-license-evidence.zip'), 2)
-        self.assertEqual(workflow.count('python tests/test_distribution_inventory.py'), 3)
+        self.assertEqual(workflow.count('python tools/run_tests.py'), 3)
+        self.assertIn('tests/test_distribution_inventory.py', subprocess.check_output(
+            [sys.executable, str(ROOT / 'tools/run_tests.py'), '--list'], cwd=ROOT, text=True).splitlines())
         self.assertIn('dist/build-license-evidence.zip', workflow)
         self.assertIn('            build-license-evidence.zip', workflow)
 
