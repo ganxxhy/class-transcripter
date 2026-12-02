@@ -6,6 +6,9 @@ Si cambia el panel `hub/mis-clases.html`, sube su `VERSION_PANEL` y cuenta lo nu
 
 ## Sin publicar
 
+### Web y distribución
+- Los botones de descarga de la web oficial enlazan directamente con el instalador Windows o el AppImage publicados en la última release estable; muestran versión, tamaño y arquitectura. Si GitHub no devuelve información válida, mantienen el enlace alternativo a Releases.
+
 ### Interfaz de escritorio
 - Desvanecimiento progresivo de los bordes del contenido desplazable mediante una máscara de transparencia reutilizable, tanto en la aplicación como en el configurador inicial.
 - Rediseño visual del sol y la luna, con mayor tamaño, halos luminosos, textura lunar y una proyección más amplia de sus trayectorias astronómicas.
