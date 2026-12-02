@@ -753,7 +753,7 @@ const downloadTargets={
  windows:{link:document.getElementById('download-windows'),meta:document.getElementById('download-windows-meta'),release:document.getElementById('download-windows-release'),filename:v=>`Estudio-${v}-instalador.exe`,platform:'Windows 10/11 · x64'},
  linux:{link:document.getElementById('download-linux'),meta:document.getElementById('download-linux-meta'),release:document.getElementById('download-linux-release'),filename:v=>`Estudio-${v}-x86_64.AppImage`,platform:'Linux · x86_64'}
 };
-function humanSize(bytes){return (bytes/(1024*1024)).toLocaleString('es-ES',{maximumFractionDigits:0})+' MB'}
+function humanSize(bytes){return (bytes/(1024*1024)).toLocaleString('es-ES',{maximumFractionDigits:0})+' MiB'}
 function setReleaseDownloads(release){
  if(!release||release.draft||release.prerelease||!/^v\d+\.\d+\.\d+$/.test(release.tag_name)||!Array.isArray(release.assets))return;
  const version=release.tag_name.slice(1);
@@ -768,6 +768,7 @@ function setReleaseDownloads(release){
   target.meta.textContent=`v${version} · ${humanSize(asset.size)} · ${target.platform}`;
  }
 }
+setReleaseDownloads({"tag_name":"v1.4.0","draft":false,"prerelease":false,"assets":[{"name":"Estudio-1.4.0-instalador.exe","state":"uploaded","size":240505161,"browser_download_url":"https://github.com/ganxxhy/class-transcripter/releases/download/v1.4.0/Estudio-1.4.0-instalador.exe"},{"name":"Estudio-1.4.0-x86_64.AppImage","state":"uploaded","size":221506040,"browser_download_url":"https://github.com/ganxxhy/class-transcripter/releases/download/v1.4.0/Estudio-1.4.0-x86_64.AppImage"}]});
 fetch('https://api.github.com/repos/ganxxhy/class-transcripter/releases/latest',{headers:{Accept:'application/vnd.github+json'}})
  .then(r=>r.ok?r.json():null).then(setReleaseDownloads).catch(()=>{});
 
