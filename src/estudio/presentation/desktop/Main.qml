@@ -4,6 +4,8 @@ import QtQuick.Layouts
 import QtQuick.Window
 import QtQuick.Effects
 import "controls" as Shared
+import "widgets" as Widgets
+import "pages" as Pages
 
 ApplicationWindow {
     id: win
@@ -326,36 +328,7 @@ ApplicationWindow {
     component Small : Shared.Small { themeWindow: win }
     component Body : Shared.Body { themeWindow: win }
     component Head : Shared.Head { themeWindow: win; headingFont: displayFont }
-    component JButton : Button {
-        id: action
-        property bool primary: false
-        property bool danger: false
-        property bool subtle: false
-        property bool quickAction: false
-        property string symbol: ""
-        readonly property int symbolSize: symbol === "github" ? 22 : 16
-        readonly property color buttonFill: !enabled ? win.disabledColor : primary ? (down ? win.accentPressed : hovered ? win.accentHover : win.accent) : quickAction ? (down ? win.theme.quickActionPressed : hovered ? win.theme.quickActionHover : win.theme.quickAction) : down ? win.secondaryPressed : hovered ? win.secondaryHover : subtle ? "transparent" : win.secondaryColor
-        readonly property color buttonInk: !enabled ? win.mute : primary ? win.accentForeground : danger ? win.dangerColor : win.ink
-        font.family: uiFont
-        font.pixelSize: 13
-        font.weight: Font.DemiBold
-        implicitHeight: 38
-        leftPadding: 13
-        rightPadding: 13
-        padding: 8
-        contentItem: RowLayout {
-            spacing: 7
-            JIcon { symbol: action.symbol; visible: action.symbol !== ""; tint: action.primary ? action.buttonInk : !action.enabled ? win.mute : action.danger ? win.dangerColor : win.controlInk; Layout.preferredWidth: action.symbolSize; Layout.preferredHeight: action.symbolSize; Layout.alignment: Qt.AlignVCenter }
-            Label { objectName: "buttonLabel"; text: action.text; color: action.buttonInk; font: action.font; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; Layout.fillWidth: true; textFormat: Text.PlainText }
-        }
-        background: Rectangle {
-            radius: 11
-            color: action.buttonFill
-            border.color: action.visualFocus ? win.controlInk : "transparent"
-            border.width: action.visualFocus ? 2 : 0
-        }
-        opacity: enabled ? 1 : .65
-    }
+    component JButton : Widgets.JButton { themeWindow: win; buttonFont: uiFont }
     component JField : Shared.JField { themeWindow: win }
     component JArea : Shared.JArea { themeWindow: win }
     component JCheck : Shared.JCheck { themeWindow: win }
@@ -508,47 +481,16 @@ ApplicationWindow {
             Image { id: avatarPhoto; anchors.fill: parent; source: cfg.avatarUrl || ""; sourceSize.width: 256; sourceSize.height: 256; visible: status===Image.Ready; fillMode: Image.PreserveAspectFit; asynchronous: true }
         }
     }
-    component SoftShadow : BorderImage {
-        anchors.fill: parent
-        anchors.leftMargin: -24; anchors.rightMargin: -24
-        anchors.topMargin: -20; anchors.bottomMargin: -24
-        z: -1
-        source: win.darkTheme ? "assets/card-shadow-dark.png" : "assets/card-shadow-light.png"
-        border.left: 48; border.right: 48; border.top: 44; border.bottom: 48
-        horizontalTileMode: BorderImage.Stretch; verticalTileMode: BorderImage.Stretch
-        opacity: win.darkTheme ? .68 : .58
-    }
-    component JMenuItem : MenuItem {
-        id: mi
-        padding: 10; implicitHeight: 38
-        contentItem: Label { text: mi.text; color: mi.enabled ? win.ink : win.mute; font: mi.font; verticalAlignment: Text.AlignVCenter }
-        opacity: enabled ? 1 : .5
-        background: Rectangle { radius: 8; color: mi.enabled && (mi.highlighted || mi.hovered) ? win.hoverColor : "transparent" }
-    }
-    component JMenu : Menu {
-        popupType: Popup.Item
-        padding: 5; width: 220
-        background: Rectangle { radius: 13; color: win.surface; border.color: win.inputBorder }
-    }
+    component SoftShadow : Widgets.SoftShadow { themeWindow: win }
+    component JMenuItem : Widgets.JMenuItem { themeWindow: win }
+    component JMenu : Widgets.JMenu { themeWindow: win }
     component JTab : TabButton {
         id: tab
         implicitHeight: 40; padding: 8
         contentItem: Label { text: tab.text; color: tab.checked ? win.theme.selectedInk : win.mute; font.weight: tab.checked ? Font.DemiBold : Font.Normal; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
         background: Rectangle { radius: 10; color: tab.checked ? win.selectedColor : tab.hovered ? win.hoverColor : "transparent"; border.color: tab.visualFocus ? win.controlInk : "transparent"; border.width: tab.visualFocus ? 2 : 0 }
     }
-    component Card : Rectangle {
-        id: card
-        default property alias content: body.data
-        property int inset: 20
-        property bool pendingChanges: false
-        property color cardFill: pendingChanges ? win.blend(win.surface, win.warningColor, win.darkTheme ? .075 : .045) : win.surface
-        color: Qt.rgba(cardFill.r,cardFill.g,cardFill.b,win.effectiveCardOpacity); radius: 18
-        border.width: 0
-        implicitHeight: body.implicitHeight + 2*inset
-        implicitWidth: body.implicitWidth + 2*inset
-        property Item shadowItem: SoftShadow { parent: card }
-        ColumnLayout { id: body; anchors.fill: parent; anchors.margins: card.inset; spacing: 13 }
-    }
+    component Card : Widgets.Card { themeWindow: win }
     component SaveNotice : Rectangle {
         id: notice
         property bool pending: false
@@ -599,57 +541,11 @@ ApplicationWindow {
         }
     }
     component Section : Shared.Section { themeWindow: win }
-    component Pill : Rectangle {
-        property string label: ""
-        property color tint: "#54657B"
-        implicitHeight: 25
-        implicitWidth: pillText.implicitWidth+18
-        radius: 12
-        color: win.blend(win.surface,tint,win.darkTheme ? .22 : .12)
-        Label { id: pillText; anchors.centerIn: parent; text: parent.label; font.pixelSize: 11; font.weight: Font.DemiBold; color: win.darkTheme ? win.blend(Qt.color(parent.tint),Qt.color("#FFFFFF"),.48) : Qt.darker(parent.tint,1.35); textFormat: Text.PlainText }
-    }
-    component Empty : Rectangle {
-        property string label: "No hay datos todavía."
-        Layout.fillWidth: true
-        implicitHeight: Math.max(64, emptyText.implicitHeight+24)
-        radius: 12
-        color: win.paper
-        Body { id: emptyText; anchors.fill: parent; anchors.margins: 12; text: parent.label; color: win.mute; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-    }
+    component Pill : Widgets.Pill { themeWindow: win }
+    component Empty : Widgets.Empty { themeWindow: win }
     component SkeletonBlock : Shared.SkeletonBlock { themeWindow: win }
-    component Separator : Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: win.line }
-    component PageTitle : ColumnLayout {
-        id: heading
-        property string label: ""
-        property string description: ""
-        property bool backVisible: false
-        property bool backEnabled: true
-        property string backLabel: "Volver"
-        signal backRequested()
-        spacing: 5
-        Layout.fillWidth: true
-        RowLayout {
-            Layout.fillWidth: true; spacing: 8
-            Button {
-                id: headingBack
-                objectName: "contextBackButton"
-                visible: heading.backVisible
-                enabled: heading.backEnabled
-                Layout.preferredWidth: 32; Layout.preferredHeight: 34
-                Layout.alignment: Qt.AlignVCenter
-                padding: 5; hoverEnabled: true
-                Accessible.name: heading.backLabel
-                ToolTip.visible: hovered; ToolTip.text: heading.backLabel; ToolTip.delay: 450
-                contentItem: Item {
-                    JIcon { symbol: "arrow"; rotation: 180; tint: headingBack.hovered || headingBack.down ? win.skyText : win.skyMuted; anchors.centerIn: parent; width: 23; height: 23 }
-                }
-                background: Rectangle { color: "transparent"; radius: 7; border.width: headingBack.visualFocus ? 1 : 0; border.color: win.skyText }
-                onClicked: heading.backRequested()
-            }
-            Head { text: heading.label; color: win.skyText; font.pixelSize: 33; Layout.fillWidth: true }
-        }
-        Body { text: heading.description; color: win.skyMuted; Layout.fillWidth: true; visible: text !== "" }
-    }
+    component Separator : Widgets.Separator { themeWindow: win }
+    component PageTitle : Widgets.PageTitle { themeWindow: win; headingFont: displayFont }
     component ScheduleRow : RowLayout {
         id: sr
         property var slot: ({start:"",end:"",subject:"",room:"",color:"#2563EB"})
@@ -672,25 +568,7 @@ ApplicationWindow {
             JMenuItem { text: "Eliminar franja"; enabled: canEdit; onTriggered: {confirmDelete.kind="slot";confirmDelete.slotIndex=sr.slot.index;confirmDelete.open()} }
         }
     }
-    component TaskRow : RowLayout {
-        id: tr
-        property var item: ({id:"",key:"",classId:"",title:"",subject:"",date:"",detail:"",duration:"",status:"",type:"",label:"",done:false,color:"#2563EB"})
-        property bool compact: false
-        property bool boundedPreview: false
-        property bool showSubject: true
-        spacing: 8
-        JCheck { checked: tr.item.done; enabled: !backend.busy; onClicked: backend.setTask(tr.item.key,checked); Accessible.name: "Completar "+tr.item.title; Layout.alignment: Qt.AlignTop }
-        ColumnLayout {
-            Layout.fillWidth: true; spacing: 2
-            Body { text: tr.item.title; Layout.fillWidth: true; font.strikeout: tr.item.done; color: tr.item.done ? win.mute : win.ink; font.pixelSize: 13; maximumLineCount: tr.boundedPreview ? 2 : 2147483647; elide: tr.boundedPreview ? Text.ElideRight : Text.ElideNone }
-            Small { text: (tr.item.dateBucket === "undated" ? (tr.item.date ? "Sin fecha válida" : "Sin fecha") : (tr.item.date || "Sin fecha"))+(tr.showSubject ? " · "+tr.item.subject : ""); Layout.fillWidth: true; maximumLineCount: tr.boundedPreview ? 1 : 2147483647; elide: tr.boundedPreview ? Text.ElideRight : Text.ElideNone }
-            Small { text: tr.item.detail; visible: !tr.compact && text !== ""; Layout.fillWidth: true }
-            TapHandler { acceptedButtons: Qt.LeftButton; onTapped: if(!backend.busy) win.openClass(tr.item.classId) }
-            HoverHandler { cursorShape: Qt.PointingHandCursor }
-        }
-        Pill { label: tr.item.label; tint: tr.item.type === "examen" ? "#B45309" : "#E0560F"; Layout.alignment: Qt.AlignTop }
-        JButton { text: "Ver clase"; visible: !tr.compact; enabled: !backend.busy; onClicked: win.openClass(tr.item.classId) }
-    }
+    component TaskRow : Widgets.TaskRow { themeWindow: win; buttonFont: uiFont; pageBackend: backend }
     component ClassRow : Rectangle {
         id: cr
         property var item: ({id:"",key:"",classId:"",title:"",subject:"",date:"",detail:"",duration:"",status:"",type:"",label:"",done:false,color:"#2563EB"})
@@ -1149,12 +1027,7 @@ ApplicationWindow {
 
     Component {
         id: initialLoadingPage
-        ColumnLayout {
-            spacing: win.cardSpacing
-            PageTitle { label: "Preparando Estudio"; description: "Cargando tus clases y ajustes…" }
-            Card { Layout.fillWidth: true; SkeletonBlock { objectName: "startupSkeleton"; lines: 5 } }
-            Card { Layout.fillWidth: true; SkeletonBlock { lines: 3 } }
-        }
+        Pages.InitialLoadingPage { windowContext: win; headingFont: displayFont }
     }
     Component {
         id: homePage
@@ -1955,303 +1828,12 @@ ApplicationWindow {
 
     Component {
         id: taskPage
-        ColumnLayout {
-            id: taskRoot
-            objectName: "taskOverview"
-            spacing: win.cardSpacing
-            readonly property bool exams: win.page === "Exámenes"
-            property string selectedGroup: ""
-            property int statusIndex: 0
-            property int dateIndex: 0
-            readonly property var allGroups: dash.taskGroups || []
-            readonly property var groupOptions: [{key:"", name:"Todas las asignaturas"}].concat(allGroups)
-            readonly property int groupIndex: Math.max(0, win.idx(groupOptions, selectedGroup, "key"))
-            readonly property var categoryItems: allGroups.reduce(function(result, group) {
-                return result.concat(taskRoot.exams ? group.exams : group.tasks)
-            }, [])
-            readonly property int pendingCount: categoryItems.filter(function(item) { return !item.done }).length
-            readonly property int completedCount: categoryItems.length - pendingCount
-            readonly property var visibleGroups: allGroups.map(function(group) {
-                var items = (taskRoot.exams ? group.exams : group.tasks).filter(function(item) {
-                    var statusMatch = taskRoot.statusIndex === 2 || (taskRoot.statusIndex === 1 ? item.done : !item.done)
-                    var bucket = item.dateBucket
-                    var dateMatch = taskRoot.dateIndex === 0 || (taskRoot.dateIndex === 1 && bucket === "today") ||
-                        (taskRoot.dateIndex === 2 && (bucket === "today" || bucket === "week")) ||
-                        (taskRoot.dateIndex === 3 && bucket === "past") || (taskRoot.dateIndex === 4 && bucket === "undated")
-                    return statusMatch && dateMatch
-                })
-                return {key:group.key, name:group.name, color:group.color, items:items}
-            }).filter(function(group) { return group.items.length > 0 && (taskRoot.groupIndex === 0 || group.key === taskRoot.selectedGroup) })
-            readonly property int visibleCount: visibleGroups.reduce(function(total, group) { return total + group.items.length }, 0)
-            function resetFilters() { selectedGroup = ""; statusIndex = 0; dateIndex = 0 }
-            onExamsChanged: resetFilters()
-            onAllGroupsChanged: if (selectedGroup && win.idx(allGroups, selectedGroup, "key") < 0) selectedGroup = ""
-            PageTitle { label: win.page; description: taskRoot.exams ? "Consulta las pruebas y exámenes detectados en los resúmenes de tus clases." : "Organiza las entregas, trabajos, fechas y avisos extraídos de tus clases." }
-            Card {
-                Layout.fillWidth: true; Layout.minimumWidth: 0
-                Section {
-                    symbol: taskRoot.exams ? "check" : "list"
-                    label: win.countLabel(taskRoot.pendingCount, taskRoot.exams ? "examen pendiente" : "tarea pendiente", taskRoot.exams ? "exámenes pendientes" : "tareas pendientes")
-                    caption: taskRoot.completedCount ? win.countLabel(taskRoot.completedCount, taskRoot.exams ? "completado" : "completada", taskRoot.exams ? "completados" : "completadas") : ""
-                }
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: width >= 660 ? 3 : 1
-                    columnSpacing: 12; rowSpacing: 8
-                    ColumnLayout {
-                        Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.preferredWidth: 1; spacing: 4
-                        Small { text: "Asignatura" }
-                        JCombo {
-                            objectName: "taskSubjectPicker"
-                            Layout.fillWidth: true; Layout.minimumWidth: 0
-                            model: taskRoot.groupOptions.map(function(group) { return group.name })
-                            currentIndex: taskRoot.groupIndex
-                            Accessible.name: "Filtrar por asignatura"
-                            onActivated: function(index) { taskRoot.selectedGroup = taskRoot.groupOptions[index].key }
-                        }
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.preferredWidth: 1; spacing: 4
-                        Small { text: "Estado" }
-                        JCombo {
-                            objectName: "taskStatusPicker"
-                            Layout.fillWidth: true; Layout.minimumWidth: 0
-                            model: taskRoot.exams ? ["Pendientes", "Completados", "Todos"] : ["Pendientes", "Completadas", "Todas"]
-                            currentIndex: taskRoot.statusIndex
-                            Accessible.name: "Filtrar por estado"
-                            onActivated: function(index) { taskRoot.statusIndex = index }
-                        }
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.preferredWidth: 1; spacing: 4
-                        Small { text: "Fecha" }
-                        JCombo {
-                            objectName: "taskDatePicker"
-                            Layout.fillWidth: true; Layout.minimumWidth: 0
-                            model: ["Cualquier fecha", "Hoy", "Próximos 7 días", "Fechas pasadas", "Sin fecha"]
-                            currentIndex: taskRoot.dateIndex
-                            Accessible.name: "Filtrar por fecha"
-                            onActivated: function(index) { taskRoot.dateIndex = index }
-                        }
-                    }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Small { Layout.fillWidth: true; text: win.countLabel(taskRoot.visibleCount, "resultado", "resultados") }
-                    JButton { text: "Restablecer filtros"; subtle: true; visible: taskRoot.groupIndex !== 0 || taskRoot.statusIndex !== 0 || taskRoot.dateIndex !== 0; onClicked: taskRoot.resetFilters() }
-                }
-            }
-            Empty {
-                objectName: "taskEmptyState"
-                visible: taskRoot.visibleCount === 0
-                label: !taskRoot.categoryItems.length ? (taskRoot.exams ? "Todavía no hay exámenes. Aparecerán cuando se detecten en los resúmenes de tus clases." : "Todavía no hay tareas ni avisos. Aparecerán cuando generes resúmenes de tus clases.") :
-                    taskRoot.groupIndex !== 0 || taskRoot.dateIndex !== 0 ? "No hay resultados con estos filtros." :
-                    taskRoot.statusIndex === 1 ? (taskRoot.exams ? "No hay exámenes completados." : "No hay tareas completadas.") :
-                    taskRoot.exams ? "No hay exámenes pendientes." : "No hay tareas pendientes."
-            }
-            Repeater {
-                objectName: "taskSubjectGroups"
-                model: taskRoot.visibleGroups
-                Card {
-                    id: taskGroupCard
-                    required property var modelData
-                    objectName: "taskGroup-" + modelData.key
-                    Layout.fillWidth: true; Layout.minimumWidth: 0
-                    RowLayout {
-                        Layout.fillWidth: true; spacing: 10
-                        Rectangle {
-                            width: 36; height: 36; radius: 10
-                            color: win.blend(win.surface, Qt.color(taskGroupCard.modelData.color), .18)
-                            JIcon { anchors.centerIn: parent; width: 20; height: 20; symbol: "book"; tint: win.darkTheme ? win.blend(Qt.color(taskGroupCard.modelData.color),Qt.color("#FFFFFF"),.48) : Qt.darker(taskGroupCard.modelData.color,1.35) }
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true; spacing: 3
-                            Body { Layout.fillWidth: true; font.weight: Font.DemiBold; text: taskGroupCard.modelData.name }
-                            Small { Layout.fillWidth: true; text: win.countLabel(taskGroupCard.modelData.items.length, taskRoot.exams ? "examen" : "elemento", taskRoot.exams ? "exámenes" : "elementos") }
-                        }
-                    }
-                    Separator {}
-                    Repeater {
-                        model: taskGroupCard.modelData.items
-                        ColumnLayout {
-                            required property var modelData
-                            required property int index
-                            Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 10
-                            TaskRow { item: modelData; showSubject: false; Layout.fillWidth: true; Layout.minimumWidth: 0 }
-                            Separator { visible: index < taskGroupCard.modelData.items.length - 1 }
-                        }
-                    }
-                }
-            }
-        }
+        Pages.TasksPage { windowContext: win; headingFont: displayFont; pageBackend: backend; buttonFont: uiFont }
     }
 
     Component {
         id: statsPage
-        ColumnLayout {
-            id: statsRoot
-            objectName: "statisticsPage"
-            spacing: win.cardSpacing
-            readonly property var overview: dash.statisticsOverview || ({buckets:[], subjects:[], totalSeconds:0})
-            readonly property var ranges: [{value:"7d",label:"7 días"},{value:"28d",label:"4 semanas"},{value:"90d",label:"3 meses (90 días)"},{value:"all",label:"Todo"}]
-            PageTitle { label: "Estadísticas"; description: "Actividad de tu archivo local. Consulta la duración transcrita y la distribución de tus clases." }
-            Flow {
-                Layout.fillWidth: true; spacing: 8
-                Repeater {
-                    model: statsRoot.ranges
-                    JButton { required property var modelData; objectName: "statisticsRange-"+modelData.value; text: modelData.label; primary: dash.statisticsRange===modelData.value; enabled: !backend.busy; onClicked: backend.setStatisticsRange(modelData.value) }
-                }
-            }
-            GridLayout {
-                Layout.fillWidth: true; columns: width>=900 ? 4 : 2; columnSpacing: win.cardSpacing; rowSpacing: win.cardSpacing
-                Card { Layout.fillWidth: true; Layout.preferredWidth: 1; Small { text: "Duración del periodo" } Head { Layout.fillWidth: true; text: statsRoot.overview.totalSeconds ? statsRoot.overview.duration : "Sin actividad"; font.pixelSize: 24 } }
-                Card { Layout.fillWidth: true; Layout.preferredWidth: 1; Small { text: "Clases registradas" } Head { Layout.fillWidth: true; text: statsRoot.overview.classCount ? String(statsRoot.overview.classCount) : "No hay clases"; font.pixelSize: 24 } }
-                Card { Layout.fillWidth: true; Layout.preferredWidth: 1; Small { text: "Días con transcripción" } Head { Layout.fillWidth: true; text: statsRoot.overview.activeDays ? String(statsRoot.overview.activeDays) : "Sin actividad"; font.pixelSize: 24 } }
-                Card { Layout.fillWidth: true; Layout.preferredWidth: 1; Small { text: "Resúmenes listos" } Head { Layout.fillWidth: true; text: statsRoot.overview.readyCount ? String(statsRoot.overview.readyCount) : "No hay resúmenes"; font.pixelSize: 24 } }
-            }
-            Card {
-                objectName: "activityStatistics"
-                Layout.fillWidth: true
-                Section { symbol: "chart"; label: "Evolución de la actividad"; caption: statsRoot.overview.grain === "day" ? "Por día" : statsRoot.overview.grain === "week" ? "Por semana" : statsRoot.overview.grain === "year" ? "Por año" : "Por mes" }
-                Small { Layout.fillWidth: true; text: statsRoot.overview.start ? statsRoot.overview.start.split("-").reverse().join("/")+" – "+statsRoot.overview.end.split("-").reverse().join("/") : "" }
-                Empty { visible: !statsRoot.overview.totalSeconds; label: "No hay duración transcrita en este periodo." }
-                Item {
-                    id: dailyPlot
-                    objectName: "dailyStatisticsPlot"
-                    visible: statsRoot.overview.totalSeconds > 0
-                    Layout.fillWidth: true; Layout.maximumWidth: 1050; Layout.alignment: Qt.AlignHCenter; Layout.preferredHeight: Math.max(175, Math.min(290, width/3.5))
-                    property var days: statsRoot.overview.buckets || []
-                    readonly property int bucketCount: days.length
-                    readonly property real maximumHours: {
-                        var peak = 2
-                        for (var i=0; i<days.length; ++i) peak = Math.max(peak, Math.ceil(days[i].seconds/3600))
-                        return peak + peak%2
-                    }
-                    property int selectedDay: Math.max(0, days.length-1)
-                    readonly property real leftEdge: 12
-                    readonly property real rightEdge: Math.max(leftEdge+1,width-46)
-                    readonly property real topEdge: 12
-                    readonly property real bottomEdge: height-32
-                    function px(i) { return leftEdge + (rightEdge-leftEdge)*(i+.5)/Math.max(1,days.length) }
-                    function py(seconds) { return bottomEdge-(bottomEdge-topEdge)*seconds/(maximumHours*3600) }
-                    function selectAt(x) { selectedDay = Math.max(0,Math.min(days.length-1,Math.floor((x-leftEdge)/(rightEdge-leftEdge)*days.length))) }
-                    onDaysChanged: { selectedDay = Math.max(0, days.length-1); if (dailyCanvas) dailyCanvas.requestPaint() }
-                    onSelectedDayChanged: if (dailyCanvas) dailyCanvas.requestPaint()
-                    activeFocusOnTab: visible
-                    Accessible.role: Accessible.Graphic
-                    Accessible.name: "Duración transcrita. Usa las flechas para consultar cada intervalo."
-                    Accessible.description: days.length && selectedDay < days.length ? days[selectedDay].detail + ": " + days[selectedDay].duration : "Sin datos"
-                    Keys.onLeftPressed: selectedDay = Math.max(0,selectedDay-1)
-                    Keys.onRightPressed: selectedDay = Math.max(0,Math.min(days.length-1,selectedDay+1))
-                    Canvas {
-                        id: dailyCanvas
-                        anchors.fill: parent
-                        renderTarget: Canvas.Image
-                        onWidthChanged: requestPaint()
-                        onHeightChanged: requestPaint()
-                        onVisibleChanged: if (visible) requestPaint()
-                        Connections { target: win; function onThemeChanged() { dailyCanvas.requestPaint() } }
-                        onPaint: {
-                            var c=getContext("2d"); c.clearRect(0,0,width,height)
-                            var d=dailyPlot; var days=d.days
-                            if (days.length<1 || width<80 || height<80) return
-                            c.strokeStyle=win.line; c.lineWidth=1
-                            for (var i=0;i<3;i++) {
-                                var y=d.py(i*d.maximumHours*1800)
-                                c.beginPath(); c.moveTo(d.leftEdge,y); c.lineTo(d.rightEdge,y); c.stroke()
-                            }
-                            // No smoothing between observations: the line preserves measured values.
-                            c.beginPath(); c.moveTo(d.px(0),d.bottomEdge)
-                            for (var j=0;j<days.length;j++) c.lineTo(d.px(j),d.py(days[j].seconds))
-                            c.lineTo(d.px(days.length-1),d.bottomEdge); c.closePath()
-                            var area=c.createLinearGradient(0,d.topEdge,0,d.bottomEdge)
-                            area.addColorStop(0,Qt.rgba(win.accent.r,win.accent.g,win.accent.b,.28))
-                            area.addColorStop(1,Qt.rgba(win.accent.r,win.accent.g,win.accent.b,.025))
-                            c.fillStyle=area; c.fill()
-                            c.beginPath(); c.moveTo(d.px(0),d.py(days[0].seconds))
-                            for (var k=1;k<days.length;k++) c.lineTo(d.px(k),d.py(days[k].seconds))
-                            c.strokeStyle=win.accent; c.lineWidth=2.5; c.lineJoin="round"; c.lineCap="round"; c.stroke()
-                            if (days.length<=16) {
-                                for (var m=0;m<days.length;m++) {
-                                    c.beginPath(); c.arc(d.px(m),d.py(days[m].seconds),2.5,0,Math.PI*2); c.fillStyle=win.accent; c.fill()
-                                }
-                            }
-                            var selected=d.selectedDay; var x=d.px(selected); var sy=d.py(days[selected].seconds)
-                            c.beginPath(); c.moveTo(x,d.topEdge); c.lineTo(x,d.bottomEdge); c.strokeStyle=win.line; c.lineWidth=1; c.stroke()
-                            c.beginPath(); c.arc(x,sy,4,0,Math.PI*2); c.fillStyle=win.accent; c.fill()
-                        }
-                    }
-                    Repeater {
-                        model: 3
-                        Small {
-                            required property int index
-                            text: String(index*dailyPlot.maximumHours/2)+" h"
-                            x: dailyPlot.rightEdge+8; y: dailyPlot.py(index*dailyPlot.maximumHours*1800)-height/2
-                        }
-                    }
-                    Repeater {
-                        model: { var n=dailyPlot.days.length; var count=Math.min(n,Math.max(2,Math.floor(dailyPlot.width/90))); var result=[]; for(var i=0;i<count;i++) result.push(Math.round(i*(n-1)/Math.max(1,count-1))); return result }
-                        Small {
-                            required property int modelData
-                            text: dailyPlot.days.length > modelData ? dailyPlot.days[modelData].label : ""
-                            x: Math.max(0,Math.min(dailyPlot.rightEdge-width/2,dailyPlot.px(modelData)-width/2)); y: dailyPlot.bottomEdge+10
-                        }
-                    }
-                    MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; hoverEnabled: true; onPositionChanged: mouse => dailyPlot.selectAt(mouse.x); onPressed: mouse => { dailyPlot.forceActiveFocus(); dailyPlot.selectAt(mouse.x) } }
-                    Rectangle { anchors.fill: parent; color: "transparent"; radius: 8; border.width: dailyPlot.activeFocus ? 1 : 0; border.color: win.blue }
-                }
-                Body { objectName: "dailyStatisticsSelection"; visible: dailyPlot.visible; text: dailyPlot.days.length && dailyPlot.selectedDay < dailyPlot.days.length ? dailyPlot.days[dailyPlot.selectedDay].detail + " · " + dailyPlot.days[dailyPlot.selectedDay].duration + " · " + win.countLabel(dailyPlot.days[dailyPlot.selectedDay].classes,"clase","clases") : ""; color: win.mute; Layout.alignment: Qt.AlignHCenter }
-                Small { Layout.fillWidth: true; visible: dailyPlot.visible && statsRoot.overview.previousDuration !== ""; text: "Periodo anterior de igual duración: "+statsRoot.overview.previousDuration+(statsRoot.overview.previousPercent !== null ? " · "+(statsRoot.overview.previousPercent>0?"+":"")+statsRoot.overview.previousPercent+" %" : "") }
-            }
-            GridLayout {
-                Layout.fillWidth: true; columns: width>=800 ? 2 : 1; columnSpacing: win.cardSpacing; rowSpacing: win.cardSpacing
-                Card {
-                    objectName: "statsCalendarCard"
-                    Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
-                    Section { symbol: "calendar"; label: "Esta semana y este mes" }
-                    RowLayout { Layout.fillWidth: true; Body { text: "Semana actual"; Layout.fillWidth: true } Head { text: statsRoot.overview.weekDuration || ""; font.pixelSize: 19 } }
-                    RowLayout { Layout.fillWidth: true; Body { text: "Mes actual"; Layout.fillWidth: true } Head { text: statsRoot.overview.monthDuration || ""; font.pixelSize: 19 } }
-                    Separator {}
-                    RowLayout { Layout.fillWidth: true; Body { text: "Horario semanal actual"; Layout.fillWidth: true } Body { text: dash.plannedWeekSeconds ? dash.plannedWeekDuration : "Sin horario" } }
-                    Small { Layout.fillWidth: true; text: "Referencia del horario configurado, no asistencia histórica. La semana en curso puede estar incompleta." }
-                }
-                Card {
-                    objectName: "statsInsightsCard"
-                    Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
-                    Section { symbol: "list"; label: "Lo que dicen tus datos" }
-                    Body { Layout.fillWidth: true; visible: !!statsRoot.overview.bestDay; text: "Día más activo: "+statsRoot.overview.bestDay+" · "+statsRoot.overview.bestDuration }
-                    Body { Layout.fillWidth: true; visible: !!statsRoot.overview.average; text: "Media por día activo: "+statsRoot.overview.average }
-                    Body { Layout.fillWidth: true; visible: !statsRoot.overview.activeDays; text: "Todavía no hay actividad transcrita en el periodo." }
-                    Body { Layout.fillWidth: true; text: dash.pending.length ? win.countLabel(dash.pending.length,"tarea o examen pendiente","tareas o exámenes pendientes")+" en total." : "No hay tareas ni exámenes pendientes." }
-                    Body { Layout.fillWidth: true; text: dash.withoutSummaryCount ? win.countLabel(dash.withoutSummaryCount,"clase finalizada sin resumen","clases finalizadas sin resumen")+" en total." : "No hay clases finalizadas pendientes de resumen." }
-                }
-            }
-            Card {
-                objectName: "subjectStatistics"
-                Layout.fillWidth: true
-                Section { symbol: "book"; label: "Distribución por asignatura"; caption: "Periodo seleccionado" }
-                Empty { visible: !statsRoot.overview.subjects.length; label: "No hay clases en este periodo." }
-                Repeater {
-                    objectName: "subjectStatisticsRows"
-                    model: statsRoot.overview.subjects
-                    ColumnLayout {
-                        required property var modelData
-                        Layout.fillWidth: true; spacing: 6
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Rectangle { width: 9; height: 9; radius: 4.5; color: modelData.color }
-                            Body { text: modelData.name; Layout.fillWidth: true }
-                            Small { text: modelData.duration+" · "+Math.round(modelData.percent)+" % · "+win.countLabel(modelData.classes,"clase","clases") }
-                        }
-                        Rectangle {
-                            Layout.fillWidth: true; implicitHeight: 7; radius: 3.5; color: win.paper
-                            Rectangle { width: parent.width * modelData.percent/100; height: parent.height; radius: 3.5; color: modelData.color }
-                        }
-                    }
-                }
-                Small { Layout.fillWidth: true; visible: statsRoot.overview.missingDateCount > 0; text: win.countLabel(statsRoot.overview.missingDateCount,"clase fuera del intervalo de fechas válido","clases fuera del intervalo de fechas válido")+"; no se incluyen en las estadísticas." }
-            }
-        }
+        Pages.StatisticsPage { windowContext: win; headingFont: displayFont; pageBackend: backend; buttonFont: uiFont }
     }
 
     Component {
@@ -2722,71 +2304,23 @@ ApplicationWindow {
 
     Component {
         id: logPage
-        ColumnLayout {
-            id: logRoot
-            spacing: win.cardSpacing
-            property string filter: "all"
-            property string selected: ""
-            property string selectedLevel: "info"
-            property var entries: (rec.logEntries||[]).filter(function(e){return logRoot.filter==="all" || e.level===logRoot.filter})
-            function report(entry) {
-                var draft=backend.reportDraft(entry)
-                if (!draft.title) return
-                issueTitle.text=draft.title; issueBody.text=draft.body; reportDialog.open()
-            }
-            PageTitle { label: "Registro"; description: "Actividad reciente del motor local de grabación y transcripción." }
-            Card {
-                Layout.fillWidth: true
-                RowLayout {
-                    Layout.fillWidth: true
-                    Section { symbol: "log"; label: "Actividad de esta sesión"; Layout.fillWidth: true }
-                    JButton { text: "Copiar registro"; subtle: true; enabled: !!rec.logs.length; onClicked: backend.copyText(rec.logs.join("\n")) }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Repeater { model: [{label:"Todo",value:"all"},{label:"Errores",value:"error"},{label:"Warnings",value:"warning"}]; JButton { required property var modelData; text: modelData.label; primary: logRoot.filter===modelData.value; onClicked: {logRoot.filter=modelData.value;logRoot.selected=""} } }
-                    Item { Layout.fillWidth: true }
-                    JButton { text: "Copiar selección"; subtle: true; enabled: !!logRoot.selected; onClicked: backend.copyText(logRoot.selected) }
-                    JButton { text: logRoot.selectedLevel==="warning" ? "Reportar warning" : "Reportar error"; enabled: !!logRoot.selected && logRoot.selectedLevel!=="info"; symbol: "github"; onClicked: logRoot.report(logRoot.selected) }
-                }
-                Empty { visible: !logRoot.entries.length; label: "No hay mensajes de este tipo." }
-                Repeater {
-                    model: logRoot.entries
-                    Rectangle {
-                        id: logRow
-                        required property var modelData
-                        property bool selected: logRoot.selected===modelData.text
-                        property color severity: modelData.level==="error" ? win.dangerColor : modelData.level==="warning" ? win.warningColor : win.mute
-                        Layout.fillWidth: true; radius: 9; implicitHeight: logLine.implicitHeight+20
-                        color: selected ? win.selectedColor : modelData.level==="info" ? (logHover.hovered ? win.hoverColor : win.paper) : win.blend(win.surface,severity,logHover.hovered ? .14 : .09)
-                        HoverHandler { id: logHover; cursorShape: Qt.PointingHandCursor }
-                        RowLayout {
-                            id: logLine; anchors.fill: parent; anchors.margins: 10; spacing: 10
-                            Rectangle { width: 4; Layout.fillHeight: true; radius: 2; color: logRow.severity; visible: logRow.modelData.level!=="info" }
-                            Body { text: logRow.modelData.level==="error" ? "ERROR" : logRow.modelData.level==="warning" ? "WARN" : "INFO"; color: logRow.severity; font.family: monoFont; font.pixelSize: 11; Layout.preferredWidth: 48 }
-                            Body { text: logRow.modelData.text; color: logRow.modelData.level==="info" ? win.ink : logRow.severity; font.family: monoFont; font.pixelSize: 12; Layout.fillWidth: true }
-                        }
-                        MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton; cursorShape: Qt.PointingHandCursor; onClicked: function(mouse) { logRoot.selected=logRow.modelData.text; logRoot.selectedLevel=logRow.modelData.level; if (mouse.button===Qt.RightButton) logMenu.popup() } }
-                        JMenu { id: logMenu
-                            JMenuItem { text: "Copiar mensaje"; onTriggered: backend.copyText(logRow.modelData.text) }
-                            JMenuItem { text: logRow.modelData.level==="warning" ? "Reportar warning" : "Reportar error"; enabled: logRow.modelData.level!=="info"; onTriggered: logRoot.report(logRow.modelData.text) }
-                        }
-                    }
-                }
-            }
+        Pages.LogPage {
+            windowContext: win; headingFont: displayFont; pageBackend: backend; buttonFont: uiFont; logFont: monoFont
+            onReportRequested: function(title, body) { issueTitle.text=title; issueBody.text=body; reportDialog.open() }
         }
     }
 
     JDialog {
         id: reportDialog
+        objectName: "reportIssueDialog"
         title: "Preparar incidencia en GitHub"
         modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(650,win.width-40)
         standardButtons: Dialog.Ok | Dialog.Cancel
         contentItem: ColumnLayout {
             spacing: 10
             Body { text: "Revisa y modifica el texto antes de abrir GitHub. Se ha intentado ocultar información privada, pero comprueba el mensaje. No se publicará nada automáticamente."; Layout.fillWidth: true }
-            JField { id: issueTitle; Layout.fillWidth: true; maximumLength: 180 }
-            ScrollView { Layout.fillWidth: true; Layout.preferredHeight: 290; JArea { id: issueBody; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap; font.family: monoFont } }
+            JField { id: issueTitle; objectName: "issueTitleField"; Layout.fillWidth: true; maximumLength: 180 }
+            ScrollView { Layout.fillWidth: true; Layout.preferredHeight: 290; JArea { id: issueBody; objectName: "issueBodyField"; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap; font.family: monoFont } }
         }
         onOpened: { var ok=standardButton(Dialog.Ok); if(ok)ok.text="Abrir GitHub" }
         onAccepted: backend.openIssue(issueTitle.text,issueBody.text)

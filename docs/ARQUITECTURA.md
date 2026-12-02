@@ -246,3 +246,22 @@ adaptadores finos que inyectan ese contexto, sin duplicar la implementación.
 El conjunto se incluye en el wheel y en los empaquetados Windows y Linux.
 Las páginas, los diálogos y los controles con diferencias entre ventanas se
 mantienen en sus lugares originales hasta intervenciones posteriores.
+
+### Vistas y componentes del escritorio (fase 30a)
+
+`presentation/desktop/widgets/` contiene los diez componentes de escritorio
+extraídos de `Main.qml`. Los adaptadores inline de la ventana conservan su
+contrato previo y proporcionan explícitamente el contexto de tema, fuentes y
+backend cuando corresponde. Los recursos de sombra conservan su ubicación
+física; el componente resuelve la nueva ruta relativa.
+
+`presentation/desktop/pages/` contiene las vistas de carga inicial, tareas y
+exámenes, estadísticas y registro. El `Loader` de `Main.qml` conserva sus
+identificadores de componentes y su política de navegación. Las vistas reciben
+`windowContext` y, cuando necesitan ejecutar operaciones, `pageBackend`. La
+vista de registro emite `reportRequested` con el borrador validado y la ventana
+principal conserva la propiedad del diálogo de revisión y publicación manual.
+Los recursos nuevos se incluyen en el wheel y en los empaquetados Windows y
+Linux. Las vistas más acopladas (inicio, grabación, biblioteca, horario y
+ajustes) y los diálogos restantes se mantienen temporalmente en `Main.qml`
+para extraerlos y validarlos en una intervención separada.

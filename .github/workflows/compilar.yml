@@ -175,6 +175,8 @@ jobs:
           --add-data "src/estudio/presentation/desktop/icons;estudio/presentation/desktop/icons"
           --add-data "src/estudio/presentation/desktop/assets;estudio/presentation/desktop/assets"
           --add-data "src/estudio/presentation/desktop/controls;estudio/presentation/desktop/controls"
+          --add-data "src/estudio/presentation/desktop/widgets;estudio/presentation/desktop/widgets"
+          --add-data "src/estudio/presentation/desktop/pages;estudio/presentation/desktop/pages"
           --add-data "src/estudio/fonts;estudio/fonts"
           --add-data "src/estudio/config.ejemplo.json;estudio"
           --collect-data faster_whisper
@@ -514,6 +516,8 @@ jobs:
           --add-data "src/estudio/presentation/desktop/icons:estudio/presentation/desktop/icons"
           --add-data "src/estudio/presentation/desktop/assets:estudio/presentation/desktop/assets"
           --add-data "src/estudio/presentation/desktop/controls:estudio/presentation/desktop/controls"
+          --add-data "src/estudio/presentation/desktop/widgets:estudio/presentation/desktop/widgets"
+          --add-data "src/estudio/presentation/desktop/pages:estudio/presentation/desktop/pages"
           --add-data "src/estudio/fonts:estudio/fonts"
           --add-data "src/estudio/config.ejemplo.json:estudio"
           --add-binary "$(ldconfig -p | awk '/libportaudio.so.2 /{print $NF; exit}'):."

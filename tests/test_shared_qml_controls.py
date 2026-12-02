@@ -42,6 +42,37 @@ class SharedResourceTests(unittest.TestCase):
             self.assertIn(f'src/estudio/presentation/desktop/controls{sep}estudio/presentation/desktop/controls', workflow)
 
 
+    def test_desktop_widgets_and_pages_have_explicit_context(self):
+        main = (DESKTOP / 'Main.qml').read_text(encoding='utf-8')
+        widgets = {'JButton', 'SoftShadow', 'Card', 'JMenuItem', 'JMenu',
+                   'Pill', 'Empty', 'Separator', 'PageTitle', 'TaskRow'}
+        pages = {'InitialLoadingPage', 'TasksPage', 'StatisticsPage', 'LogPage'}
+        for folder, expected, context in (('widgets', widgets, 'themeWindow'),
+                                          ('pages', pages, 'windowContext')):
+            self.assertEqual({p.stem for p in (DESKTOP / folder).glob('*.qml')}, expected)
+            for name in expected:
+                source = (DESKTOP / folder / f'{name}.qml').read_text(encoding='utf-8')
+                self.assertIn(f'required property var {context}', source)
+                self.assertNotRegex(source, r'\b(?:win|backend|uiFont|displayFont|monoFont)\b')
+                self.assertNotIn('Main.qml', source)
+                self.assertRegex(main, rf'(?:Widgets|Pages)\.{name} \{{')
+            package = (ROOT / 'pyproject.toml').read_text(encoding='utf-8')
+            self.assertIn(f'presentation/desktop/{folder}/*.qml', package)
+            workflow = (ROOT / '.github/workflows/compilar.yml').read_text(encoding='utf-8')
+            for sep in (';', ':'):
+                self.assertIn(f'src/estudio/presentation/desktop/{folder}{sep}estudio/presentation/desktop/{folder}', workflow)
+        shadow = (DESKTOP / 'widgets/SoftShadow.qml').read_text(encoding='utf-8')
+        for asset in ('card-shadow-dark.png', 'card-shadow-light.png'):
+            self.assertIn(f'../assets/{asset}', shadow)
+            self.assertTrue((DESKTOP / 'assets' / asset).is_file())
+        log = (DESKTOP / 'pages/LogPage.qml').read_text(encoding='utf-8')
+        self.assertIn('signal reportRequested(string title, string body)', log)
+        self.assertIn('logRoot.reportRequested(draft.title, draft.body)', log)
+        self.assertIn('if (!draft.title) return', log)
+        self.assertNotIn('reportDialog', log)
+        self.assertIn('onReportRequested: function(title, body)', main)
+
+
 @unittest.skipUnless(importlib.util.find_spec('PySide6'), 'PySide6 not installed')
 class SharedControlSmokeTests(unittest.TestCase):
     def test_inline_adapters_and_live_theme_binding(self):

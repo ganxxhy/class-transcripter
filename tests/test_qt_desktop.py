@@ -66,7 +66,8 @@ class DataTests(unittest.TestCase):
         skeleton = (base / "controls/SkeletonBlock.qml").read_text(encoding="utf-8")
         self.assertIn("SequentialAnimation on pulse", skeleton)
         self.assertNotIn("SequentialAnimation on opacity", skeleton)
-        for name in ("startupSkeleton", "liveTranscriptSkeleton", "detailLoadingSkeleton", "storageSkeleton", "classSkeleton"):
+        self.assertIn('objectName: "startupSkeleton"', (base / "pages/InitialLoadingPage.qml").read_text(encoding="utf-8"))
+        for name in ("liveTranscriptSkeleton", "detailLoadingSkeleton", "storageSkeleton", "classSkeleton"):
             self.assertIn(f'objectName: "{name}"', qml)
 
     def test_context_routes_and_local_save_indicators(self):
@@ -77,7 +78,7 @@ class DataTests(unittest.TestCase):
         self.assertIn("detailOrigin = navigationSnapshot()", opening)
         self.assertIn("restoreNavigation(origin, false)", qml)
         self.assertIn("origin.taskFilters", qml)
-        self.assertIn('objectName: "contextBackButton"', qml)
+        self.assertIn('objectName: "contextBackButton"', (ROOT / "src/estudio/presentation/desktop/widgets/PageTitle.qml").read_text(encoding="utf-8"))
         self.assertIn('visible: library.showingDetail && !library.detailLoading', qml)
         self.assertIn('visible: library.detailLoading', qml)
         for category in ("profile", "capture", "provider", "hub"):
@@ -89,7 +90,7 @@ class DataTests(unittest.TestCase):
         self.assertIn('tint: notice.noticeColor', notice)
         self.assertNotIn("win.accent", notice)
         self.assertNotIn("win.blue", notice)
-        self.assertIn("pendingChanges ? win.blend(win.surface, win.warningColor", qml)
+        self.assertIn("pendingChanges ? card.themeWindow.blend(card.themeWindow.surface, card.themeWindow.warningColor", (ROOT / "src/estudio/presentation/desktop/widgets/Card.qml").read_text(encoding="utf-8"))
         self.assertTrue((ROOT / "src/estudio/presentation/desktop/icons/circle-alert.svg").is_file())
         self.assertIn('confirmation=message; confirmationTimer.restart()', qml)
         # Never clear a key when submitting a save that can still fail.
@@ -200,12 +201,11 @@ class DataTests(unittest.TestCase):
                          [(False, "week"), (False, "week")])
 
     def test_task_page_shares_filters_without_subject_management(self):
-        source = (ROOT / "src/estudio/presentation/desktop/Main.qml").read_text(encoding="utf-8")
-        page = source.split("id: taskPage", 1)[1].split("id: statsPage", 1)[0]
+        page = (ROOT / "src/estudio/presentation/desktop/pages/TasksPage.qml").read_text(encoding="utf-8")
         for name in ("taskSubjectPicker", "taskStatusPicker", "taskDatePicker", "taskSubjectGroups", "taskEmptyState"):
             self.assertIn('objectName: "' + name + '"', page)
         self.assertIn("model: taskRoot.visibleGroups", page)
-        self.assertIn("TaskRow { item: modelData; showSubject: false", page)
+        self.assertRegex(page, r"Widgets\.TaskRow \{[^\n]*item: modelData; showSubject: false")
         self.assertIn("onExamsChanged: resetFilters()", page)
         self.assertNotIn("subjectDialogFor", page)
         self.assertNotIn("removeSubject", page)
@@ -367,7 +367,8 @@ class DataTests(unittest.TestCase):
         actions = qml.split('objectName: "homeQuickActions"', 1)[1].split('            Card {', 1)[0]
         self.assertEqual(actions.count("quickAction: true"), 4)
         self.assertIn("columns: homeOverview.wide ? 4 : 2", actions)
-        self.assertIn("quickAction ? (down ? win.theme.quickActionPressed : hovered ? win.theme.quickActionHover : win.theme.quickAction)", qml)
+        button = (ROOT / "src/estudio/presentation/desktop/widgets/JButton.qml").read_text(encoding="utf-8")
+        self.assertIn("quickAction ? (down ? action.themeWindow.theme.quickActionPressed : hovered ? action.themeWindow.theme.quickActionHover : action.themeWindow.theme.quickAction)", button)
 
     def test_icon_raster_size_independent_and_github_solid(self):
         path = ROOT / "src/estudio" / "presentation/desktop"
@@ -393,13 +394,15 @@ class DataTests(unittest.TestCase):
         path = ROOT / "src/estudio" / "presentation/desktop"
         for name in ("Main.qml", "Setup.qml"):
             qml = (path / name).read_text(encoding="utf-8")
-            self.assertIn('symbol === "github" ? 22 : 16', qml)
-            self.assertIn('Layout.preferredWidth: action.symbolSize; Layout.preferredHeight: action.symbolSize', qml)
-            self.assertIn('down ? win.secondaryPressed : hovered ? win.secondaryHover', qml)
+            button = (path / "widgets/JButton.qml").read_text(encoding="utf-8") if name == "Main.qml" else qml
+            context = "action.themeWindow" if name == "Main.qml" else "win"
+            self.assertIn('symbol === "github" ? 22 : 16', button)
+            self.assertIn('Layout.preferredWidth: action.symbolSize; Layout.preferredHeight: action.symbolSize', button)
+            self.assertIn(f'down ? {context}.secondaryPressed : hovered ? {context}.secondaryHover', button)
             self.assertIn('color: win.disclosureColor; border.width: 0', qml)
             self.assertIn('combo.hovered ? combo.themeWindow.hoverColor : combo.themeWindow.controlColor',
                           (path / 'controls/JCombo.qml').read_text(encoding='utf-8'))
-        main = (path / "Main.qml").read_text(encoding="utf-8")
+        main = (path / "pages/StatisticsPage.qml").read_text(encoding="utf-8")
         for name in ("statsCalendarCard", "statsInsightsCard"):
             card = main.split('objectName: "'+name+'"', 1)[1].split('Section {', 1)[0]
             self.assertIn('Layout.fillHeight: true', card)
@@ -692,10 +695,9 @@ class DataTests(unittest.TestCase):
                         self.assertGreaterEqual(appearance.contrast(result["onAccent"], result[state]), 4.5)
                     self.assertNotEqual(result["accentHover"].lower(), result["accent"].lower())
                     self.assertNotEqual(result["accentPressed"].lower(), result["accent"].lower())
-        qml = (ROOT / "src/estudio" / "presentation/desktop" / "Main.qml").read_text(encoding="utf-8")
-        button = qml.split("component JButton : Button", 1)[1].split("component JField", 1)[0]
-        self.assertIn("primary ? win.accentForeground", button)
-        self.assertIn("down ? win.accentPressed : hovered ? win.accentHover", button)
+        button = (ROOT / "src/estudio/presentation/desktop/widgets/JButton.qml").read_text(encoding="utf-8")
+        self.assertIn("primary ? action.themeWindow.accentForeground", button)
+        self.assertIn("down ? action.themeWindow.accentPressed : hovered ? action.themeWindow.accentHover", button)
         self.assertNotIn("foregroundFor(buttonFill)", button)
 
     def test_system_theme_and_saved_preferences(self):
@@ -986,8 +988,8 @@ class DataTests(unittest.TestCase):
 
     def test_statistics_single_page_and_compact_unblurred_status_bar(self):
         source = (ROOT / "src/estudio/presentation/desktop/Main.qml").read_text(encoding="utf-8")
-        stats = source.split("id: statsPage", 1)[1].split("id: settingsPage", 1)[0]
-        self.assertIn('backend.setStatisticsRange(modelData.value)', stats)
+        stats = (ROOT / "src/estudio/presentation/desktop/pages/StatisticsPage.qml").read_text(encoding="utf-8")
+        self.assertIn('statsRoot.pageBackend.setStatisticsRange(modelData.value)', stats)
         self.assertIn('property var days: statsRoot.overview.buckets', stats)
         self.assertIn('model: statsRoot.overview.subjects', stats)
         self.assertNotIn('Vista semanal', stats)
@@ -1234,7 +1236,8 @@ class DataTests(unittest.TestCase):
         module = ast.parse((path / "controller.py").read_text(encoding="utf-8"))
         controller = next(n for n in module.body if isinstance(n, ast.ClassDef) and n.name == "DesktopController")
         methods = {n.name for n in controller.body if isinstance(n, ast.FunctionDef)}
-        for name in set(re.findall(r"\bbackend\.([A-Za-z_]\w*)\s*\(", qml)):
+        qml += "\n" + "\n".join(file.read_text(encoding="utf-8") for group in ("pages", "widgets") for file in sorted((path / group).glob("*.qml")))
+        for name in set(re.findall(r"\b(?:backend|pageBackend)\.([A-Za-z_]\w*)\s*\(", qml)):
             self.assertIn(name, methods, f"Missing backend method {name}")
         for asset in (path / "icons").glob("*.svg"):
             self.assertTrue(asset.stat().st_size > 30)
@@ -1428,6 +1431,43 @@ class QtSmokeTests(unittest.TestCase):
                 self.assertFalse(visual_item(window.contentItem(), "dailyStatisticsPlot").isVisible())
                 controller._model = saved_model
                 controller.modelChanged.emit()
+                window.setProperty("page", "Inicio")
+                QTest.qWait(50)
+                # The extracted loading view must be selected by the same loader.
+                controller._initializing = True
+                controller.busyChanged.emit()
+                QTest.qWait(50)
+                self.assertIsNotNone(visual_item(window.contentItem(), "startupSkeleton"))
+                controller._initializing = False
+                controller.busyChanged.emit()
+                QTest.qWait(50)
+                self.assertIsNotNone(visual_item(window.contentItem(), "homeOverview"))
+                # Log filtering and the page-to-window draft signal stay local.
+                old_snapshot = copy.deepcopy(controller._snapshot)
+                log_lines = ["19:00:00 Modelo listo: CPU", "19:00:01 Error transcribiendo: no disponible"]
+                controller._snapshot = {**old_snapshot, "logs": log_lines, "logEntries": diagnostics.entries(log_lines)}
+                controller.changed.emit()
+                window.setProperty("page", "Registro")
+                QTest.qWait(60)
+                log_view = visual_item(window.contentItem(), "logPageView")
+                self.assertIsNotNone(log_view)
+                self.assertEqual(window.findChild(QObject, "logRows").property("count"), 2)
+                log_view.setProperty("filter", "error")
+                QTest.qWait(30)
+                self.assertEqual(window.findChild(QObject, "logRows").property("count"), 1)
+                log_view.setProperty("selected", log_lines[1])
+                log_view.setProperty("selectedLevel", "error")
+                report_button = visual_item(window.contentItem(), "reportSelectedLog")
+                self.assertTrue(report_button.property("enabled"))
+                self.assertTrue(QMetaObject.invokeMethod(report_button, "clicked"))
+                QTest.qWait(40)
+                report_dialog = window.findChild(QObject, "reportIssueDialog")
+                self.assertTrue(report_dialog.property("visible"))
+                self.assertTrue(window.findChild(QObject, "issueTitleField").property("text"))
+                self.assertIn("Error transcribiendo", window.findChild(QObject, "issueBodyField").property("text"))
+                QMetaObject.invokeMethod(report_dialog, "reject")
+                controller._snapshot = old_snapshot
+                controller.changed.emit()
                 window.setProperty("page", "Inicio")
                 QTest.qWait(50)
                 # Home: test the actual loaded layout with a busy day, at two
