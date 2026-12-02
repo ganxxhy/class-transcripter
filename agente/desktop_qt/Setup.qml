@@ -545,6 +545,10 @@ ApplicationWindow {
                     id: scroll
                     objectName: "setupScroll"
                     Layout.fillWidth: true; Layout.fillHeight: true; clip: true
+                    layer.enabled: setupFade.active
+                    layer.sourceRect: Qt.rect(0, 0, width, height)
+                    layer.smooth: true
+                    layer.effect: setupFade.effect
                     Layout.leftMargin: 8; Layout.rightMargin: 8
                     contentWidth: width; contentHeight: content.implicitHeight+32
                     readonly property bool hasOverflow: contentHeight > height + 1
@@ -576,6 +580,11 @@ ApplicationWindow {
                             onSourceComponentChanged: { scroll.cancelFlick(); scroll.contentY=0 }
                         }
                     }
+                }
+                ScrollEdgeFade {
+                    id: setupFade
+                    objectName: "setupScrollFade"
+                    viewport: scroll
                 }
                 Rectangle {
                     Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 8

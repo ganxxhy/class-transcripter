@@ -19,15 +19,37 @@ ZONES.update({'Romance Standard Time': 'Madrid', 'W. Europe Standard Time': 'Ber
 KEYS = [(-90,'#060B1A','#0B1530','#14223F'),(-14,'#08122A','#11204A','#1D2F5C'),(-7,'#0E1F4A','#25407A','#4A64A0'),(-2.5,'#1E3F7A','#4F6FA8','#E9946A'),(2,'#4F84C8','#E9AE86','#FFD0A6'),(8,'#74AEEB','#BFD7F2','#F8E5CF'),(20,'#8EC5FF','#CFE6FF','#F3F8FF'),(90,'#86C0FF','#CBE4FF','#F3F8FF')]
 
 
+def decorative_height(altitude, peak):
+    """Project a visible arc into the sky, with space for the enlarged disc.
+
+    This is artistic screen geometry, not an altitude measurement. Keep a
+    minimum reference height for bodies that only graze the horizon.
+    """
+    fraction = max(0, min(1, altitude/max(22, peak)))
+    return .76 - .58*fraction**.85
+
+
 def _horizontal(now, latitude, longitude, ra, dec):
     d = now.timestamp() / 86400 - 10957.5
     hour = math.radians(((18.697374558 + 24.06570982441908*d) * 15 + longitude) % 360) - ra
     hour = (hour + math.pi) % (2 * math.pi) - math.pi
     lat = math.radians(latitude)
     altitude = math.degrees(math.asin(max(-1, min(1, math.sin(lat)*math.sin(dec)+math.cos(lat)*math.cos(dec)*math.cos(hour)))))
-    # A decorative projection of the east-west arc, not a sky-navigation chart.
-    return {"altitude": round(altitude, 4), "x": max(.04, min(.96, .5 + hour / math.pi * .46)),
-            "y": .82 - .68 * max(0, altitude) / 90}
+    # Spread the *visible* arc across the decorative viewport rather than
+    # across a full 24-hour rotation. Low winter arcs retain visual presence.
+    # The ephemeris, horizon visibility and palette still use true altitude.
+    offset = math.sin(lat)*math.sin(dec)
+    amplitude = math.cos(lat)*math.cos(dec)
+    peak = math.degrees(math.asin(max(-1, min(1, offset+amplitude))))
+    if amplitude <= 1e-12 or offset >= amplitude or offset <= -amplitude:
+        # Circumpolar and never-rising bodies have no ordinary rise/set pair.
+        # A continuous loop avoids jumping across the screen at lower transit.
+        progress = math.sin(hour)
+    else:
+        horizon = math.acos(max(-1, min(1, -offset/amplitude)))
+        progress = max(-1, min(1, hour/max(horizon, 1e-12)))
+    return {"altitude": round(altitude, 4), "x": .5 + .35*progress,
+            "y": decorative_height(altitude, peak)}
 
 
 def _sun_equatorial(now):
