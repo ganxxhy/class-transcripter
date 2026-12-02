@@ -1,8 +1,5 @@
-"""Opt-in automatic summaries for the desktop."""
-from hashlib import sha256
-from pathlib import Path
-
-from estudio.infrastructure.file_lock import try_file_lock
+"""Opt-in summary policy and recovery independent of presentation and storage."""
+from estudio.domain.ports import RecoveryRepository
 
 
 def automatic_summaries(cfg):
@@ -19,22 +16,19 @@ def may_schedule(cfg, provider_enabled):
     return automatic_summaries(cfg) and provider_enabled(cfg)
 
 
-def recover_recordings(session):
+def recover_recordings(repository: RecoveryRepository, log):
     """Close orphan recordings without scheduling historical AI requests."""
-    for cid in session.repository.clases_abiertas_huerfanas():
-        session.repository.cerrar(cid)
-        session.log(f"Recuperada clase sin cerrar: {cid}")
+    for cid in repository.clases_abiertas_huerfanas():
+        repository.cerrar(cid)
+        log(f"Recuperada clase sin cerrar: {cid}")
 
     # The original SQLite queue uses one OS lock per class. Reset only abandoned
     # jobs; a different process holding the lock must not be interrupted.
-    repository = session.repository
     for record in repository.listar():
         if record.get("estado_resumen") not in ("en_cola", "generando"):
             continue
         cid = record["id"]
-        key = sha256(cid.encode("utf-8")).hexdigest()
-        lock_path = Path(repository.path).parent / "summary-locks" / (key + ".lock")
-        with try_file_lock(str(lock_path)) as acquired:
+        with repository.summary_lock(cid) as acquired:
             if not acquired:
                 continue
             try:
@@ -43,4 +37,4 @@ def recover_recordings(session):
                 continue
             if latest.get("estado_resumen") in ("en_cola", "generando"):
                 repository.actualizar(cid, estado_resumen="pendiente", error_resumen=None)
-                session.log(f"Resumen interrumpido recuperado como pendiente: {cid}")
+                log(f"Resumen interrumpido recuperado como pendiente: {cid}")

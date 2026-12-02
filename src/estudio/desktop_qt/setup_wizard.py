@@ -349,7 +349,7 @@ class SetupController(QObject):
     def testMic(self):
         if self.stream is not None:
             self.stopMic(); return
-        from .audio_meter import MeteredAudioInput
+        from estudio.infrastructure.audio_meter import MeteredAudioInput
         try:
             self.meter = MeteredAudioInput()
             self.stream,self.mic_name = self.meter.open(self.a.get('microfono'),lambda *_:None,lambda *_:None)

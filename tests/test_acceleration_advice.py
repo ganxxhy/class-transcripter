@@ -87,28 +87,27 @@ class AdviceTests(unittest.TestCase):
     def test_failure_checking_nvidia_does_not_hide_amd_or_intel(self):
         from tempfile import TemporaryDirectory
         from unittest.mock import Mock, patch
-        from estudio.recording_service import RecordingService
-        service = RecordingService.__new__(RecordingService)
-        service.log = Mock()
-        service.cuda_status = Mock(side_effect=RuntimeError("DLL failure"))
+        from estudio.infrastructure.hardware_maintenance import HardwareMaintenance
+        log = Mock()
         cfg = {"ajustes": {"modelo_whisper": "small", "dispositivo": "cpu"}}
         vendors = ["amd", "intel", "nvidia"]
-        with TemporaryDirectory() as tmp, patch("estudio.recording_service.RUTA_DATOS", tmp), \
-                patch("estudio.recording_service.cargar", return_value=cfg), \
+        with TemporaryDirectory() as tmp, \
                 patch("estudio.infrastructure.gpu_detection.detect_gpu_vendors", return_value=vendors), \
-                patch("estudio.recording_service.acceleration_status", return_value=status(vendors)), \
+                patch("estudio.infrastructure.hardware_maintenance.acceleration_status", return_value=status(vendors)), \
                 patch("estudio.infrastructure.vulkan_whisper.VulkanWhisper") as engine:
+            adapter = HardwareMaintenance(lambda: cfg, tmp)
+            adapter.cuda_status = Mock(side_effect=RuntimeError("DLL failure"))
             engine.return_value.directory = Path(tmp)
             engine.return_value.model_resources.return_value = (False, False)
             engine.return_value.installed.return_value = True
             engine.return_value.hardware_probe.return_value = ("Radeon", "")
-            info = service.hardware_status()
+            info = adapter.hardware_status(log)
             self.assertTrue(info["nvidia"]["detected"])
             self.assertFalse(info["nvidia"]["canInstall"])
             self.assertTrue(info["intel"]["canInstall"])
             self.assertTrue(info["vulkan"]["canInstall"])
             self.assertIn("Radeon", info["vulkan"]["text"])
-            service.log.assert_called_once()
+            log.assert_called_once()
 
     def test_done_text_depends_on_the_chosen_device(self):
         self.assertIn("Reinicia", install_done_text("auto"))

@@ -15,17 +15,6 @@ LEGACY_EDGES = {
     ("infrastructure.model_storage", "nucleo.config"): "Legacy data path",
     ("infrastructure.whisper", "nucleo.config"): "Legacy data path",
     ("infrastructure.providers", "nucleo.formato_resumen"): "Summary schema",
-    ("recording_service", "bootstrap"): "Concrete service construction",
-    ("recording_service", "desktop_qt.audio_meter"): "Metered audio adapter",
-    ("recording_service", "desktop_qt.data"): "Transcript display mapping",
-    ("recording_service", "desktop_qt.summary_policy"): "Summary policy and recovery",
-    ("recording_service", "nucleo.config"): "Legacy configuration",
-    ("recording_service", "nucleo.motor"): "Legacy microphone facade",
-    ("recording_service", "nucleo.resumen"): "Legacy summary facade",
-    ("recording_service", "infrastructure.cuda_runtime"): "Runtime installation",
-    ("recording_service", "infrastructure.gpu_detection"): "Hardware detection",
-    ("recording_service", "infrastructure.vulkan_models"): "Model download",
-    ("recording_service", "infrastructure.vulkan_whisper"): "Backend availability",
     ("actualizacion", "desktop_qt.update_cache"): "Update staging",
     ("actualizacion", "desktop_qt.update_dialog"): "Update UI",
     ("actualizacion", "nucleo.config"): "Legacy configuration",
@@ -51,8 +40,6 @@ def layer(name: str) -> str:
         return "legacy"
     if head in {"app", "bootstrap", "__main__"}:
         return "composition"
-    if head == "recording_service":
-        return "application"
     if head in {"actualizacion", "linux_desktop"}:
         return "infrastructure"
     if head in {"mcp_servidor", "registrar_mcp"}:

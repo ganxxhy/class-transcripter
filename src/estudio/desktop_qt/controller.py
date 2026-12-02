@@ -10,7 +10,8 @@ from PySide6.QtCore import QObject, Property, Signal, Slot, QTimer, Qt, QTimeZon
 from PySide6.QtWidgets import QApplication, QFileDialog
 from PySide6.QtGui import QPalette
 
-from . import data, appearance, profile, diagnostics, summary_policy, system_accent, desktop_integration
+from . import data, appearance, profile, diagnostics, system_accent, desktop_integration
+from estudio.application import summary_policy
 
 
 class DesktopController(QObject):

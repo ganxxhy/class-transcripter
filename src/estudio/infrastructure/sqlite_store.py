@@ -151,16 +151,21 @@ class SQLiteClassRepository:
             if not connection.execute("DELETE FROM classes WHERE id = ?", (cid,)).rowcount:
                 raise FileNotFoundError(cid)
 
+    def summary_lock(self, cid):
+        """Return the same nonblocking per-class lock for jobs and recovery."""
+        import hashlib
+        from estudio.infrastructure.file_lock import try_file_lock
+        self._validate_id(cid)
+        key = hashlib.sha256(cid.encode("utf-8")).hexdigest()
+        return try_file_lock(str(self.path.parent / "summary-locks" / (key + ".lock")))
+
     @contextmanager
     def summary_job(self, cid, *, retry_completed=False, log=print):
         """Serialize local jobs and recover abandoned states under OS locks."""
-        import hashlib
         import time
         from estudio.infrastructure.file_lock import try_file_lock
-        self._validate_id(cid)
         directory = self.path.parent / "summary-locks"
-        key = hashlib.sha256(cid.encode("utf-8")).hexdigest()
-        with try_file_lock(str(directory / (key + ".lock"))) as owned:
+        with self.summary_lock(cid) as owned:
             if not owned:
                 yield False
                 return

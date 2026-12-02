@@ -11,7 +11,7 @@ Estado de referencia: interfaz Qt nativa e integración de las mejoras visuales 
 | Infraestructura | `src/estudio/infrastructure/` | Captura de audio, transcripción, proveedores de IA, almacenamiento, descargas y motores de aceleración. |
 | Compatibilidad | `src/estudio/nucleo/` | Fachadas históricas, configuración, horario, formato de resumen y adaptadores todavía utilizados. |
 | Escritorio | `src/estudio/desktop_qt/` | Qt Quick/QML, controladores, modelos de presentación, configurador, cielo, bandeja y ejecución de la ventana. |
-| Servicio de sesión | `src/estudio/recording_service.py` | Ciclo de vida de grabación, resúmenes, mantenimiento de modelos y estado de sesión. Todavía mezcla capas. |
+| Servicio de sesión | `src/estudio/application/recording_service.py` | Ciclo de vida de grabación, resúmenes, estado de sesión y coordinación del mantenimiento mediante contratos inyectados. |
 | Composición | `src/estudio/app.py`, `src/estudio/bootstrap.py`, `src/estudio/desktop_qt/launch.py` | Preparación del entorno, selección de modo de ejecución, construcción de servicios y arranque. |
 | Integraciones | `src/estudio/mcp_servidor.py`, `src/estudio/registrar_mcp.py`, `hub/` | Protocolo MCP, registro opcional y artefacto externo «Mis clases». |
 | Distribución | `packaging/`, `.github/workflows/compilar.yml` | Instalador Windows, AppImage, trabajadores nativos, pruebas de paquetes, manifiestos y publicaciones. |
@@ -73,7 +73,7 @@ El dominio no depende de la UI, infraestructura ni composición. La aplicación 
 
 | Deuda | Relaciones | Destino de la corrección |
 | --- | ---: | --- |
-| Servicio de grabación → composición, Qt, infraestructura y fachadas | 11 | Inyectar servicios y extraer políticas, captura medida y mapeo de transcripción. |
+| Servicio de grabación → composición, Qt, infraestructura y fachadas | 11 → 0 | Resuelto: contratos inyectados, política y mapeo en aplicación, captura medida y mantenimiento en infraestructura. |
 | Infraestructura → configuración/formato heredados | 4 | Separar configuración, rutas y contrato de resumen de las fachadas. |
 | Actualización → Qt y configuración heredada | 3 | Separar operación de actualización y presentación. |
 | Lanzador Linux → registro de sesión en Qt | 1 | Adaptador de sistema operativo independiente. |
@@ -90,7 +90,8 @@ Las excepciones de `tools/check_architecture.py` se limitan a pares de módulos 
 | --- | --- |
 | 25 | Inventario, reglas de dependencias y descubrimiento de tests común para local y CI. |
 | 26 | Paquete Python, `pyproject.toml`, metadatos/dependencias, puntos de entrada y separación de rutas. |
-| 27 | Dominio y aplicación: desacoplar sesión, horario, resúmenes y lógica académica existente. |
+| 27 | Sesión de grabación: desacoplar adaptadores, política de resúmenes y lectura de transcripción. |
+| 27a | Completar el desacoplamiento de horario, contratos de resúmenes y lógica académica existente. |
 | 28 | Infraestructura: almacenamiento, proveedores, audio, motores, descargas y sistema. |
 | 29 | Presentación Python: responsabilidades de controladores y modelos de presentación. |
 | 30 | Presentación QML: vistas y componentes sin cambiar el diseño validado. |
@@ -129,3 +130,15 @@ El código vive en `src/estudio/` y los imports internos utilizan el espacio de 
 En una copia de desarrollo, las rutas de configuración y datos por defecto siguen siendo `agente/config.json` y `agente/datos/`. Una instalación del paquete fuera del repositorio utiliza las rutas estándar de usuario (Documentos/AgenteClases en Windows, XDG en Linux), nunca el directorio de instalación del paquete. `--data-dir` y `AGENTE_CLASES_DATOS` conservan prioridad. Los recursos Qt, fuentes y plantilla de configuración se distribuyen dentro del paquete. Las opciones de CLI, el protocolo MCP y los formatos de almacenamiento no cambian.
 
 Para reconstruir una release histórica anterior a esta migración, utilizar el workflow de su propia referencia (por ejemplo, `gh workflow run compilar.yml --ref v1.4.0 -f release_tag=v1.4.0`), no el workflow nuevo contra una estructura antigua.
+
+
+## Sesión de grabación desacoplada
+
+`bootstrap.build_recording_service()` construye el caso de uso `application.recording_service.RecordingService`. El servicio recibe el repositorio, la factoría del motor, lectura y escritura de configuración, generación de resúmenes, enumeración de micrófonos, mantenimiento de hardware y escritura del registro. La UI consume el servicio; el servicio no importa Qt, infraestructura ni composición. La factoría del motor conserva el adaptador de audio estándar para sus demás consumidores e inyecta el medidor rápido en la sesión de escritorio.
+
+- `application/summary_policy.py` conserva la preferencia de resúmenes automáticos y recupera las clases y trabajos interrumpidos mediante `RecoveryRepository`. SQLite expone el mismo bloqueo por clase que usa el trabajo de resumen; no cambia el esquema ni la ruta de los bloqueos.
+- `application/transcripts.py` comparte el modelo de lectura de segmentos entre la sesión y la presentación, conservando el formato de tiempos y texto.
+- `infrastructure/audio_meter.py` contiene el adaptador PortAudio de captura medida; mantiene los tamaños de bloque y el fallback. `infrastructure/hardware_maintenance.py` agrupa operaciones concretas de GPU; el caso de uso conserva confirmación, exclusión mutua, restricciones y progreso.
+- `infrastructure/recording_files.py` escribe las líneas de registro ya formateadas. No se modifican formatos, preferencias, recursos QML ni rutas de datos.
+
+El control estático conserva ocho excepciones heredadas y los dos grupos de ciclos originales. El horario, la configuración, los adaptadores de proveedores y el resto de las fachadas se abordarán en intervenciones posteriores.

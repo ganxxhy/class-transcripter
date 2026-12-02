@@ -94,7 +94,7 @@ def _run_primary(app, args, data_dir, smoke, config, router):
 
     from estudio.infrastructure.chatgpt import SESSION
     from estudio.device_choices import DEVICE_CHOICES
-    from estudio.recording_service import RecordingService
+    from estudio.bootstrap import build_recording_service
     from estudio.desktop_qt.controller import DesktopController
     from estudio.desktop_qt.icon_provider import IconProvider
     from estudio.desktop_qt import desktop_integration
@@ -135,7 +135,7 @@ def _run_primary(app, args, data_dir, smoke, config, router):
         if sys.platform.startswith("linux") and data_dir is None:
             from estudio import linux_desktop
             linux_desktop.refresh_if_stale()
-    session = RecordingService()
+    session = build_recording_service()
     controller = DesktopController(session, config, SESSION, device_choices=DEVICE_CHOICES,
                                    login_registration=registration)
     engine = QQmlApplicationEngine()

@@ -45,38 +45,45 @@ def download_openvino_model(log=print):
 
 
 def acceleration_status(log=print, *, vendors=None):
-    """Detect GPU vendors and installed engines without loading any GPU runtime."""
-    from pathlib import Path
-    from estudio.acceleration_advice import AccelerationStatus
-    from estudio.infrastructure.gpu_detection import detect_gpu_vendors
-    from estudio.infrastructure.openvino_runtime import install_running, pack_available
-    from estudio.infrastructure.openvino_whisper import OpenVinoWhisper
-    from estudio.infrastructure.vulkan_whisper import VulkanWhisper
-    settings = cargar()["ajustes"]
-    data = Path(RUTA_DATOS)
-    vendors = detect_gpu_vendors() if vendors is None else vendors
-    return AccelerationStatus(vendors, "intel" in vendors and OpenVinoWhisper(data / "openvino", settings, log).ready(),
-                              VulkanWhisper(data / "vulkan", settings, log).installed(),
-                              pack_available(), install_running(data / "openvino"))
+    from estudio.infrastructure.hardware_maintenance import acceleration_status as inspect
+    return inspect(cargar()["ajustes"], RUTA_DATOS, log, vendors=vendors)
 
 
 def install_openvino_pack(log=print, include_model=True):
-    """Download the OpenVINO runtime and model for Intel GPUs; returns a message when the model needs a manual step."""
-    from pathlib import Path
-    from estudio.infrastructure.openvino_runtime import install_acceleration_pack
-    return install_acceleration_pack(Path(RUTA_DATOS) / "openvino", cargar()["ajustes"], log, include_model)
+    from estudio.infrastructure.hardware_maintenance import install_openvino_pack as install
+    return install(cargar()["ajustes"], RUTA_DATOS, log, include_model)
 
 
-def build_motor(log=print, repository=None):
+def build_motor(log=print, repository=None, *, audio_input=None):
     from estudio.application.recording import RecordingEngine
     from estudio.infrastructure.recording_files import write_status, open_wave
     from estudio.nucleo import horario, resumen
     from estudio.nucleo.config import nombre_asignatura, resumen_en_pc
     repository = repository if repository is not None else build_repository()
     return RecordingEngine(log, transcriptor=build_transcriber(log=log),
-                           repositorio=repository, audio_input=SoundDeviceInput(),
+                           repositorio=repository, audio_input=SoundDeviceInput() if audio_input is None else audio_input,
                            load_config=cargar, subject_name=nombre_asignatura,
                            current_subject=horario.asignatura_actual,
                            summary_enabled=resumen_en_pc, schedule_summary=resumen.en_segundo_plano,
                            write_status=lambda status: write_status(RUTA_DATOS, status),
                            open_wave=lambda cid, rate: open_wave(RUTA_DATOS, cid, rate))
+
+
+def build_recording_service():
+    """Wire the session's application ports to the concrete local adapters."""
+    from estudio.application.recording_service import RecordingService
+    from estudio.infrastructure.audio import microfonos
+    from estudio.infrastructure.audio_meter import MeteredAudioInput
+    from estudio.infrastructure.hardware_maintenance import HardwareMaintenance
+    from estudio.infrastructure.recording_files import append_recording_log
+    from estudio.nucleo.config import guardar, resumen_en_pc
+    from estudio.nucleo.resumen import generar_seguro
+
+    return RecordingService(
+        repository=build_repository(),
+        motor_factory=lambda log, repository: build_motor(log, repository, audio_input=MeteredAudioInput()),
+        load_config=cargar, save_config=guardar, provider_enabled=resumen_en_pc,
+        generate_summary=generar_seguro, list_microphones=microfonos,
+        hardware=HardwareMaintenance(cargar, RUTA_DATOS),
+        log_sink=lambda line: append_recording_log(RUTA_DATOS, line),
+    )

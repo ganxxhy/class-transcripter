@@ -1,4 +1,4 @@
-"""Qt-only capture adapter: fast real RMS meter, original 250 ms engine batches."""
+"""PortAudio capture adapter: fast real RMS meter, original 250 ms engine batches."""
 import time
 import numpy as np
 

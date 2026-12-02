@@ -1,26 +1,30 @@
-"""Recording lifecycle and serialized desktop operations, independent of Qt."""
+"""Recording session use cases; concrete adapters are injected at composition."""
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from threading import RLock, Lock
-import os
-from estudio.bootstrap import build_motor, build_repository, acceleration_status, install_openvino_pack
-from estudio.nucleo import resumen
-from estudio.nucleo.config import RUTA_DATOS, cargar, guardar, resumen_en_pc
-from estudio.nucleo.motor import microfonos
+
 from estudio.device_choices import DEVICE_CHOICES
-from estudio.acceleration_advice import acceleration_advice, install_done_text, vulkan_advice
-from estudio.desktop_qt import summary_policy
-from estudio.desktop_qt.audio_meter import MeteredAudioInput
+from estudio.domain.ports import RecoveryRepository, HardwareMaintenancePort
+from estudio.application import summary_policy
+from estudio.application.transcripts import transcription_segments
 
 
 class RecordingService:
-    def __init__(self):
-        self.cfg = cargar()
+    def __init__(self, *, repository: RecoveryRepository, motor_factory, load_config,
+                 save_config, provider_enabled, generate_summary, list_microphones,
+                 hardware: HardwareMaintenancePort, log_sink):
+        self.load_config = load_config
+        self.save_config = save_config
+        self.provider_enabled = provider_enabled
+        self.generate_summary = generate_summary
+        self.list_microphones = list_microphones
+        self.hardware = hardware
+        self.log_sink = log_sink
+        self.cfg = self.load_config()
         self.logs = []
-        self.repository = build_repository()
-        self.motor = build_motor(log=self.log, repository=self.repository)
-        self.motor.audio_input = MeteredAudioInput()
-        self.motor.summary_enabled = lambda cfg: summary_policy.may_schedule(cfg, resumen_en_pc)
+        self.repository = repository
+        self.motor = motor_factory(self.log, repository)
+        self.motor.summary_enabled = lambda cfg: summary_policy.may_schedule(cfg, self.provider_enabled)
         self.motor.schedule_summary = self._schedule_automatic_summary
         self._lock = RLock()
         self._maintenance = False
@@ -30,14 +34,14 @@ class RecordingService:
         self._automatic_jobs = []
 
     def prepare_session(self):
-        summary_policy.recover_recordings(self)
+        summary_policy.recover_recordings(self.repository, self.log)
         self.motor.precargar()
         self.motor.guardar_estado()
 
     def _schedule_automatic_summary(self, cid, log, *, repositorio):
         with self._automatic_lock:
             self._automatic_jobs = [f for f in self._automatic_jobs if not f.done()]
-            self._automatic_jobs.append(self._automatic_executor.submit(resumen.generar_seguro, cid, log, repositorio=repositorio))
+            self._automatic_jobs.append(self._automatic_executor.submit(self.generate_summary, cid, log, repositorio=repositorio))
 
     def automatic_summary_pending(self):
         with self._automatic_lock:
@@ -55,8 +59,7 @@ class RecordingService:
         linea = f"{datetime.now():%H:%M:%S}  {msg}"
         self.logs = (self.logs + [linea])[-200:]
         try:
-            with open(os.path.join(RUTA_DATOS, "agente.log"), "a", encoding="utf-8") as f:
-                f.write(f"{datetime.now():%Y-%m-%d} {linea}\n")
+            self.log_sink(f"{datetime.now():%Y-%m-%d} {linea}\n")
         except Exception:
             pass
 
@@ -70,9 +73,9 @@ class RecordingService:
         record = self.require_idle_class(cid)
         if not record.get("segmentos"):
             raise ValueError("Esta clase no tiene transcripción.")
-        if not resumen_en_pc(cargar()):
+        if not self.provider_enabled(self.load_config()):
             raise ValueError("Configura un proveedor de IA en Ajustes.")
-        if not resumen.generar_seguro(cid, self.log, repositorio=self.repository, retry_completed=True):
+        if not self.generate_summary(cid, self.log, repositorio=self.repository, retry_completed=True):
             raise RuntimeError(self.repository.leer(cid).get("error_resumen") or "No se pudo generar el resumen.")
 
     def _require_available(self):
@@ -83,7 +86,6 @@ class RecordingService:
         with self._lock:
             motor = self.motor
             live_id, live_subject, segments = motor.live_transcript()
-            from estudio.desktop_qt.data import transcription_segments
             return {"active": bool(motor.activo), "recording": bool(motor.activo and getattr(motor, "clase_id", None)),
                     "draining": bool(motor.transcribiendo()), "status": motor.estado_texto,
                     "level": max(0, min(1, float(motor.nivel))), "liveClassId": live_id, "liveSubject": live_subject,
@@ -100,7 +102,7 @@ class RecordingService:
                 raise RuntimeError("La grabación anterior sigue activa o terminando.")
             if motor.cargando_modelo or motor.model_load_failed or motor.transcriptor.modelo is None:
                 raise RuntimeError("Whisper todavía no está preparado.")
-            config = cargar()
+            config = self.load_config()
             if not config["asignaturas"]:
                 raise ValueError("Configura tus asignaturas primero.")
             if mode == "auto":
@@ -123,7 +125,7 @@ class RecordingService:
         with self._lock:
             if not self.motor.activo:
                 raise RuntimeError("No hay una grabación activa.")
-            if subject not in {item["id"] for item in cargar()["asignaturas"]}:
+            if subject not in {item["id"] for item in self.load_config()["asignaturas"]}:
                 raise ValueError("Asignatura no válida.")
             self.motor.cambiar_asignatura(subject)
             return self.snapshot()
@@ -132,8 +134,8 @@ class RecordingService:
         with self._lock:
             if refresh and self.motor.activo:
                 raise RuntimeError("Para la escucha antes de buscar entradas.")
-            devices = microfonos(bool(refresh))
-            selected = cargar()["ajustes"].get("microfono")
+            devices = self.list_microphones(bool(refresh))
+            selected = self.load_config()["ajustes"].get("microfono")
             if isinstance(selected, int):
                 selected = next((item["nombre"] for item in devices if item["indice"] == selected), None)
             return {"devices": [item["nombre"] for item in devices], "selected": selected}
@@ -145,9 +147,9 @@ class RecordingService:
                 raise RuntimeError("Para la escucha antes de cambiar la entrada.")
             if name is not None and name not in self.microphones()["devices"]:
                 raise ValueError("Entrada no disponible.")
-            config = cargar()
+            config = self.load_config()
             config["ajustes"]["microfono"] = name
-            guardar(config)
+            self.save_config(config)
             self.motor.cfg = config
             return self.microphones()
 
@@ -172,11 +174,11 @@ class RecordingService:
                 raise ValueError("Modelo no válido.")
             if device not in {key for key, label in DEVICE_CHOICES} or not isinstance(save_audio, bool):
                 raise ValueError("Ajustes no válidos.")
-            config = cargar()
+            config = self.load_config()
             settings = config["ajustes"]
             restart = settings.get("modelo_whisper", "auto") != model or settings.get("dispositivo", "auto") != device
             settings.update(modelo_whisper=model, dispositivo=device, guardar_audio=save_audio)
-            guardar(config)
+            self.save_config(config)
             self.cfg = config
             return {"restart": restart}
 
@@ -192,54 +194,14 @@ class RecordingService:
             self._maintenance = False
 
     def hardware_status(self):
-        from estudio.infrastructure.gpu_detection import detect_gpu_vendors
-        from estudio.infrastructure.vulkan_whisper import VulkanWhisper
-        from estudio.infrastructure.vulkan_models import download_size
-        settings = cargar()["ajustes"]
-        vendors = detect_gpu_vendors()
-        intel = {"detected": "intel" in vendors, "canInstall": False, "text": ""}
-        if intel["detected"]:
-            try:
-                status = acceleration_status(log=self.log, vendors=vendors)
-                advice = acceleration_advice(status, settings.get("dispositivo", "auto"))
-                if advice:
-                    intel.update(canInstall=advice.can_install, text=advice.text)
-            except Exception as error:
-                self.log(f"No se pudo comprobar OpenVINO: {error}")
-                intel["text"] = "No se pudo comprobar OpenVINO. Consulta el registro."
-        try:
-            nvidia = self.cuda_status(vendors)
-        except Exception as error:
-            self.log(f"No se pudo comprobar CUDA: {error}")
-            nvidia = {"detected": "nvidia" in vendors, "canInstall": False,
-                      "text": "No se pudo comprobar CUDA. Consulta el registro."}
-        try:
-            engine = VulkanWhisper(os.path.join(RUTA_DATOS, "vulkan"), settings, self.log)
-            model_present, vad_present = engine.model_resources()
-            gpu_name, probe_error = engine.hardware_probe() if {"amd", "intel"}.intersection(vendors) else ("", "")
-            model = settings.get("modelo_whisper", "auto")
-            vulkan = vulkan_advice(vendors, installed=engine.installed(), model=model,
-                                   model_present=model_present, vad_present=vad_present,
-                                   device=settings.get("dispositivo", "auto"),
-                                   bytes_missing=download_size(engine.directory, model), gpu_name=gpu_name,
-                                   probe_error=probe_error)
-        except Exception as error:
-            self.log(f"No se pudo comprobar Vulkan: {error}")
-            vulkan = {"detected": bool({"amd", "intel"}.intersection(vendors)), "canInstall": False,
-                      "text": "No se pudo comprobar Vulkan. Consulta el registro."}
-        return {"vendors": vendors, "nvidia": nvidia, "intel": intel, "vulkan": vulkan}
+        return self.hardware.hardware_status(self.log)
 
     def install_intel(self, confirmed, report=None):
         if confirmed is not True:
             raise RuntimeError("Instalación no confirmada.")
         self._begin_maintenance()
         try:
-            status = acceleration_status(log=self.log)
-            advice = acceleration_advice(status, cargar()["ajustes"].get("dispositivo", "auto"))
-            if "intel" not in status.vendors or not advice or not advice.can_install:
-                raise RuntimeError("Instalación no disponible.")
-            note = install_openvino_pack(self._progress_logger(report))
-            return note or install_done_text(cargar()["ajustes"].get("dispositivo", "auto"))
+            return self.hardware.install_intel(self.log, self._progress_logger(report))
         finally:
             self._end_maintenance()
 
@@ -255,31 +217,18 @@ class RecordingService:
             raise RuntimeError("Instalación no confirmada.")
         self._begin_maintenance()
         try:
-            if not self.hardware_status()["vulkan"]["canInstall"]:
-                raise RuntimeError("La descarga de modelos Vulkan no está disponible o no es necesaria.")
-            from estudio.bootstrap import download_vulkan_models
-            download_vulkan_models(self._progress_logger(report))
-            from estudio.infrastructure.vulkan_whisper import VulkanWhisper
-            engine = VulkanWhisper(os.path.join(RUTA_DATOS, "vulkan"), cargar()["ajustes"], self.log)
-            if not all(engine.model_resources()):
-                raise RuntimeError("Los modelos Vulkan no están completos.")
-            return "Modelos Vulkan preparados. Selecciona Vulkan en Dispositivo, guarda y reinicia Estudio para probar la GPU."
+            return self.hardware.install_vulkan(self.log, self._progress_logger(report))
         finally:
             self._end_maintenance()
 
     def cuda_status(self, vendors=None):
-        from estudio.infrastructure.cuda_runtime import status
-        return status(os.path.join(RUTA_DATOS, "cuda"), vendors=vendors)
+        return self.hardware.cuda_status(vendors)
 
     def install_cuda(self, confirmed, report=None):
         if confirmed is not True:
             raise RuntimeError("Instalación no confirmada.")
         self._begin_maintenance()
         try:
-            from estudio.infrastructure.cuda_runtime import install_runtime
-            if not self.cuda_status()["canInstall"]:
-                raise RuntimeError("La instalación de CUDA no está disponible o no es necesaria.")
-            install_runtime(os.path.join(RUTA_DATOS, "cuda"), self._progress_logger(report))
-            return "Runtime NVIDIA instalado. Reinicia Estudio para probar CUDA."
+            return self.hardware.install_cuda(self.log, self._progress_logger(report))
         finally:
             self._end_maintenance()

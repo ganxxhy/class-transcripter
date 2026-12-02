@@ -14,8 +14,9 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from estudio.desktop_qt import data, sky, weather, appearance, profile, diagnostics, summary_policy, system_accent, desktop_integration, title_bar
-from estudio.desktop_qt.audio_meter import AudioBatcher
+from estudio.desktop_qt import data, sky, weather, appearance, profile, diagnostics, system_accent, desktop_integration, title_bar
+from estudio.application import summary_policy
+from estudio.infrastructure.audio_meter import AudioBatcher
 import tempfile
 import numpy as np
 
@@ -644,22 +645,20 @@ class DataTests(unittest.TestCase):
         self.assertFalse(summary_policy.may_schedule(cfg, provider))
 
     def test_auto_summary_recovery_does_not_dispatch_and_respects_job_lock(self):
-        from hashlib import sha256
-        from estudio.infrastructure.file_lock import try_file_lock
+        from estudio.infrastructure.sqlite_store import SQLiteClassRepository
         from unittest.mock import Mock
         with tempfile.TemporaryDirectory() as folder:
             repo = Mock()
-            repo.path = Path(folder) / "classes.sqlite3"
+            repo.summary_lock = SQLiteClassRepository(Path(folder) / "classes.sqlite3").summary_lock
             repo.clases_abiertas_huerfanas.return_value = ["orphan"]
             repo.listar.return_value = [{"id": "pending", "estado_resumen": "pendiente"},
                                         {"id": "abandoned", "estado_resumen": "generando"},
                                         {"id": "running", "estado_resumen": "en_cola"}]
             repo.leer.return_value = {"estado_resumen": "generando"}
-            session = SimpleNamespace(repository=repo, log=Mock())
-            key = sha256(b"running").hexdigest()
-            with try_file_lock(str(repo.path.parent / "summary-locks" / (key + ".lock"))) as owned:
+            # Use a valid persisted class ID for the repository lock.
+            with repo.summary_lock("running") as owned:
                 self.assertTrue(owned)
-                summary_policy.recover_recordings(session)
+                summary_policy.recover_recordings(repo, Mock())
             repo.cerrar.assert_called_once_with("orphan")
             repo.actualizar.assert_called_once_with("abandoned", estado_resumen="pendiente", error_resumen=None)
 

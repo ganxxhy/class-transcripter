@@ -25,3 +25,9 @@ def open_wave(data_path, class_id, sample_rate):
     output.setsampwidth(2)
     output.setframerate(sample_rate)
     return output
+
+
+def append_recording_log(data_path, line):
+    """Append a preformatted session log line to the existing log file."""
+    with open(os.path.join(data_path, "agente.log"), "a", encoding="utf-8") as handle:
+        handle.write(line)

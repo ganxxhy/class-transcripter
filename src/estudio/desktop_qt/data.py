@@ -6,7 +6,8 @@ import uuid
 
 from .sky import sky_state
 from .appearance import preferences
-from .summary_policy import automatic_summaries
+from estudio.application.summary_policy import automatic_summaries
+from estudio.application.transcripts import transcription_segments
 
 DAYS = ("lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo")
 DAY_LABELS = ("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
@@ -94,14 +95,6 @@ def class_state(record, capturing_id=None):
     return {"status": "En curso" if capturing else "Transcribiendo" if transcribing else STATUS_LABELS.get(summary_state, "Pendiente"),
             "active": capturing, "transcribing": transcribing, "summaryProcessing": summary_busy,
             "processing": transcribing or summary_busy, "ready": not opened and summary_state == "listo"}
-
-
-def transcription_segments(record):
-    result = []
-    for segment in record.get("segmentos", []):
-        t = max(0, int(segment.get("ini") or 0))
-        result.append({"time": f"{t // 3600:02d}:{t // 60 % 60:02d}:{t % 60:02d}", "text": str(segment.get("texto", ""))})
-    return result
 
 
 def task_date_bucket(value, today):

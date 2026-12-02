@@ -57,7 +57,7 @@ class LocalPanelTests(unittest.TestCase):
         self.assertFalse(any(c["id"] == self.cid for c in self.repo.listar()))
 
     def test_native_guard_rejects_open_and_processing_classes(self):
-        from estudio.recording_service import RecordingService
+        from estudio.application.recording_service import RecordingService
         service = RecordingService.__new__(RecordingService)
         service.repository = self.repo
         self.repo.actualizar(self.cid, en_curso=True)
@@ -70,12 +70,15 @@ class LocalPanelTests(unittest.TestCase):
         self.assertEqual(service.require_idle_class(self.cid)["id"], self.cid)
 
     def test_manual_summary_uses_existing_provider_when_auto_disabled(self):
-        from estudio.recording_service import RecordingService
+        from estudio.application.recording_service import RecordingService
         service = RecordingService.__new__(RecordingService)
         service.repository = self.repo
-        with patch("estudio.recording_service.resumen.generar_seguro", return_value=True) as generate:
-            service.generate_manual_summary(self.cid)
-            generate.assert_called_once_with(self.cid, service.log, repositorio=self.repo, retry_completed=True)
+        from unittest.mock import Mock
+        service.load_config = config.cargar
+        service.provider_enabled = config.resumen_en_pc
+        service.generate_summary = Mock(return_value=True)
+        service.generate_manual_summary(self.cid)
+        service.generate_summary.assert_called_once_with(self.cid, service.log, repositorio=self.repo, retry_completed=True)
 
     def test_native_schedule_editor_preserves_settings(self):
         import copy

@@ -29,17 +29,18 @@ class DeviceChoicesTests(unittest.TestCase):
 
     def test_dialog_saves_the_dispositivo_key(self):
         from threading import RLock
-        from unittest.mock import Mock, patch
+        from unittest.mock import Mock
         from types import SimpleNamespace
-        from estudio.recording_service import RecordingService
+        from estudio.application.recording_service import RecordingService
         service = RecordingService.__new__(RecordingService)
         service._lock = RLock()
         service._maintenance = service._closing = False
         service.motor = SimpleNamespace(activo=False, transcribiendo=lambda: False)
         cfg = {"ajustes": {"modelo_whisper": "auto", "dispositivo": "cpu", "unrelated": True}}
-        with patch("estudio.recording_service.cargar", return_value=cfg), patch("estudio.recording_service.guardar") as save:
-            self.assertTrue(service.save_settings("auto", "openvino", False)["restart"])
-            save.assert_called_once_with(cfg)
+        service.load_config = Mock(return_value=cfg)
+        service.save_config = Mock()
+        self.assertTrue(service.save_settings("auto", "openvino", False)["restart"])
+        service.save_config.assert_called_once_with(cfg)
         self.assertEqual(cfg["ajustes"]["dispositivo"], "openvino")
         self.assertTrue(cfg["ajustes"]["unrelated"])
         with self.assertRaises(ValueError):
