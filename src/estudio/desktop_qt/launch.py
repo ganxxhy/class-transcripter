@@ -97,11 +97,11 @@ def _run_primary(app, args, data_dir, smoke, config, router):
     from estudio.bootstrap import build_recording_service
     from estudio.desktop_qt.controller import DesktopController
     from estudio.desktop_qt.icon_provider import IconProvider
-    from estudio.desktop_qt import desktop_integration
+    from estudio.infrastructure.login_registration import LoginRegistration
     from estudio.desktop_qt.desktop_runtime import DesktopRuntime
 
     first_run = not config.existe()
-    registration = desktop_integration.LoginRegistration(desktop_script(), data_dir)
+    registration = LoginRegistration(desktop_script(), data_dir)
     if smoke:
         # Also exercise the actual bundled first-run QML, with no microphone,
         # downloads, login registration, or changes to the isolated config.

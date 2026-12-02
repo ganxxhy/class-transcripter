@@ -525,9 +525,9 @@ jobs:
           --hidden-import estudio.registrar_mcp
           --hidden-import estudio.actualizacion
           --hidden-import estudio.version
-          --hidden-import mcp_servidor
-          --hidden-import linux_desktop
-          --hidden-import comprobar
+          --hidden-import estudio.mcp_servidor
+          --hidden-import estudio.linux_desktop
+          --hidden-import estudio.comprobar
           agente/app.py
 
       - name: Bundle Vulkan worker

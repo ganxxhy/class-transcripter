@@ -103,7 +103,7 @@ def main(args=None):
         comprobar.main()
         return
     if "--quitar-inicio" in args:
-        from estudio.desktop_qt.desktop_integration import LoginRegistration
+        from estudio.infrastructure.login_registration import LoginRegistration
         if os.environ.get("AGENTE_CLASES_DATOS"):
             return 0
         LoginRegistration(desktop_script()).set(False)
@@ -116,9 +116,10 @@ def main(args=None):
         return
     if "--al-arrancar" in args or "--buscar-actualizacion" in args:
         from estudio import actualizacion
+        from estudio.desktop_qt.update_dialog import show_update
         if "--al-arrancar" in args:
-            actualizacion.novedades_si_toca()
-        shown = actualizacion.comprobar_y_avisar(forzar="--forzar" in args)
+            actualizacion.novedades_si_toca(show_window=show_update)
+        shown = actualizacion.comprobar_y_avisar(forzar="--forzar" in args, show_window=show_update)
         if "--reopen-after-update" in args and not shown:
             from estudio.desktop_qt.update_dialog import launch_app
             launch_app()

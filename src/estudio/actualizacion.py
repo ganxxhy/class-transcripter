@@ -267,7 +267,7 @@ class UpdateJob:
                 raise RuntimeError("Estás ejecutando Estudio desde el código: actualiza con git pull.")
             def progress(done, total):
                 e.update(hecho=done, total=total)
-            from estudio.desktop_qt.update_cache import stage
+            from estudio.infrastructure.update_cache import stage
             path = stage(config.RUTA_DATOS, self._info, _verificar_descarga, progress)
             e["estado"] = "instalando"
             if ES_LINUX:
@@ -299,11 +299,6 @@ class UpdateJob:
         self.relaunch_path = actual
 
 
-def _ventana(info, modo):
-    from estudio.desktop_qt.update_dialog import show_update
-    return show_update(info, modo)
-
-
 def _abrir_en_el_navegador(info):
     """Without a graphical session the notice falls back to the release page in the browser."""
     import webbrowser
@@ -311,7 +306,7 @@ def _abrir_en_el_navegador(info):
         webbrowser.open(info["url"])
 
 
-def comprobar_y_avisar(forzar=False):
+def comprobar_y_avisar(forzar=False, *, show_window):
     """--buscar-actualizacion: abre la ventana solo si hay algo nuevo que no se haya saltado."""
     if VERSION.endswith("-dev") or VERSION.startswith("0.0."):
         return False
@@ -321,13 +316,13 @@ def comprobar_y_avisar(forzar=False):
         return False
     if not forzar and _ajuste("version_saltada") == info["version"]:
         return False
-    if not _ventana(info, "aviso"):
+    if not show_window(info, "aviso"):
         _abrir_en_el_navegador(info)
         return False
     return True
 
 
-def novedades_si_toca():
+def novedades_si_toca(*, show_window):
     """--novedades: tras actualizar, enseña una vez qué ha cambiado en esta versión."""
     vista = _ajuste("ultima_version_vista")
     if VERSION.endswith("-dev") or vista == VERSION:
@@ -337,7 +332,7 @@ def novedades_si_toca():
         return  # primera instalación: no hay "novedades" que contar
     info = notas_de(VERSION)
     if info and info.get("notas"):
-        _ventana(info, "novedades")  # sin ventana, las novedades se pierden sin más: no es crítico
+        show_window(info, "novedades")  # sin ventana, las novedades se pierden sin más: no es crítico
 
 
 if __name__ == "__main__":

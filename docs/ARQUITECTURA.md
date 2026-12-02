@@ -159,3 +159,11 @@ Quedan siete excepciones explícitas y dos grupos de ciclos. Los modelos de pres
 `config/settings.py` es el adaptador canónico de persistencia y rutas, clasificado como infraestructura. `nucleo.config` es únicamente un alias del mismo módulo, sin estado ni bloqueos duplicados. Se conservan las rutas, claves, valores predeterminados y escritura atómica existentes. La ubicación histórica de desarrollo sigue siendo `agente/` hasta su migración explícita.
 
 `infrastructure/model_cache.py` resuelve la caché privada y verifica su identificador de propietario. Tanto la descarga como el mantenimiento reutilizan este módulo; la descarga no importa el mantenimiento. Se mantienen los nombres de caché, marcadores de propiedad y restricciones de borrado.
+
+### Actualizaciones e integración con el sistema
+
+`infrastructure/update_cache.py` contiene la preparación, verificación y limpieza de instaladores. `actualizacion.py` ya no importa presentación: las operaciones de aviso y novedades reciben explícitamente la función de diálogo desde `app.py`. Se conservan el manifiesto, el checksum, los bloqueos, la confirmación del usuario, el fallback al navegador y el relanzamiento. No se altera el diálogo Qt ni el mecanismo de instalación.
+
+`infrastructure/login_registration.py` contiene el registro de inicio de sesión de Windows/Linux y la limpieza exclusiva de registros de pruebas. Los lanzadores Linux, la composición y las operaciones de mantenimiento consumen ese adaptador directamente; `desktop_qt.desktop_integration` reexporta sus funciones para mantener los comandos de desarrollo existentes. Se conservan los nombres de registros, comandos y reglas de aislamiento.
+
+El analizador estático ya no registra excepciones de dependencia ni grupos de ciclos conocidos. Las reglas de análisis siguen siendo las mismas; este resultado no implica que todo acoplamiento dinámico esté descartado ni sustituye las comprobaciones de empaquetado. La organización física de adaptadores y la retirada de fachadas restantes siguen pendientes.

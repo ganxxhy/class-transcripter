@@ -10,17 +10,11 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 # These are existing, exact dependency edges, not permission to add more.
 # Remove entries as their dependencies are extracted. Stale entries fail CI.
-LEGACY_EDGES = {
-    ("actualizacion", "desktop_qt.update_cache"): "Update staging",
-    ("actualizacion", "desktop_qt.update_dialog"): "Update UI",
-    ("linux_desktop", "desktop_qt.desktop_integration"): "Login registration",
-}
+LEGACY_EDGES = {}
 
 
-# Static cycles include lazy imports; these are known groups to dismantle.
-LEGACY_CYCLES = {
-    ("actualizacion", "desktop_qt.update_dialog"),
-}
+# Static cycles include lazy imports; no known cycles remain.
+LEGACY_CYCLES = set()
 
 
 def layer(name: str) -> str:

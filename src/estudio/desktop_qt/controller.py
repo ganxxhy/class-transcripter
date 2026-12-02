@@ -312,7 +312,7 @@ class DesktopController(QObject):
             storage["accelerators"] = model_storage.accelerator_inventory(self.config.RUTA_DATOS, a, *self._accelerator_state())
         except (OSError, ValueError) as error:
             storage["acceleratorError"] = str(error)
-        from . import update_cache
+        from estudio.infrastructure import update_cache
         try:
             update_storage = update_cache.inventory(self.config.RUTA_DATOS)
         except (OSError, ValueError) as error:
@@ -941,7 +941,8 @@ class DesktopController(QObject):
         def work():
             if os.environ.get("AGENTE_CLASES_DATOS"):
                 raise RuntimeError("La limpieza del inicio no está disponible en una instancia aislada.")
-            removed = desktop_integration.cleanup_test_startups()
+            from estudio.infrastructure.login_registration import cleanup_test_startups
+            removed = cleanup_test_startups()
             return f"Entradas de prueba eliminadas: {len(removed)}."
         self._action(work, refresh_settings=True)
 
@@ -1039,7 +1040,7 @@ class DesktopController(QObject):
     @Slot()
     def cleanUpdateStorage(self):
         def work():
-            from .update_cache import clean
+            from estudio.infrastructure.update_cache import clean
             count = clean(self.config.RUTA_DATOS)
             return f"Archivos de actualización eliminados: {count}."
         self._action(work, refresh_settings=True)

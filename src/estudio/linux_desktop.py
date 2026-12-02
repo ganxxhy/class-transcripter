@@ -102,6 +102,6 @@ def refresh_if_stale():
     with open(p["launcher"], encoding="utf-8") as f:
         if _quote(appimage) in f.read():
             return
-    from estudio.desktop_qt.desktop_integration import LoginRegistration
+    from estudio.infrastructure.login_registration import LoginRegistration
     registration = LoginRegistration(desktop_script())
     install(autostart=registration.enabled())

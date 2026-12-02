@@ -26,7 +26,7 @@ def available_update(*, download=False, report=lambda text: None, announce=lambd
     announce(version)
     report(f"Estudio {version} disponible")
     if download and getattr(sys, "frozen", False) and info.get("sha256"):
-        from .update_cache import stage
+        from estudio.infrastructure.update_cache import stage
         from estudio.config.settings import RUTA_DATOS
         try:
             stage(RUTA_DATOS, info, actualizacion._verificar_descarga,
