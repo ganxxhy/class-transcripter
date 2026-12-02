@@ -265,3 +265,18 @@ Los recursos nuevos se incluyen en el wheel y en los empaquetados Windows y
 Linux. Las vistas más acopladas (inicio, grabación, biblioteca, horario y
 ajustes) y los diálogos restantes se mantienen temporalmente en `Main.qml`
 para extraerlos y validarlos en una intervención separada.
+
+
+### Vistas académicas y de grabación (fase 30a2)
+
+Las páginas `HomePage`, `RecordingPage`, `LibraryPage` y `SchedulePage`
+se extraen a `presentation/desktop/pages/`. Los seis componentes asociados
+(`AutoSummaryControl`, `ScheduleRow`, `ClassRow`, `JTab`, `DayArc`, `Wave`)
+se trasladan a `widgets/`. Reciben explícitamente el contexto de la ventana,
+las fuentes y el backend que necesitan. Las páginas no acceden directamente
+a los identificadores de los diálogos de `Main.qml`: solicitan operaciones
+semánticas de navegación, edición y confirmación a la ventana. Se conservan
+los diálogos, las comprobaciones y la propiedad del estado de navegación.
+El calendario, la biblioteca, la transcripción en directo y el arco horario
+mantienen sus bindings y estados locales. Los ajustes y los diálogos se
+mantienen temporalmente en la ventana para una intervención independiente.

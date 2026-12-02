@@ -45,8 +45,10 @@ class SharedResourceTests(unittest.TestCase):
     def test_desktop_widgets_and_pages_have_explicit_context(self):
         main = (DESKTOP / 'Main.qml').read_text(encoding='utf-8')
         widgets = {'JButton', 'SoftShadow', 'Card', 'JMenuItem', 'JMenu',
-                   'Pill', 'Empty', 'Separator', 'PageTitle', 'TaskRow'}
-        pages = {'InitialLoadingPage', 'TasksPage', 'StatisticsPage', 'LogPage'}
+                   'Pill', 'Empty', 'Separator', 'PageTitle', 'TaskRow',
+                   'AutoSummaryControl', 'ScheduleRow', 'ClassRow', 'JTab', 'DayArc', 'Wave'}
+        pages = {'InitialLoadingPage', 'TasksPage', 'StatisticsPage', 'LogPage',
+                 'HomePage', 'RecordingPage', 'LibraryPage', 'SchedulePage'}
         for folder, expected, context in (('widgets', widgets, 'themeWindow'),
                                           ('pages', pages, 'windowContext')):
             self.assertEqual({p.stem for p in (DESKTOP / folder).glob('*.qml')}, expected)
@@ -55,7 +57,9 @@ class SharedResourceTests(unittest.TestCase):
                 self.assertIn(f'required property var {context}', source)
                 self.assertNotRegex(source, r'\b(?:win|backend|uiFont|displayFont|monoFont)\b')
                 self.assertNotIn('Main.qml', source)
-                self.assertRegex(main, rf'(?:Widgets|Pages)\.{name} \{{')
+                consumers = main if folder == 'pages' else main + '\n'.join(
+                    path.read_text(encoding='utf-8') for path in (DESKTOP / 'pages').glob('*.qml'))
+                self.assertRegex(consumers, rf'(?:Widgets|Pages)\.{name} \{{')
             package = (ROOT / 'pyproject.toml').read_text(encoding='utf-8')
             self.assertIn(f'presentation/desktop/{folder}/*.qml', package)
             workflow = (ROOT / '.github/workflows/compilar.yml').read_text(encoding='utf-8')
@@ -71,6 +75,26 @@ class SharedResourceTests(unittest.TestCase):
         self.assertIn('if (!draft.title) return', log)
         self.assertNotIn('reportDialog', log)
         self.assertIn('onReportRequested: function(title, body)', main)
+
+
+    def test_academic_and_recording_pages_keep_dialog_ownership_in_window(self):
+        main = (DESKTOP / 'Main.qml').read_text(encoding='utf-8')
+        resources = [DESKTOP / 'pages' / (name + 'Page.qml')
+                     for name in ('Home', 'Recording', 'Library', 'Schedule')]
+        resources.extend(DESKTOP / 'widgets' / (name + '.qml')
+                         for name in ('ClassRow', 'ScheduleRow'))
+        for path in resources:
+            source = path.read_text(encoding='utf-8')
+            self.assertNotRegex(source, r'\b(?:confirmDelete|moveDialog|movePicker|stopDialog|modeDialog|recordSubject|autoDialog|importDialog|regenerate|slotDay|slotStart|slotEnd|search|scroll)\b')
+            for action in re.findall(r'\.(request(?:Deletion|MoveClass|RecordingStop|SubjectChange|AutomaticRecording|ScheduleImport|Regeneration|ScheduleAt)|setLibraryQuery|selectLibrarySubject)\(', source):
+                self.assertIn('function ' + action + '(', main)
+        self.assertIn('confirmDelete.open()', main)
+        self.assertIn('moveDialog.open()', main)
+        self.assertIn('stopDialog.open()', main)
+        self.assertIn('autoDialog.open()', main)
+        self.assertIn('if (!dash.subjects.length) { subjectDialogFor(null); return }', main)
+        self.assertIn('slotEnd.text = minute===1380 ? "23:59"', main)
+        self.assertIn('scroll.contentY = 0', main)
 
 
 @unittest.skipUnless(importlib.util.find_spec('PySide6'), 'PySide6 not installed')

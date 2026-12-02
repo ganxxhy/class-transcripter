@@ -67,8 +67,11 @@ class DataTests(unittest.TestCase):
         self.assertIn("SequentialAnimation on pulse", skeleton)
         self.assertNotIn("SequentialAnimation on opacity", skeleton)
         self.assertIn('objectName: "startupSkeleton"', (base / "pages/InitialLoadingPage.qml").read_text(encoding="utf-8"))
-        for name in ("liveTranscriptSkeleton", "detailLoadingSkeleton", "storageSkeleton", "classSkeleton"):
-            self.assertIn(f'objectName: "{name}"', qml)
+        for name, resource in (("liveTranscriptSkeleton", "pages/RecordingPage.qml"),
+                               ("detailLoadingSkeleton", "pages/LibraryPage.qml"),
+                               ("storageSkeleton", "Main.qml"),
+                               ("classSkeleton", "pages/LibraryPage.qml")):
+            self.assertIn(f'objectName: "{name}"', (base / resource).read_text(encoding="utf-8"))
 
     def test_context_routes_and_local_save_indicators(self):
         qml = (ROOT / "src/estudio/presentation/desktop/Main.qml").read_text(encoding="utf-8")
@@ -79,8 +82,9 @@ class DataTests(unittest.TestCase):
         self.assertIn("restoreNavigation(origin, false)", qml)
         self.assertIn("origin.taskFilters", qml)
         self.assertIn('objectName: "contextBackButton"', (ROOT / "src/estudio/presentation/desktop/widgets/PageTitle.qml").read_text(encoding="utf-8"))
-        self.assertIn('visible: library.showingDetail && !library.detailLoading', qml)
-        self.assertIn('visible: library.detailLoading', qml)
+        library = (ROOT / "src/estudio/presentation/desktop/pages/LibraryPage.qml").read_text(encoding="utf-8")
+        self.assertIn('visible: library.showingDetail && !library.detailLoading', library)
+        self.assertIn('visible: library.detailLoading', library)
         for category in ("profile", "capture", "provider", "hub"):
             self.assertIn(f'objectName: "{category}SaveNotice"; pending: prefs.{category}Dirty', qml)
         self.assertIn("pendingChanges: prefs.providerDirty || prefs.hubDirty", qml)
@@ -363,8 +367,8 @@ class DataTests(unittest.TestCase):
                 for role in roles:
                     for ink in ("ink", "controlAccentInk"):
                         self.assertGreaterEqual(appearance.contrast(p[role], p[ink]), 4.5, (mode, role, ink))
-        qml = (ROOT / "src/estudio/presentation/desktop/Main.qml").read_text(encoding="utf-8")
-        actions = qml.split('objectName: "homeQuickActions"', 1)[1].split('            Card {', 1)[0]
+        qml = (ROOT / "src/estudio/presentation/desktop/pages/HomePage.qml").read_text(encoding="utf-8")
+        actions = qml.split('objectName: "homeQuickActions"', 1)[1].split('    Widgets.Card {', 1)[0]
         self.assertEqual(actions.count("quickAction: true"), 4)
         self.assertIn("columns: homeOverview.wide ? 4 : 2", actions)
         button = (ROOT / "src/estudio/presentation/desktop/widgets/JButton.qml").read_text(encoding="utf-8")
@@ -471,11 +475,11 @@ class DataTests(unittest.TestCase):
             self.assertIn(f'ThemeTransition.qml{separator}estudio/presentation/desktop', workflow)
 
     def test_model_preparation_has_stationary_dots_and_rectangular_accent_progress(self):
-        source = (ROOT / 'src/estudio' / 'presentation/desktop' / 'Main.qml').read_text(encoding='utf-8')
+        source = (ROOT / 'src/estudio' / 'presentation/desktop' / 'pages/RecordingPage.qml').read_text(encoding='utf-8')
         loading = source.split('id: preparationRow', 1)[1].split('text: "Reintentar carga del modelo"', 1)[0]
         spinner, progress = loading.split('id: modelProgress', 1)
         self.assertIn('objectName: "modelPreparationSpinner"', spinner)
-        self.assertIn('visible: win.modelPreparation.phase === "downloading"', spinner)
+        self.assertIn('visible: recordingRoot.windowContext.modelPreparation.phase === "downloading"', spinner)
         self.assertIn('Layout.preferredWidth: 30; Layout.preferredHeight: 30', spinner)
         self.assertIn('model: 12', spinner)
         self.assertIn('width: 4.5; height: width; radius: width / 2', spinner)
@@ -489,16 +493,16 @@ class DataTests(unittest.TestCase):
         self.assertIn('Layout.alignment: Qt.AlignVCenter', spinner)
         self.assertIn('objectName: "modelPreparationProgress"', progress)
         self.assertIn('modelProgress.visualPosition', progress)
-        self.assertIn('indeterminate: win.modelPreparation.phase !== "downloading" || typeof win.modelPreparation.percent !== "number"', progress)
+        self.assertIn('indeterminate: recordingRoot.windowContext.modelPreparation.phase !== "downloading" || typeof recordingRoot.windowContext.modelPreparation.percent !== "number"', progress)
         self.assertNotIn('radius:', progress)
         self.assertIn('objectName: "modelPreparationGaps"', progress)
         self.assertIn('model: 3', progress)
-        self.assertIn('color: win.line', progress)
+        self.assertIn('color: recordingRoot.windowContext.line', progress)
         self.assertIn('progressGaps.travel - index * 0.12', progress)
         self.assertIn('t + 0.12 * Math.sin(2 * Math.PI * t)', progress)
         self.assertIn('progressGaps.motion ?', progress)
         self.assertIn('visible: !modelProgress.indeterminate', progress)
-        self.assertGreaterEqual(loading.count('color: win.accent'), 3)
+        self.assertGreaterEqual(loading.count('color: recordingRoot.windowContext.accent'), 3)
         self.assertNotIn('BusyIndicator', loading)
 
     def test_real_weather_option_is_visibly_disabled_in_shared_preferences(self):
@@ -1126,8 +1130,8 @@ class DataTests(unittest.TestCase):
 
     def test_summary_layout_uses_independent_cards_and_shared_wheel_policy(self):
         root = ROOT / "src/estudio/presentation/desktop"
-        qml = (root / "Main.qml").read_text(encoding="utf-8")
-        layout = qml.split("id: summaryGrid", 1)[1].split("id: schedulePage", 1)[0]
+        qml = (root / "pages/LibraryPage.qml").read_text(encoding="utf-8")
+        layout = qml.split("id: summaryGrid", 1)[1]
         self.assertIn("detail.summarySections", layout)
         self.assertIn('objectName: "summaryCard-"+modelData.key', layout)
         self.assertIn("columns: width >= 900 ? 2 : 1", layout)
@@ -1146,30 +1150,30 @@ class DataTests(unittest.TestCase):
         self.assertEqual(*handlers)
 
     def test_summary_subject_filter_is_not_a_management_panel(self):
-        qml = (ROOT / "src/estudio/presentation/desktop/Main.qml").read_text(encoding="utf-8")
-        filters = qml.split('objectName: "summarySubjectFilter"', 1)[1].split('            Card {', 1)[0]
+        qml = (ROOT / "src/estudio/presentation/desktop/pages/LibraryPage.qml").read_text(encoding="utf-8")
+        filters = qml.split('objectName: "summarySubjectFilter"', 1)[1].split('    Widgets.Card {', 1)[0]
         self.assertIn('label: "Filtrar por asignatura"', filters)
-        self.assertIn('onClicked: win.subjectFilter=modelData.id', filters)
-        self.assertIn('onClicked: win.subjectFilter=""', filters)
+        self.assertIn('onClicked: library.windowContext.subjectFilter=modelData.id', filters)
+        self.assertIn('onClicked: library.windowContext.subjectFilter=""', filters)
         self.assertNotIn('subjectDialogFor', filters)
-        self.assertNotIn('confirmDelete', filters)
-        library = qml.split('id: libraryPage', 1)[1].split('objectName: "summarySubjectFilter"', 1)[0]
+        self.assertNotIn('requestDeletion', filters)
+        library = qml.split('objectName: "summarySubjectFilter"', 1)[0]
         for action in ("Añadir asignatura", "Editar asignatura", "Eliminar asignatura"):
             self.assertIn(action, library)
 
     def test_arc_uses_qml_text_and_explicit_visibility_handler(self):
         qml = (ROOT / "src/estudio" / "presentation/desktop" / "Main.qml").read_text(encoding="utf-8")
-        arc = qml.split("component DayArc : Canvas", 1)[1].split("component Wave", 1)[0]
+        arc = (ROOT / "src/estudio/presentation/desktop/widgets/DayArc.qml").read_text(encoding="utf-8")
         self.assertIn("model: arc.tickMinutes", arc)
-        self.assertIn("font.family: monoFont", arc)
+        self.assertIn("font.family: arc.clockFont", arc)
         self.assertNotIn("fillText(", arc)
         self.assertRegex(qml, r"onVisibilityChanged:\s*function\(\)")
         self.assertIn("win.visibility !== Window.Minimized", qml)
 
     def test_home_overview_bounds_previews_and_preserves_chart_proportions(self):
-        qml = (ROOT / "src/estudio" / "presentation/desktop" / "Main.qml").read_text(encoding="utf-8")
-        home = qml.split("id: homePage", 1)[1].split("id: recordingPage", 1)[0]
-        arc = qml.split("component DayArc : Canvas", 1)[1].split("component Wave", 1)[0]
+        base = ROOT / "src/estudio/presentation/desktop"
+        home = (base / "pages/HomePage.qml").read_text(encoding="utf-8")
+        arc = (base / "widgets/DayArc.qml").read_text(encoding="utf-8")
         self.assertIn("columns: wide ? 2 : 1", home)
         self.assertNotIn("Layout.maximumHeight: homeOverview.wide", home)
         for name in ("homeJourneyCard", "homeAgendaColumn", "homeScheduleCard", "homePendingCard"):
@@ -1181,25 +1185,25 @@ class DataTests(unittest.TestCase):
         self.assertIn("Layout.maximumHeight: implicitHeight", arc)
         self.assertIn("anchors.verticalCenter: parent.verticalCenter", home)
         self.assertIn('objectName: "homeJourneyDivider"', home)
-        self.assertIn("implicitHeight: 1; color: win.line; opacity: .45", home)
+        self.assertIn("implicitHeight: 1; color: homeRoot.windowContext.line; opacity: .45", home)
         self.assertIn("dash.today.slice(0,5)", home)
         self.assertIn("dash.pending.slice(0,2)", home)
-        self.assertIn("slot.endMin <= dash.nowMin", home)
+        self.assertIn("slot.endMin <= homeRoot.windowContext.dash.nowMin", home)
         self.assertIn('navigate("Exámenes")', home)
 
     def test_detail_bindings_are_qualified_and_block_has_no_trailing_semicolon(self):
-        qml = (ROOT / "src/estudio" / "presentation/desktop" / "Main.qml").read_text(encoding="utf-8")
+        qml = (ROOT / "src/estudio/presentation/desktop/pages/LibraryPage.qml").read_text(encoding="utf-8")
         # QML statement blocks differ from JavaScript expression bindings:
         # a semicolon after a completed handler block is invalid QML.
         self.assertNotRegex(qml, r"\}\s*;\s*[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*\s*:")
-        detail = qml.split("id: classDetailCard", 1)[1].split("id: schedulePage", 1)[0]
+        detail = qml.split("id: classDetailCard", 1)[1]
         for name in ("summaryBusy", "transcriptBusy", "visibleText", "showSkeleton"):
             self.assertRegex(detail, rf"property (?:bool|string) {name}:")
             # All references (other than the declaration itself) must use the
             # component id: Card aliases its default children into a layout.
             self.assertNotRegex(detail, rf"(?<![.\w]){name}\b(?!\s*:)")
-        self.assertIn("property bool transcriptBusy: !!detail.id", detail)
-        self.assertIn("&& !!cfg.localSummaries", qml)
+        self.assertIn("property bool transcriptBusy: !!library.windowContext.detail.id", detail)
+        self.assertIn("&& !!library.windowContext.cfg.localSummaries", qml)
 
     def test_scrollbar_uses_accent_with_sky_contrast(self):
         for altitude in (-60, -14, -7, -2.5, 2, 8, 20, 90):
@@ -1344,6 +1348,31 @@ class QtSmokeTests(unittest.TestCase):
                 self.assertEqual(rows.property("count"), 12)
                 window.setProperty("subjectFilter", "")
                 window.setProperty("libraryAllHistory", False)
+                controller._model = saved_model
+                controller.modelChanged.emit()
+                window.setProperty("page", "Inicio")
+                QTest.qWait(50)
+                # The extracted schedule page still opens the window-owned editor.
+                saved_ready = controller._ready
+                controller._ready = True
+                controller.busyChanged.emit()
+                controller._model = dashboard_model.dashboard(lib_cfg, lib_records, set(), datetime(2026, 11, 23, 9, 15))
+                controller.modelChanged.emit()
+                window.setProperty("page", "Horario")
+                QTest.qWait(60)
+                self.assertIsNotNone(visual_item(window.contentItem(), "schedulePageView"))
+                add_slot = visual_item(window.contentItem(), "addScheduleSlot")
+                self.assertIsNotNone(add_slot)
+                self.assertTrue(add_slot.property("enabled"))
+                self.assertTrue(QMetaObject.invokeMethod(add_slot, "clicked"))
+                QTest.qWait(40)
+                schedule_dialog = window.findChild(QObject, "scheduleEditDialog")
+                self.assertIsNotNone(schedule_dialog)
+                self.assertTrue(schedule_dialog.property("visible"))
+                self.assertEqual(schedule_dialog.property("slotIndex"), -1)
+                QMetaObject.invokeMethod(schedule_dialog, "reject")
+                controller._ready = saved_ready
+                controller.busyChanged.emit()
                 controller._model = saved_model
                 controller.modelChanged.emit()
                 window.setProperty("page", "Inicio")

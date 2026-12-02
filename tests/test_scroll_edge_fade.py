@@ -13,9 +13,10 @@ class ScrollFadeContract(unittest.TestCase):
         main = (QML / "Main.qml").read_text(encoding="utf-8")
         setup = (QML / "Setup.qml").read_text(encoding="utf-8")
         workflow = (ROOT / ".github/workflows/compilar.yml").read_text(encoding="utf-8")
-        for name in ("pageFade", "liveFade"):
-            self.assertIn(f"layer.enabled: {name}.active", main)
-            self.assertIn(f"layer.effect: {name}.effect", main)
+        recording = (QML / "pages/RecordingPage.qml").read_text(encoding="utf-8")
+        for name, source in (("pageFade", main), ("liveFade", recording)):
+            self.assertIn(f"layer.enabled: {name}.active", source)
+            self.assertIn(f"layer.effect: {name}.effect", source)
         self.assertIn("layer.effect: setupFade.effect", setup)
         self.assertIn("scrollbarGutter: verticalBar.width", main)
         for sep in (";", ":"):
