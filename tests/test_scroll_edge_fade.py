@@ -5,7 +5,7 @@ from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-QML = ROOT / "src/estudio" / "desktop_qt"
+QML = ROOT / "src/estudio" / "presentation/desktop"
 
 
 class ScrollFadeContract(unittest.TestCase):
@@ -19,7 +19,7 @@ class ScrollFadeContract(unittest.TestCase):
         self.assertIn("layer.effect: setupFade.effect", setup)
         self.assertIn("scrollbarGutter: verticalBar.width", main)
         for sep in (";", ":"):
-            self.assertIn(f'ScrollEdgeFade.qml{sep}estudio/desktop_qt', workflow)
+            self.assertIn(f'ScrollEdgeFade.qml{sep}estudio/presentation/desktop', workflow)
 
 
 @unittest.skipUnless(importlib.util.find_spec("PySide6"), "PySide6 not installed")

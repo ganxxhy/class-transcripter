@@ -12,10 +12,10 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 from estudio import app
-from estudio.desktop_qt.launch import requested_page, activation_request
-from estudio.desktop_qt.single_instance import ActivationRouter, endpoint_name
+from estudio.presentation.desktop.launch import requested_page, activation_request
+from estudio.presentation.desktop.single_instance import ActivationRouter, endpoint_name
 from estudio.infrastructure.storage.file_lock import try_file_lock
-from estudio.desktop_qt import desktop_integration
+from estudio.presentation.desktop import desktop_integration
 
 
 class NativeEntryTests(unittest.TestCase):
@@ -85,7 +85,7 @@ class NativeEntryTests(unittest.TestCase):
     def test_installer_and_first_run_never_register_mcp(self):
         installer = (ROOT / 'packaging/instalador.iss').read_text(encoding='utf-8')
         linux = (ROOT / 'packaging/linux/install.sh').read_text(encoding='utf-8')
-        launcher = (ROOT / 'src/estudio/desktop_qt/launch.py').read_text(encoding='utf-8')
+        launcher = (ROOT / 'src/estudio/presentation/desktop/launch.py').read_text(encoding='utf-8')
         self.assertNotIn('--registrar-mcp', installer)
         self.assertNotIn('--registrar-mcp', linux)
         self.assertNotIn('registrar_mcp.registrar', launcher)
@@ -141,7 +141,7 @@ class NativeEntryTests(unittest.TestCase):
 
     def test_packaging_contract(self):
         workflow = (ROOT / '.github/workflows/compilar.yml').read_text(encoding='utf-8')
-        for path in ('src/estudio/desktop_qt/Main.qml', 'src/estudio/desktop_qt/Setup.qml', 'src/estudio/desktop_qt/ActivityPanel.qml', 'src/estudio/desktop_qt/SkyScene.qml', 'src/estudio/desktop_qt/SkyPreferences.qml', 'src/estudio/desktop_qt/Chevron.qml', 'src/estudio/desktop_qt/icons', 'src/estudio/desktop_qt/assets', 'src/estudio/fonts'):
+        for path in ('src/estudio/presentation/desktop/Main.qml', 'src/estudio/presentation/desktop/Setup.qml', 'src/estudio/presentation/desktop/ActivityPanel.qml', 'src/estudio/presentation/desktop/SkyScene.qml', 'src/estudio/presentation/desktop/SkyPreferences.qml', 'src/estudio/presentation/desktop/Chevron.qml', 'src/estudio/presentation/desktop/icons', 'src/estudio/presentation/desktop/assets', 'src/estudio/fonts'):
             self.assertEqual(workflow.count(path), 2)
         self.assertEqual(workflow.count('--smoke-qt'), 3)
         self.assertEqual(workflow.count('python packaging/build_manifest.py \"'), 2)
@@ -162,7 +162,7 @@ class NativeEntryTests(unittest.TestCase):
 class SingleInstanceTests(unittest.TestCase):
     def test_socket_timeout_uses_python_callback(self):
         import ast
-        source = ROOT / 'src/estudio/desktop_qt/single_instance.py'
+        source = ROOT / 'src/estudio/presentation/desktop/single_instance.py'
         tree = ast.parse(source.read_text(encoding='utf-8'))
         incoming = next(node for node in ast.walk(tree)
                         if isinstance(node, ast.FunctionDef) and node.name == '_incoming')
@@ -260,8 +260,8 @@ from pathlib import Path
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QWindow
 from types import SimpleNamespace
-from estudio.desktop_qt import launch, single_instance
-from estudio.desktop_qt.desktop_runtime import DesktopRuntime
+from estudio.presentation.desktop import launch, single_instance
+from estudio.presentation.desktop.desktop_runtime import DesktopRuntime
 root = Path(sys.argv[1]); args = sys.argv[2:]
 os.environ['AGENTE_CLASES_DATOS'] = str(root)
 root.mkdir(parents=True, exist_ok=True)

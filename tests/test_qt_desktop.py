@@ -14,7 +14,15 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from estudio.desktop_qt import data, sky, weather, appearance, profile, diagnostics, system_accent, desktop_integration, title_bar
+from estudio.presentation.desktop import sky, weather, appearance, profile, diagnostics, system_accent, desktop_integration, title_bar
+from estudio.application import academics as academic_use_cases
+from estudio.application import transcripts as transcript_model
+from estudio.domain import academics as academic_model
+from estudio.presentation.desktop.models import classes as classes_model
+from estudio.presentation.desktop.models import dashboard as dashboard_model
+from estudio.presentation.desktop.models import documents as documents_model
+from estudio.presentation.desktop.models import statistics as statistics_model
+from estudio.presentation.desktop.models import tasks as tasks_model
 from estudio.application import summary_policy
 from estudio.infrastructure.audio.meter import AudioBatcher
 import tempfile
@@ -41,12 +49,12 @@ def task_filter_dashboard():
     web_record = dict(copy.deepcopy(sample_records()[0]), id="web-record", asignatura="web")
     web_record["resumen"]["destacados"].append({"tipo": "aviso", "titulo": "Revisar API"})
     records.append(web_record)
-    return data.dashboard(cfg, records, {records[0]["id"] + "~0"}, datetime(2026, 11, 30, 12))
+    return dashboard_model.dashboard(cfg, records, {records[0]["id"] + "~0"}, datetime(2026, 11, 30, 12))
 
 
 class DataTests(unittest.TestCase):
     def test_modal_surfaces_and_stable_loading_placeholders(self):
-        base = ROOT / "src/estudio" / "desktop_qt"
+        base = ROOT / "src/estudio" / "presentation/desktop"
         for name in ("Main.qml", "Setup.qml"):
             qml = (base / name).read_text(encoding="utf-8")
             dialog = qml.split("component JDialog : Dialog", 1)[1].split("    component ", 1)[0]
@@ -62,7 +70,7 @@ class DataTests(unittest.TestCase):
             self.assertIn(f'objectName: "{name}"', qml)
 
     def test_context_routes_and_local_save_indicators(self):
-        qml = (ROOT / "src/estudio/desktop_qt/Main.qml").read_text(encoding="utf-8")
+        qml = (ROOT / "src/estudio/presentation/desktop/Main.qml").read_text(encoding="utf-8")
         opening = qml.split("function openClass(id)", 1)[1].split("function backFromClass", 1)[0]
         self.assertIn('page === "Resúmenes" ? "Resúmenes" : "Clases"', opening)
         self.assertLess(opening.index("backend.openClass(id)"), opening.index("page = destination"))
@@ -82,7 +90,7 @@ class DataTests(unittest.TestCase):
         self.assertNotIn("win.accent", notice)
         self.assertNotIn("win.blue", notice)
         self.assertIn("pendingChanges ? win.blend(win.surface, win.warningColor", qml)
-        self.assertTrue((ROOT / "src/estudio/desktop_qt/icons/circle-alert.svg").is_file())
+        self.assertTrue((ROOT / "src/estudio/presentation/desktop/icons/circle-alert.svg").is_file())
         self.assertIn('confirmation=message; confirmationTimer.restart()', qml)
         # Never clear a key when submitting a save that can still fail.
         provider_save = qml.split('objectName: "saveProviderButton"', 1)[1].split("\n", 1)[0]
@@ -102,7 +110,7 @@ class DataTests(unittest.TestCase):
             cfg = json.loads((root / "config.json").read_text(encoding="utf-8"))
             repo = SQLiteClassRepository(active_database(root / "datos"))
             records = repo.listar()
-            dashboard = data.dashboard(cfg, records, set(repo.leer_estado()["hechos"]), datetime(2026, 12, 1, 12))
+            dashboard = dashboard_model.dashboard(cfg, records, set(repo.leer_estado()["hechos"]), datetime(2026, 12, 1, 12))
             self.assertEqual(len(cfg["asignaturas"]), 8)
             self.assertGreater(len(records), 40)
             self.assertTrue(any(r["estado_resumen"] == "pendiente" for r in records))
@@ -126,7 +134,7 @@ class DataTests(unittest.TestCase):
         records = [dict(copy.deepcopy(sample_records()[0]), id=f"2026-11-{n:02d}_090000_math") for n in range(1,13)]
         records.append(dict(copy.deepcopy(records[0]), id="2026-11-24_090000_orphan", asignatura="unknown"))
         completed = {records[0]["id"] + "~0"}
-        model = data.dashboard(cfg, records, completed, datetime(2026, 11, 23, 10, 15))
+        model = dashboard_model.dashboard(cfg, records, completed, datetime(2026, 11, 23, 10, 15))
         math, web = model["subjects"]
         self.assertEqual(math["classCount"], 12)
         self.assertEqual(math["readyCount"], 12)
@@ -155,7 +163,7 @@ class DataTests(unittest.TestCase):
         records.append(dict(copy.deepcopy(sample_records()[0]), id="orphan-record", asignatura="unknown"))
         records.append(dict(copy.deepcopy(sample_records()[0]), id="unassigned-record", asignatura=""))
         completed = {records[0]["id"] + "~0"}
-        model = data.dashboard(cfg, records, completed, datetime(2026, 11, 30, 12))
+        model = dashboard_model.dashboard(cfg, records, completed, datetime(2026, 11, 30, 12))
         groups = {g["key"]: g for g in model["taskGroups"]}
         self.assertEqual(len(groups), 5)
         self.assertEqual(groups["subject:web"]["name"], "Desarrollo web")
@@ -175,8 +183,8 @@ class DataTests(unittest.TestCase):
         self.assertEqual(len(keys), len(set(keys)))
         self.assertTrue(all(t["type"] != "examen" for g in groups.values() for t in g["tasks"]))
         self.assertTrue(all(t["type"] == "examen" for g in groups.values() for t in g["exams"]))
-        self.assertEqual(data.task_date_bucket("2026-12-06", date(2026, 11, 30)), "week")
-        self.assertEqual(data.task_date_bucket("2026-12-07", date(2026, 11, 30)), "later")
+        self.assertEqual(tasks_model.task_date_bucket("2026-12-06", date(2026, 11, 30)), "week")
+        self.assertEqual(tasks_model.task_date_bucket("2026-12-07", date(2026, 11, 30)), "later")
 
     def test_task_filter_dashboard_fixture_has_expected_pending_and_completed_items(self):
         groups = {g["key"]: g for g in task_filter_dashboard()["taskGroups"]}
@@ -192,7 +200,7 @@ class DataTests(unittest.TestCase):
                          [(False, "week"), (False, "week")])
 
     def test_task_page_shares_filters_without_subject_management(self):
-        source = (ROOT / "src/estudio/desktop_qt/Main.qml").read_text(encoding="utf-8")
+        source = (ROOT / "src/estudio/presentation/desktop/Main.qml").read_text(encoding="utf-8")
         page = source.split("id: taskPage", 1)[1].split("id: statsPage", 1)[0]
         for name in ("taskSubjectPicker", "taskStatusPicker", "taskDatePicker", "taskSubjectGroups", "taskEmptyState"):
             self.assertIn('objectName: "' + name + '"', page)
@@ -204,7 +212,7 @@ class DataTests(unittest.TestCase):
         self.assertNotIn("Eliminar asignatura", page)
 
     def test_celestial_position_has_no_screen_coordinate_animation(self):
-        source = (ROOT / "src/estudio/desktop_qt/SkyScene.qml").read_text(encoding="utf-8")
+        source = (ROOT / "src/estudio/presentation/desktop/SkyScene.qml").read_text(encoding="utf-8")
         orb = source.split("id: orb", 1)[1].split("id: disc", 1)[0]
         self.assertNotIn("Behavior on x", orb)
         self.assertNotIn("Behavior on y", orb)
@@ -252,7 +260,7 @@ class DataTests(unittest.TestCase):
         self.assertEqual(sky.sky_state(now)['weather'], weather.simulated(now))
 
     def test_sky_preview_controls_use_switches_and_no_internal_scene_clip(self):
-        path = ROOT / 'src/estudio' / 'desktop_qt'
+        path = ROOT / 'src/estudio' / 'presentation/desktop'
         prefs = (path / 'SkyPreferences.qml').read_text(encoding='utf-8')
         setup = (path / 'Setup.qml').read_text(encoding='utf-8')
         scene = (path / 'SkyScene.qml').read_text(encoding='utf-8')
@@ -267,7 +275,7 @@ class DataTests(unittest.TestCase):
         self.assertIn('property alias weatherPreview: setupSkyOptions.previewWeather', setup)
 
     def test_dropdowns_share_vector_chevron_and_advanced_section_is_disclosure(self):
-        path = ROOT / 'src/estudio' / 'desktop_qt'
+        path = ROOT / 'src/estudio' / 'presentation/desktop'
         for file in ('Main.qml', 'Setup.qml', 'SkyPreferences.qml'):
             source = (path / file).read_text(encoding='utf-8')
             self.assertIn('indicator: Chevron {', source)
@@ -282,7 +290,7 @@ class DataTests(unittest.TestCase):
         self.assertNotIn('checkable: true', prefs)
 
     def test_filled_selectors_and_advanced_sections_keep_text_input_outlines(self):
-        path = ROOT / "src/estudio" / "desktop_qt"
+        path = ROOT / "src/estudio" / "presentation/desktop"
         for file in ("Main.qml", "Setup.qml"):
             source = (path / file).read_text(encoding="utf-8")
             combo = source.split("component JCombo : ComboBox", 1)[1].split("    component ", 1)[0]
@@ -301,7 +309,7 @@ class DataTests(unittest.TestCase):
         self.assertIn("border.width: 0", section)
 
     def test_dropdown_popup_has_contrasting_surface_and_only_outer_row_corners(self):
-        path = ROOT / "src/estudio" / "desktop_qt"
+        path = ROOT / "src/estudio" / "presentation/desktop"
         for file, control, palette_ref in (("Main.qml", "combo", "win.theme"),
                                            ("Setup.qml", "combo", "win.theme"),
                                            ("SkyPreferences.qml", "picker", "options.colors")):
@@ -352,14 +360,14 @@ class DataTests(unittest.TestCase):
                 for role in roles:
                     for ink in ("ink", "controlAccentInk"):
                         self.assertGreaterEqual(appearance.contrast(p[role], p[ink]), 4.5, (mode, role, ink))
-        qml = (ROOT / "src/estudio/desktop_qt/Main.qml").read_text(encoding="utf-8")
+        qml = (ROOT / "src/estudio/presentation/desktop/Main.qml").read_text(encoding="utf-8")
         actions = qml.split('objectName: "homeQuickActions"', 1)[1].split('            Card {', 1)[0]
         self.assertEqual(actions.count("quickAction: true"), 4)
         self.assertIn("columns: homeOverview.wide ? 4 : 2", actions)
         self.assertIn("quickAction ? (down ? win.theme.quickActionPressed : hovered ? win.theme.quickActionHover : win.theme.quickAction)", qml)
 
     def test_icon_raster_size_independent_and_github_solid(self):
-        path = ROOT / "src/estudio" / "desktop_qt"
+        path = ROOT / "src/estudio" / "presentation/desktop"
         for name in ("Main.qml", "Setup.qml"):
             qml = (path / name).read_text(encoding="utf-8")
             icon = qml.split("component JIcon : Image", 1)[1].split("component Small", 1)[0]
@@ -378,7 +386,7 @@ class DataTests(unittest.TestCase):
                     self.assertGreaterEqual(appearance.contrast(p[role], bg), 1.18, (mode, role, bg))
 
     def test_interaction_styles_share_tokens_and_statistics_cards_fill_row(self):
-        path = ROOT / "src/estudio" / "desktop_qt"
+        path = ROOT / "src/estudio" / "presentation/desktop"
         for name in ("Main.qml", "Setup.qml"):
             qml = (path / name).read_text(encoding="utf-8")
             self.assertIn('symbol === "github" ? 22 : 16', qml)
@@ -430,7 +438,7 @@ class DataTests(unittest.TestCase):
             upper = appearance.palette({**base, 'cardOpacity': 100}, False, None, {'altitude': 0})
             self.assertEqual(lower['cardOpacity'], 75)
             self.assertEqual(upper['cardOpacity'], 100)
-        root = ROOT / 'src/estudio' / 'desktop_qt'
+        root = ROOT / 'src/estudio' / 'presentation/desktop'
         shared = (root / 'SkyPreferences.qml').read_text(encoding='utf-8')
         self.assertIn('options.previewOpacity', shared)
         self.assertIn('spacing: options.previewSpacing', shared)
@@ -452,10 +460,10 @@ class DataTests(unittest.TestCase):
         self.assertIn('enabled: false', transition)
         workflow = (ROOT / '.github' / 'workflows' / 'compilar.yml').read_text(encoding='utf-8')
         for separator in (';', ':'):
-            self.assertIn(f'ThemeTransition.qml{separator}estudio/desktop_qt', workflow)
+            self.assertIn(f'ThemeTransition.qml{separator}estudio/presentation/desktop', workflow)
 
     def test_model_preparation_has_stationary_dots_and_rectangular_accent_progress(self):
-        source = (ROOT / 'src/estudio' / 'desktop_qt' / 'Main.qml').read_text(encoding='utf-8')
+        source = (ROOT / 'src/estudio' / 'presentation/desktop' / 'Main.qml').read_text(encoding='utf-8')
         loading = source.split('id: preparationRow', 1)[1].split('text: "Reintentar carga del modelo"', 1)[0]
         spinner, progress = loading.split('id: modelProgress', 1)
         self.assertIn('objectName: "modelPreparationSpinner"', spinner)
@@ -486,7 +494,7 @@ class DataTests(unittest.TestCase):
         self.assertNotIn('BusyIndicator', loading)
 
     def test_real_weather_option_is_visibly_disabled_in_shared_preferences(self):
-        path = ROOT / 'src/estudio' / 'desktop_qt'
+        path = ROOT / 'src/estudio' / 'presentation/desktop'
         source = (path / 'SkyPreferences.qml').read_text(encoding='utf-8')
         self.assertRegex(source, r'objectName: "weatherRealOption"; text: "Meteorología real · En desarrollo"\s+enabled: false; checked: false')
         for file in ('Main.qml', 'Setup.qml'):
@@ -636,11 +644,11 @@ class DataTests(unittest.TestCase):
         provider = lambda _: True
         self.assertFalse(summary_policy.may_schedule(cfg, provider))
         self.assertTrue(provider(cfg))
-        self.assertFalse(data.dashboard(cfg, [], set())["autoSummaries"])
+        self.assertFalse(dashboard_model.dashboard(cfg, [], set())["autoSummaries"])
         summary_policy.set_automatic_summaries(cfg, True)
         self.assertTrue(summary_policy.may_schedule(cfg, provider))
         self.assertFalse(summary_policy.may_schedule(cfg, lambda _: False))
-        self.assertTrue(data.dashboard(cfg, [], set())["autoSummaries"])
+        self.assertTrue(dashboard_model.dashboard(cfg, [], set())["autoSummaries"])
         summary_policy.set_automatic_summaries(cfg, False)
         self.assertFalse(summary_policy.may_schedule(cfg, provider))
 
@@ -679,7 +687,7 @@ class DataTests(unittest.TestCase):
                         self.assertGreaterEqual(appearance.contrast(result["onAccent"], result[state]), 4.5)
                     self.assertNotEqual(result["accentHover"].lower(), result["accent"].lower())
                     self.assertNotEqual(result["accentPressed"].lower(), result["accent"].lower())
-        qml = (ROOT / "src/estudio" / "desktop_qt" / "Main.qml").read_text(encoding="utf-8")
+        qml = (ROOT / "src/estudio" / "presentation/desktop" / "Main.qml").read_text(encoding="utf-8")
         button = qml.split("component JButton : Button", 1)[1].split("component JField", 1)[0]
         self.assertIn("primary ? win.accentForeground", button)
         self.assertIn("down ? win.accentPressed : hovered ? win.accentHover", button)
@@ -775,7 +783,7 @@ class DataTests(unittest.TestCase):
         cfg = sample_config()
         cfg["horario"].append({"dia": "martes", "inicio": "08:00", "fin": "09:00", "asignatura": "missing"})
         def next_at(now):
-            return data.dashboard(cfg, [], set(), now)["nextClass"]
+            return dashboard_model.dashboard(cfg, [], set(), now)["nextClass"]
         self.assertEqual(next_at(datetime(2026, 11, 23, 8, 0))["dayText"], "Hoy")
         self.assertEqual(next_at(datetime(2026, 11, 23, 9, 0))["date"], "2026-11-30")
         self.assertEqual(next_at(datetime(2026, 11, 29, 22, 0))["dayText"], "Mañana")
@@ -841,25 +849,25 @@ class DataTests(unittest.TestCase):
     def test_class_processing_state_distinguishes_capture_and_final_transcription(self):
         record = dict(sample_records()[0], en_curso=True, estado_resumen="pendiente")
         cid = record["id"]
-        self.assertEqual(data.class_state(record, cid)["status"], "En curso")
-        closing = data.class_state(record, "other-class")
+        self.assertEqual(classes_model.class_state(record, cid)["status"], "En curso")
+        closing = classes_model.class_state(record, "other-class")
         self.assertEqual(closing["status"], "Transcribiendo")
         self.assertTrue(closing["processing"])
         self.assertFalse(closing["summaryProcessing"])
         record.update(en_curso=False, estado_resumen="en_cola")
-        self.assertEqual(data.class_state(record, "")["status"], "En cola")
+        self.assertEqual(classes_model.class_state(record, "")["status"], "En cola")
         record["estado_resumen"] = "generando"
-        self.assertTrue(data.class_state(record, "")["summaryProcessing"])
-        self.assertEqual(data.class_state(record, "")["status"], "Resumiendo")
+        self.assertTrue(classes_model.class_state(record, "")["summaryProcessing"])
+        self.assertEqual(classes_model.class_state(record, "")["status"], "Resumiendo")
         record["estado_resumen"] = "listo"
-        self.assertTrue(data.class_state(record, "")["ready"])
+        self.assertTrue(classes_model.class_state(record, "")["ready"])
         record["estado_resumen"] = "error"
-        self.assertEqual(data.class_state(record, "")["status"], "Error")
+        self.assertEqual(classes_model.class_state(record, "")["status"], "Error")
 
     def test_transcript_segments_are_plain_text_with_real_timestamps(self):
         record = {"segmentos": [{"ini": 3665.9, "texto": "<html>literal</html>"}]}
-        self.assertEqual(data.transcription_segments(record), [{"time": "01:01:05", "text": "<html>literal</html>"}])
-        html = data.printable_html("## Tema\n**Concepto** <img src='file:///secret'>")
+        self.assertEqual(transcript_model.transcription_segments(record), [{"time": "01:01:05", "text": "<html>literal</html>"}])
+        html = documents_model.printable_html("## Tema\n**Concepto** <img src='file:///secret'>")
         self.assertIn("<b>Concepto</b>", html)
         self.assertNotIn("<img", html)
 
@@ -889,7 +897,7 @@ class DataTests(unittest.TestCase):
     def test_shadow_asset_has_transparent_center_and_diffuse_edges(self):
         from PIL import Image
         for theme in ("light", "dark"):
-            with Image.open(ROOT / "src/estudio" / "desktop_qt" / "assets" / f"card-shadow-{theme}.png") as im:
+            with Image.open(ROOT / "src/estudio" / "presentation/desktop" / "assets" / f"card-shadow-{theme}.png") as im:
                 self.assertEqual(im.mode, "RGBA")
                 alpha = im.getchannel("A")
                 self.assertEqual(alpha.getpixel((80, 80)), 0)
@@ -912,7 +920,7 @@ class DataTests(unittest.TestCase):
                    ("2026-11-02", "math", 10000), ("2026-12-01", "math", 10000)]
         records = [dict(copy.deepcopy(template), id=f"stats-{i}", fecha=day, asignatura=sid, duracion_s=seconds)
                    for i, (day, sid, seconds) in enumerate(entries)]
-        model = data.dashboard(cfg, records, set(), datetime(2026, 11, 30, 12))
+        model = dashboard_model.dashboard(cfg, records, set(), datetime(2026, 11, 30, 12))
         days = model["dailyStats"]
         self.assertEqual(len(days), 28)
         self.assertEqual((days[0]["date"], days[-1]["date"]), ("2026-11-03", "2026-11-30"))
@@ -924,22 +932,22 @@ class DataTests(unittest.TestCase):
                          {"math": 9000, "web": 9000, "unknown": 600, "": 300})
         self.assertEqual(model["plannedWeekSeconds"], 3600)
         self.assertEqual(len(model["stats"]), 7)
-        self.assertEqual(data.daily_statistics([], date(2026, 11, 30))[1], [])
+        self.assertEqual(statistics_model.daily_statistics([], date(2026, 11, 30))[1], [])
 
     def test_statistics_range_preference_is_independent_and_validated(self):
         cfg = sample_config()
-        self.assertEqual(data.statistics_range(cfg), "28d")
+        self.assertEqual(statistics_model.statistics_range(cfg), "28d")
         appearance.save_preferences(cfg, "dark", "solar")
         cfg["ajustes"]["jornada_statistics_view"] = "weekly"
-        data.save_statistics_range(cfg, "90d")
+        statistics_model.save_statistics_range(cfg, "90d")
         self.assertNotIn("jornada_statistics_view", cfg["ajustes"])
-        self.assertEqual(data.dashboard(cfg, [], set())["statisticsRange"], "90d")
+        self.assertEqual(dashboard_model.dashboard(cfg, [], set())["statisticsRange"], "90d")
         self.assertEqual(appearance.preferences(cfg)["theme"], "dark")
         with self.assertRaises(ValueError):
-            data.save_statistics_range(cfg, "invalid")
-        self.assertEqual(data.statistics_range(cfg), "90d")
+            statistics_model.save_statistics_range(cfg, "invalid")
+        self.assertEqual(statistics_model.statistics_range(cfg), "90d")
         cfg["ajustes"]["jornada_statistics_range"] = "invalid"
-        self.assertEqual(data.statistics_range(cfg), "28d")
+        self.assertEqual(statistics_model.statistics_range(cfg), "28d")
 
     def test_statistics_ranges_share_totals_and_keep_calendar_boundaries(self):
         rows = [dict(date=day, subjectId=sid, subject=sid, color="#123456", seconds=secs, ready=True)
@@ -948,7 +956,7 @@ class DataTests(unittest.TestCase):
                                       ("2026-09-02","a",900),("2026-06-01","b",60),
                                       ("2026-12-01","b",1000),("","a",900)]]
         for period,total,grain in [("7d",5400,"day"),("28d",13200,"week"),("90d",14100,"week"),("all",14160,"month")]:
-            view=data.statistics_overview(rows,date(2026,11,30),period)
+            view=statistics_model.statistics_overview(rows,date(2026,11,30),period)
             self.assertEqual(view["totalSeconds"], total)
             self.assertEqual(sum(b["seconds"] for b in view["buckets"]), total)
             self.assertEqual(sum(g["seconds"] for g in view["subjects"]), total)
@@ -958,21 +966,21 @@ class DataTests(unittest.TestCase):
             self.assertEqual(view["weekDuration"],"1 h 00 min")
             self.assertEqual(view["monthDuration"],"3 h 40 min")
             self.assertEqual(view["missingDateCount"],2)
-        view=data.statistics_overview(rows,date(2026,11,30),"7d")
+        view=statistics_model.statistics_overview(rows,date(2026,11,30),"7d")
         self.assertEqual(view["previousDuration"],"2 h 00 min")
         self.assertEqual(view["previousPercent"],-25)
         self.assertEqual(view["bestDay"],"30/11/2026")
-        empty=data.statistics_overview([],date(2026,11,30),"all")
+        empty=statistics_model.statistics_overview([],date(2026,11,30),"all")
         self.assertEqual(empty["totalSeconds"],0)
         self.assertEqual(empty["subjects"],[])
         self.assertIsNone(empty["previousPercent"])
         older=dict(rows[0],date="2022-01-01")
-        annual=data.statistics_overview(rows+[older],date(2026,11,30),"all")
+        annual=statistics_model.statistics_overview(rows+[older],date(2026,11,30),"all")
         self.assertEqual(annual["grain"],"year")
         self.assertEqual(len(annual["buckets"]),5)
 
     def test_statistics_single_page_and_compact_unblurred_status_bar(self):
-        source = (ROOT / "src/estudio/desktop_qt/Main.qml").read_text(encoding="utf-8")
+        source = (ROOT / "src/estudio/presentation/desktop/Main.qml").read_text(encoding="utf-8")
         stats = source.split("id: statsPage", 1)[1].split("id: settingsPage", 1)[0]
         self.assertIn('backend.setStatisticsRange(modelData.value)', stats)
         self.assertIn('property var days: statsRoot.overview.buckets', stats)
@@ -990,7 +998,7 @@ class DataTests(unittest.TestCase):
         self.assertNotIn('var barWidth',stats)
 
     def test_dashboard_uses_real_input(self):
-        model = data.dashboard(sample_config(), sample_records(), {"2026-11-23_090000_math~0"}, datetime(2026, 11, 23, 9, 15))
+        model = dashboard_model.dashboard(sample_config(), sample_records(), {"2026-11-23_090000_math~0"}, datetime(2026, 11, 23, 9, 15))
         self.assertEqual(model["current"]["subject"], "Matemáticas")
         self.assertEqual(model["today"][0]["status"], "En curso")
         self.assertEqual(model["readyCount"], 1)
@@ -999,7 +1007,7 @@ class DataTests(unittest.TestCase):
         self.assertEqual(model["name"], "Prueba")
 
     def test_empty_dashboard(self):
-        model = data.dashboard({"asignaturas": [], "horario": [], "perfil": {}}, [], set(), datetime(2026, 11, 29, 18))
+        model = dashboard_model.dashboard({"asignaturas": [], "horario": [], "perfil": {}}, [], set(), datetime(2026, 11, 29, 18))
         self.assertEqual(model["classes"], [])
         self.assertEqual(model["current"], {})
         self.assertEqual(len(model["stats"]), 7)
@@ -1035,31 +1043,31 @@ class DataTests(unittest.TestCase):
     def test_schedule_validates_overlaps_and_subjects(self):
         cfg = sample_config()
         with self.assertRaises(ValueError):
-            data.save_slot(cfg, -1, "lunes", "09:30", "10:30", "math", "")
+            academic_model.save_slot(cfg, -1, "lunes", "09:30", "10:30", "math", "")
         with self.assertRaises(ValueError):
-            data.save_slot(cfg, -1, "lunes", "11:00", "10:30", "math", "")
+            academic_model.save_slot(cfg, -1, "lunes", "11:00", "10:30", "math", "")
         with self.assertRaises(ValueError):
-            data.save_slot(cfg, -1, "lunes", "11:00", "12:00", "missing", "")
+            academic_model.save_slot(cfg, -1, "lunes", "11:00", "12:00", "missing", "")
         with self.assertRaises(ValueError):
-            data.save_slot(cfg, -1, "lunes", "25:00", "26:00", "math", "")
-        data.save_slot(cfg, -1, "miércoles", "09:00", "10:00", "math", "")
+            academic_model.save_slot(cfg, -1, "lunes", "25:00", "26:00", "math", "")
+        academic_model.save_slot(cfg, -1, "miércoles", "09:00", "10:00", "math", "")
         self.assertEqual(cfg["horario"][1]["dia"], "miercoles")
-        data.save_slot(cfg, 0, "lunes", "10:00", "11:00", "math", "B")
+        academic_model.save_slot(cfg, 0, "lunes", "10:00", "11:00", "math", "B")
         self.assertEqual(cfg["horario"][0]["inicio"], "10:00")
 
     def test_edit_preserves_subject_id_and_references(self):
         cfg = sample_config()
-        data.add_subject(cfg, "Álgebra", "#2563EB", "math")
+        academic_model.add_subject(cfg, "Álgebra", "#2563EB", "math")
         self.assertEqual(cfg["asignaturas"][0]["id"], "math")
         self.assertEqual(cfg["horario"][0]["asignatura"], "math")
         with self.assertRaises(ValueError):
-            data.add_subject(cfg, "algebra", "#2563EB")
+            academic_model.add_subject(cfg, "algebra", "#2563EB")
         with self.assertRaises(ValueError):
-            data.remove_subject(cfg, "math", [])
+            academic_model.remove_subject(cfg, "math", [])
         cfg["horario"] = []
         with self.assertRaises(ValueError):
-            data.remove_subject(cfg, "math", sample_records())
-        data.remove_subject(cfg, "math", [])
+            academic_model.remove_subject(cfg, "math", sample_records())
+        academic_model.remove_subject(cfg, "math", [])
         self.assertEqual(cfg["asignaturas"], [])
 
     def test_import_atomic_and_idempotent(self):
@@ -1067,21 +1075,21 @@ class DataTests(unittest.TestCase):
         payload = {"asignaturas": [{"id": "m", "nombre": "Matematicas"}, {"id": "p", "nombre": "Programación"}], "horario": [
             {"dia": "lunes", "inicio": "09:00", "fin": "10:00", "asignatura": "m"},
             {"dia": "martes", "inicio": "08:00", "fin": "09:00", "asignatura": "p"}]}
-        self.assertEqual(data.import_schedule(cfg, json.dumps(payload)), 1)
+        self.assertEqual(academic_use_cases.import_schedule(cfg, json.dumps(payload)), 1)
         self.assertEqual(cfg["asignaturas"][0]["id"], "math")
-        self.assertEqual(data.import_schedule(cfg, json.dumps(payload)), 0)
+        self.assertEqual(academic_use_cases.import_schedule(cfg, json.dumps(payload)), 0)
         original = copy.deepcopy(cfg)
         payload["horario"].append({"dia": "martes", "inicio": "08:30", "fin": "09:30", "asignatura": "m"})
         with self.assertRaises(ValueError):
-            data.import_schedule(cfg, json.dumps(payload))
+            academic_use_cases.import_schedule(cfg, json.dumps(payload))
         self.assertEqual(cfg, original)
 
     def test_document_escapes_markup_and_formats_transcription(self):
         record = sample_records()[0]
         record["segmentos"] = [{"ini": 65, "texto": "Texto real"}]
-        self.assertIn("## Vectores", data.class_document(record))
-        self.assertEqual(data.transcription_text(record), "[01:05]  Texto real")
-        html = data.printable_html("# Título\n<img src='file:///secret'>\n## Apartado\n- dato")
+        self.assertIn("## Vectores", documents_model.class_document(record))
+        self.assertEqual(documents_model.transcription_text(record), "[01:05]  Texto real")
+        html = documents_model.printable_html("# Título\n<img src='file:///secret'>\n## Apartado\n- dato")
         self.assertIn("<h1>Título</h1>", html)
         self.assertNotIn("<img", html)
         self.assertIn("&lt;img", html)
@@ -1093,7 +1101,7 @@ class DataTests(unittest.TestCase):
             puntos_clave=["Key point"], conceptos=[{"termino": "Vector", "explicacion": "Direction"}],
             tareas=["Homework"], destacados=[{"titulo": "Exam", "fecha_iso": "2026-12-01", "detalle": "Chapter 1"}])
         original = copy.deepcopy(record)
-        blocks = data.summary_sections(record)
+        blocks = documents_model.summary_sections(record)
         self.assertEqual([b["key"] for b in blocks], ["summary", "keyPoints", "concepts", "tasks", "highlights"])
         self.assertIn("A heading inside the original summary.", blocks[0]["html"])
         self.assertIn("&lt;img", blocks[0]["html"])
@@ -1104,13 +1112,13 @@ class DataTests(unittest.TestCase):
                     "## Puntos clave\nA heading inside the original summary.\n<img src='file:///secret'>\n\n"
                     "## Puntos clave\n\n- Key point\n\n## Conceptos\n\n- **Vector**: Direction\n\n"
                     "## Tareas\n\n- Homework\n\n## Destacados\n\n- Exam · 2026-12-01 — Chapter 1")
-        self.assertEqual(data.class_document(record), expected)
+        self.assertEqual(documents_model.class_document(record), expected)
         self.assertEqual(record, original)
-        self.assertEqual(data.summary_sections({}), [])
-        self.assertEqual([b["key"] for b in data.summary_sections({"resumen": {"resumen": "Text", "tareas": []}})], ["summary"])
+        self.assertEqual(documents_model.summary_sections({}), [])
+        self.assertEqual([b["key"] for b in documents_model.summary_sections({"resumen": {"resumen": "Text", "tareas": []}})], ["summary"])
 
     def test_summary_layout_uses_independent_cards_and_shared_wheel_policy(self):
-        root = ROOT / "src/estudio/desktop_qt"
+        root = ROOT / "src/estudio/presentation/desktop"
         qml = (root / "Main.qml").read_text(encoding="utf-8")
         layout = qml.split("id: summaryGrid", 1)[1].split("id: schedulePage", 1)[0]
         self.assertIn("detail.summarySections", layout)
@@ -1131,7 +1139,7 @@ class DataTests(unittest.TestCase):
         self.assertEqual(*handlers)
 
     def test_summary_subject_filter_is_not_a_management_panel(self):
-        qml = (ROOT / "src/estudio/desktop_qt/Main.qml").read_text(encoding="utf-8")
+        qml = (ROOT / "src/estudio/presentation/desktop/Main.qml").read_text(encoding="utf-8")
         filters = qml.split('objectName: "summarySubjectFilter"', 1)[1].split('            Card {', 1)[0]
         self.assertIn('label: "Filtrar por asignatura"', filters)
         self.assertIn('onClicked: win.subjectFilter=modelData.id', filters)
@@ -1143,7 +1151,7 @@ class DataTests(unittest.TestCase):
             self.assertIn(action, library)
 
     def test_arc_uses_qml_text_and_explicit_visibility_handler(self):
-        qml = (ROOT / "src/estudio" / "desktop_qt" / "Main.qml").read_text(encoding="utf-8")
+        qml = (ROOT / "src/estudio" / "presentation/desktop" / "Main.qml").read_text(encoding="utf-8")
         arc = qml.split("component DayArc : Canvas", 1)[1].split("component Wave", 1)[0]
         self.assertIn("model: arc.tickMinutes", arc)
         self.assertIn("font.family: monoFont", arc)
@@ -1152,7 +1160,7 @@ class DataTests(unittest.TestCase):
         self.assertIn("win.visibility !== Window.Minimized", qml)
 
     def test_home_overview_bounds_previews_and_preserves_chart_proportions(self):
-        qml = (ROOT / "src/estudio" / "desktop_qt" / "Main.qml").read_text(encoding="utf-8")
+        qml = (ROOT / "src/estudio" / "presentation/desktop" / "Main.qml").read_text(encoding="utf-8")
         home = qml.split("id: homePage", 1)[1].split("id: recordingPage", 1)[0]
         arc = qml.split("component DayArc : Canvas", 1)[1].split("component Wave", 1)[0]
         self.assertIn("columns: wide ? 2 : 1", home)
@@ -1173,7 +1181,7 @@ class DataTests(unittest.TestCase):
         self.assertIn('navigate("Exámenes")', home)
 
     def test_detail_bindings_are_qualified_and_block_has_no_trailing_semicolon(self):
-        qml = (ROOT / "src/estudio" / "desktop_qt" / "Main.qml").read_text(encoding="utf-8")
+        qml = (ROOT / "src/estudio" / "presentation/desktop" / "Main.qml").read_text(encoding="utf-8")
         # QML statement blocks differ from JavaScript expression bindings:
         # a semicolon after a completed handler block is invalid QML.
         self.assertNotRegex(qml, r"\}\s*;\s*[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*\s*:")
@@ -1204,7 +1212,7 @@ class DataTests(unittest.TestCase):
         self.assertGreaterEqual(appearance.contrast(night["scrollAccent"], sky.mix(sky.palette(-30)["bottom"], night["scrollTrackInk"], night["scrollTrackOpacity"])), 3)
 
     def test_shared_scrollbar_uses_overflow_not_pointer_activity(self):
-        qml = (ROOT / "src/estudio" / "desktop_qt" / "Main.qml").read_text(encoding="utf-8")
+        qml = (ROOT / "src/estudio" / "presentation/desktop" / "Main.qml").read_text(encoding="utf-8")
         shared = qml.split('objectName: "pageScroll"', 1)[1].split('id: pageLoader', 1)[0]
         self.assertIn("contentHeight: pageColumn.implicitHeight", shared)
         self.assertIn("policy: scroll.hasOverflow ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff", shared)
@@ -1216,7 +1224,7 @@ class DataTests(unittest.TestCase):
         self.assertIn(" : win.scrollAccent", shared)
 
     def test_qml_calls_only_declared_backend_methods(self):
-        path = ROOT / "src/estudio" / "desktop_qt"
+        path = ROOT / "src/estudio" / "presentation/desktop"
         qml = (path / "Main.qml").read_text(encoding="utf-8")
         module = ast.parse((path / "controller.py").read_text(encoding="utf-8"))
         controller = next(n for n in module.body if isinstance(n, ast.ClassDef) and n.name == "DesktopController")
@@ -1238,15 +1246,15 @@ class QtSmokeTests(unittest.TestCase):
         from shiboken6 import delete, isValid
         from PySide6.QtQuickControls2 import QQuickStyle
         from PySide6.QtWidgets import QApplication
-        from estudio.desktop_qt.controller import DesktopController
-        from estudio.desktop_qt.icon_provider import IconProvider
+        from estudio.presentation.desktop.controller import DesktopController
+        from estudio.presentation.desktop.icon_provider import IconProvider
         from PySide6.QtCore import QSize, QObject, QMetaObject, QPointF, Qt
         from PySide6.QtTest import QTest
         QQuickStyle.setStyle("Basic")
         app = QApplication.instance() or QApplication([])
         from PySide6.QtGui import QIcon
-        from estudio.desktop_qt.desktop_runtime import DesktopRuntime
-        icon_source = SimpleNamespace(icon=QIcon(str(ROOT / "src/estudio" / "desktop_qt" / "icons" / "sun.svg")))
+        from estudio.presentation.desktop.desktop_runtime import DesktopRuntime
+        icon_source = SimpleNamespace(icon=QIcon(str(ROOT / "src/estudio" / "presentation/desktop" / "icons" / "sun.svg")))
         error_pixmap = DesktopRuntime._status_icon(icon_source, "error").pixmap(64, 64).toImage()
         record_pixmap = DesktopRuntime._status_icon(icon_source, "recording").pixmap(64, 64).toImage()
         # The centre of the red error badge is white; the recording badge stays red.
@@ -1254,7 +1262,7 @@ class QtSmokeTests(unittest.TestCase):
         self.assertLess(record_pixmap.pixelColor(50, 50).green(), 150)
         session = SimpleNamespace(repository=object(), motor=SimpleNamespace(activo=False, _hilo_trans=None), finish_session=lambda: None)
         controller = DesktopController(session, SimpleNamespace(cargar=sample_config), object(), device_choices=[])
-        controller._model = data.dashboard(sample_config(), sample_records(), set(), datetime(2026, 11, 23, 9, 15))
+        controller._model = dashboard_model.dashboard(sample_config(), sample_records(), set(), datetime(2026, 11, 23, 9, 15))
         controller._settings = {"devices": [{"value": "cpu", "label": "CPU"}], "chat": {"accounts": [], "active": "", "connected": False}, "model": "small", "device": "cpu", "startMargin": 5, "breakMargin": 15, "endMargin": 10}
         engine = QQmlApplicationEngine()
         provider = IconProvider()
@@ -1272,7 +1280,7 @@ class QtSmokeTests(unittest.TestCase):
         previous_handler = qInstallMessageHandler(lambda _kind, _context, message: warnings.append(str(message)))
         try:
             try:
-                engine.load(QUrl.fromLocalFile(str(ROOT / "src/estudio" / "desktop_qt" / "Main.qml")))
+                engine.load(QUrl.fromLocalFile(str(ROOT / "src/estudio" / "presentation/desktop" / "Main.qml")))
                 self.assertTrue(engine.rootObjects(), "QML load failed: " + "\n".join(warnings))
                 window = engine.rootObjects()[0]
                 # The celestial bodies must be positioned on the very first
@@ -1299,7 +1307,7 @@ class QtSmokeTests(unittest.TestCase):
                 lib_cfg = sample_config()
                 lib_cfg["asignaturas"].append({"id":"web", "nombre":"Desarrollo web", "color":"#2563EB"})
                 lib_records = [dict(copy.deepcopy(sample_records()[0]), id=f"2026-11-{n:02d}_090000_math") for n in range(1,13)]
-                controller._model = data.dashboard(lib_cfg, lib_records, set(), datetime(2026, 11, 23, 9, 15))
+                controller._model = dashboard_model.dashboard(lib_cfg, lib_records, set(), datetime(2026, 11, 23, 9, 15))
                 controller.modelChanged.emit()
                 window.setProperty("page", "Clases")
                 QTest.qWait(80)
@@ -1378,8 +1386,8 @@ class QtSmokeTests(unittest.TestCase):
                 window.setProperty("page", "Estadísticas")
                 QTest.qWait(60)
                 self.assertTrue(visual_item(window.contentItem(), "activityStatistics").isVisible())
-                data.save_statistics_range(stats_cfg, "7d")
-                controller._model = data.dashboard(stats_cfg, sample_records(), set(), datetime(2026, 11, 23, 9, 15))
+                statistics_model.save_statistics_range(stats_cfg, "7d")
+                controller._model = dashboard_model.dashboard(stats_cfg, sample_records(), set(), datetime(2026, 11, 23, 9, 15))
                 controller.modelChanged.emit()
                 QTest.qWait(80)
                 previous_width = window.width()
@@ -1399,8 +1407,8 @@ class QtSmokeTests(unittest.TestCase):
                 plot.setProperty("selectedDay", 5)
                 QTest.qWait(30)
                 self.assertEqual(visual_item(window.contentItem(), "dailyStatisticsSelection").property("text"), "22/11/2026 · 0 min · No hay clases")
-                data.save_statistics_range(stats_cfg, "28d")
-                controller._model = data.dashboard(stats_cfg, sample_records(), set(), datetime(2026, 11, 23, 9, 15))
+                statistics_model.save_statistics_range(stats_cfg, "28d")
+                controller._model = dashboard_model.dashboard(stats_cfg, sample_records(), set(), datetime(2026, 11, 23, 9, 15))
                 controller.modelChanged.emit()
                 QTest.qWait(50)
                 self.assertEqual(plot.property("bucketCount"), 5)
@@ -1409,7 +1417,7 @@ class QtSmokeTests(unittest.TestCase):
                 window.setProperty("page", "Estadísticas")
                 QTest.qWait(60)
                 self.assertTrue(visual_item(window.contentItem(), "activityStatistics").isVisible())
-                controller._model = data.dashboard(stats_cfg, [], set(), datetime(2026, 11, 23, 9, 15))
+                controller._model = dashboard_model.dashboard(stats_cfg, [], set(), datetime(2026, 11, 23, 9, 15))
                 controller.modelChanged.emit()
                 QTest.qWait(50)
                 self.assertFalse(visual_item(window.contentItem(), "dailyStatisticsPlot").isVisible())
@@ -1429,7 +1437,7 @@ class QtSmokeTests(unittest.TestCase):
                 ]
                 busy_records = sample_records()
                 busy_records[0]["resumen"]["destacados"] *= 4
-                controller._model = data.dashboard(busy_cfg, busy_records, set(), datetime(2026, 11, 23, 16))
+                controller._model = dashboard_model.dashboard(busy_cfg, busy_records, set(), datetime(2026, 11, 23, 16))
                 controller._update_appearance()
                 controller.modelChanged.emit()
                 window.setProperty("width", 1500)
@@ -1502,7 +1510,7 @@ class QtSmokeTests(unittest.TestCase):
                 self.assertAlmostEqual(journey.property("x"), agenda.property("x"), delta=2)
                 self.assertAlmostEqual(journey.property("width"), agenda.property("width"), delta=2)
                 self.assertGreaterEqual(agenda.property("y"), journey.property("y") + journey.property("height") - 1)
-                controller._model = data.dashboard({"asignaturas": [], "horario": [], "perfil": {}}, [], set(), datetime(2026, 11, 23, 16))
+                controller._model = dashboard_model.dashboard({"asignaturas": [], "horario": [], "perfil": {}}, [], set(), datetime(2026, 11, 23, 16))
                 controller._update_appearance()
                 controller.modelChanged.emit()
                 QTest.qWait(50)
@@ -2016,7 +2024,7 @@ class QtSmokeTests(unittest.TestCase):
                 cid = rec["id"]
                 rec["resumen"].update(puntos_clave=["Key point"], conceptos=[{"termino": "Vector", "explicacion": "Direction"}], tareas=["Homework"])
                 controller._detail_id = cid
-                controller._detail = {"id": cid, "title": "Álgebra", "subject": "Matemáticas", "date": rec["fecha"], "subjectId": "math", **data.class_state(rec, ""), "summary": data.class_document(rec), "summaryHtml": data.printable_html(data.class_document(rec)), "summarySections": data.summary_sections(rec), "transcript": data.transcription_text(rec), "segments": data.transcription_segments(rec), "error": ""}
+                controller._detail = {"id": cid, "title": "Álgebra", "subject": "Matemáticas", "date": rec["fecha"], "subjectId": "math", **classes_model.class_state(rec, ""), "summary": documents_model.class_document(rec), "summaryHtml": documents_model.printable_html(documents_model.class_document(rec)), "summarySections": documents_model.summary_sections(rec), "transcript": documents_model.transcription_text(rec), "segments": transcript_model.transcription_segments(rec), "error": ""}
                 controller.detailChanged.emit()
                 QTest.qWait(100)
                 # Exercise the actual foreground of the summary button on the daytime sky.

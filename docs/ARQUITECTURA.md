@@ -11,9 +11,9 @@ Estado de referencia: interfaz Qt nativa, paquete `src/estudio/` y separación i
 | Infraestructura | `src/estudio/infrastructure/` | Captura de audio, transcripción, proveedores de IA, almacenamiento, descargas y motores de aceleración. |
 | Configuración | `src/estudio/config/` | Adaptador de ajustes y resolución de rutas de datos; pertenece a infraestructura. |
 | Compatibilidad | `src/estudio/nucleo/` | Fachadas históricas; configuración, horario y formato de resumen delegan en módulos canónicos. |
-| Escritorio | `src/estudio/desktop_qt/` | Qt Quick/QML, controladores, modelos de presentación, configurador, cielo, bandeja y ejecución de la ventana. |
+| Escritorio | `src/estudio/presentation/desktop/` | Qt Quick/QML, controladores, modelos de presentación, configurador, cielo, bandeja y ejecución de la ventana. |
 | Servicio de sesión | `src/estudio/application/recording_service.py` | Ciclo de vida de grabación, resúmenes, estado de sesión y coordinación del mantenimiento mediante contratos inyectados. |
-| Composición | `src/estudio/app.py`, `src/estudio/bootstrap.py`, `src/estudio/desktop_qt/launch.py` | Preparación del entorno, selección de modo de ejecución, construcción de servicios y arranque. |
+| Composición | `src/estudio/app.py`, `src/estudio/bootstrap.py`, `src/estudio/presentation/desktop/launch.py` | Preparación del entorno, selección de modo de ejecución, construcción de servicios y arranque. |
 | Integraciones | `src/estudio/mcp_servidor.py`, `src/estudio/registrar_mcp.py`, `hub/` | Protocolo MCP, registro opcional y artefacto externo «Mis clases». |
 | Distribución | `packaging/`, `.github/workflows/compilar.yml` | Instalador Windows, AppImage, trabajadores nativos, pruebas de paquetes, manifiestos y publicaciones. |
 
@@ -165,7 +165,7 @@ Quedan siete excepciones explícitas y dos grupos de ciclos. Los modelos de pres
 
 `infrastructure/system/update_cache.py` contiene la preparación, verificación y limpieza de instaladores. `infrastructure/system/updates.py` ya no importa presentación: las operaciones de aviso y novedades reciben explícitamente la función de diálogo desde `app.py`. Se conservan el manifiesto, el checksum, los bloqueos, la confirmación del usuario, el fallback al navegador y el relanzamiento. No se altera el diálogo Qt ni el mecanismo de instalación.
 
-`infrastructure/system/login_registration.py` contiene el registro de inicio de sesión de Windows/Linux y la limpieza exclusiva de registros de pruebas. Los lanzadores Linux, la composición y las operaciones de mantenimiento consumen ese adaptador directamente; `desktop_qt.desktop_integration` reexporta sus funciones para mantener los comandos de desarrollo existentes. Se conservan los nombres de registros, comandos y reglas de aislamiento.
+`infrastructure/system/login_registration.py` contiene el registro de inicio de sesión de Windows/Linux y la limpieza exclusiva de registros de pruebas. Los lanzadores Linux, la composición y las operaciones de mantenimiento consumen ese adaptador directamente; `presentation.desktop.desktop_integration` reexporta sus funciones para mantener los comandos de desarrollo existentes. Se conservan los nombres de registros, comandos y reglas de aislamiento.
 
 El analizador estático ya no registra excepciones de dependencia ni grupos de ciclos conocidos. Las reglas de análisis siguen siendo las mismas; este resultado no implica que todo acoplamiento dinámico esté descartado ni sustituye las comprobaciones de empaquetado. La organización física de adaptadores y la retirada de fachadas restantes siguen pendientes.
 
@@ -183,3 +183,28 @@ La infraestructura se divide en paquetes sin inicialización anticipada ni expor
 Los imports internos y las referencias de PyInstaller utilizan las rutas canónicas. El analizador también rechaza módulos absolutos `estudio.*` inexistentes; no se considera suficiente resolver un prefijo de paquete. No se alteran los formatos de almacenamiento ni las rutas de recursos y datos. Las fachadas de `nucleo/` y los lanzadores de desarrollo existentes permanecen hasta su migración explícita.
 
 Para limpiar registros de inicio de perfiles de pruebas, utilizar `python -c "from estudio.infrastructure.system.login_registration import cleanup_test_startups; print(cleanup_test_startups())"`.
+
+
+## Presentación de escritorio: espacio de nombres y modelos
+
+La implementación de escritorio reside en `src/estudio/presentation/desktop/`.
+La raíz de composición `launch.py` obtiene las fuentes desde `estudio.paths.PACKAGE_ROOT`
+y los recursos QML desde su propio directorio, tanto en el código fuente como en los
+paquetes congelados. Los ocho archivos QML, sus iconos y sus imágenes se trasladan
+sin alterar su contenido. `pyproject.toml` y los dos empaquetados PyInstaller apuntan
+a la misma ubicación canónica.
+
+Los modelos de presentación se agrupan en `presentation/desktop/models/`:
+
+- `dashboard.py`: composición del modelo de inicio y biblioteca.
+- `classes.py`: estado de grabación, transcripción y resumen.
+- `tasks.py`: agrupación y clasificación temporal de tareas y exámenes.
+- `statistics.py`: periodos, distribución y estadísticas de actividad.
+- `documents.py`: lectura, renderizado seguro y exportación de documentos.
+- `formatting.py`: formato de duraciones compartido.
+
+Los modelos no importan Qt ni adaptadores de almacenamiento. Los controladores y
+los tests consumen los módulos específicos, no una fachada `data.py`. La edición
+académica y la transformación de segmentos siguen en dominio y aplicación.
+El contrato de propiedades, señales y slots del controlador permanece intacto;
+su división y la modularización de QML se realizan en intervenciones posteriores.

@@ -11,7 +11,9 @@ os.environ["AGENTE_CLASES_DATOS"] = DATA.name
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from estudio.config import settings as config
 from estudio.bootstrap import build_repository, build_class_service
-from estudio.desktop_qt import data
+from estudio.application import transcripts as transcript_model
+from estudio.domain import academics as academic_model
+from estudio.presentation.desktop.models import dashboard as dashboard_model
 
 
 class LocalPanelTests(unittest.TestCase):
@@ -35,10 +37,10 @@ class LocalPanelTests(unittest.TestCase):
     def test_native_data_provider_independent(self):
         for provider in ("claude", "gemini", "openai", "chatgpt"):
             self.cfg["ajustes"]["proveedor"] = provider
-            model = data.dashboard(self.cfg, self.repo.listar(), set())
+            model = dashboard_model.dashboard(self.cfg, self.repo.listar(), set())
             self.assertNotIn("ajustes", model)
             self.assertTrue(any(c["id"] == self.cid for c in model["classes"]))
-            self.assertEqual(data.transcription_segments(self.repo.leer(self.cid))[0]["text"], "HTTP")
+            self.assertEqual(transcript_model.transcription_segments(self.repo.leer(self.cid))[0]["text"], "HTTP")
 
     def test_shared_class_service_read_and_task(self):
         service = build_class_service()
@@ -83,7 +85,7 @@ class LocalPanelTests(unittest.TestCase):
     def test_native_schedule_editor_preserves_settings(self):
         import copy
         before = copy.deepcopy(self.cfg)
-        data.save_slot(self.cfg, 0, "lunes", "15:00", "16:40", "rest", "705")
+        academic_model.save_slot(self.cfg, 0, "lunes", "15:00", "16:40", "rest", "705")
         self.assertEqual(self.cfg["horario"][0]["aula"], "705")
         self.assertEqual(self.cfg["ajustes"], before["ajustes"])
         self.assertEqual(self.cfg["perfil"], before["perfil"])

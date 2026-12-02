@@ -10,7 +10,12 @@ from PySide6.QtCore import QObject, Property, Signal, Slot, QTimer, Qt, QTimeZon
 from PySide6.QtWidgets import QApplication, QFileDialog
 from PySide6.QtGui import QPalette
 
-from . import data, appearance, profile, diagnostics, system_accent, desktop_integration
+from . import appearance, profile, diagnostics, system_accent, desktop_integration
+from estudio.application import transcripts as transcript_model
+from estudio.presentation.desktop.models import classes as classes_model
+from estudio.presentation.desktop.models import dashboard as dashboard_model
+from estudio.presentation.desktop.models import documents as documents_model
+from estudio.presentation.desktop.models import statistics as statistics_model
 from estudio.application import summary_policy
 from estudio.domain import academics
 from estudio.application.academics import import_schedule
@@ -75,7 +80,7 @@ class DesktopController(QObject):
         # user's system region when choosing the approximate Spanish reference.
         if self._zone in ("Europe/Paris", "Romance Standard Time") and QLocale.system().territory() == QLocale.Territory.Spain:
             self._zone = "Europe/Madrid"
-        self._model = data.dashboard(config.cargar(), [], set(), zone=self._zone)
+        self._model = dashboard_model.dashboard(config.cargar(), [], set(), zone=self._zone)
         self._theme = {}
         self._linux_accent = None
         self._accent_cache = system_accent.LinuxAccentCache() if sys.platform.startswith("linux") else None
@@ -357,7 +362,7 @@ class DesktopController(QObject):
                     result["desktop"]["loginEnabled"] = self._login_registration.enabled()
                 except OSError:
                     result["desktop"]["loginSupported"] = False
-            result["model"] = data.dashboard(cfg, records, set(self.repo.leer_estado().get("hechos", [])), zone=self._zone, capturing_id=state["classId"])
+            result["model"] = dashboard_model.dashboard(cfg, records, set(self.repo.leer_estado().get("hechos", [])), zone=self._zone, capturing_id=state["classId"])
             if self._accent_cache is not None:
                 result["linuxAccent"] = self._accent_cache.read()
             result["refreshed"] = time.monotonic()
@@ -369,13 +374,13 @@ class DesktopController(QObject):
             except FileNotFoundError:
                 result["clearDetail"] = detail_id
                 return result
-            document = data.class_document(r)
+            document = documents_model.class_document(r)
             result["detail"] = {"id": detail_id, "title": (r.get("resumen") or {}).get("titulo") or r.get("nombre_asignatura") or "Clase",
                                 "subject": r.get("nombre_asignatura", ""), "subjectId": r.get("asignatura", ""), "date": r.get("fecha", ""),
-                                **data.class_state(r, state["classId"]),
-                                "summary": document, "summaryHtml": data.printable_html(document) if document else "",
-                                "summarySections": data.summary_sections(r), "transcript": data.transcription_text(r),
-                                "segments": data.transcription_segments(r), "error": r.get("error_resumen") or ""}
+                                **classes_model.class_state(r, state["classId"]),
+                                "summary": document, "summaryHtml": documents_model.printable_html(document) if document else "",
+                                "summarySections": documents_model.summary_sections(r), "transcript": documents_model.transcription_text(r),
+                                "segments": transcript_model.transcription_segments(r), "error": r.get("error_resumen") or ""}
             result["detailRefreshed"] = time.monotonic()
         if note:
             result["note"] = note
@@ -572,7 +577,7 @@ class DesktopController(QObject):
     def setStatisticsRange(self, mode):
         def work():
             cfg = self.config.cargar()
-            data.save_statistics_range(cfg, mode)
+            statistics_model.save_statistics_range(cfg, mode)
             self.config.guardar(cfg)
         self._action(work)
 
@@ -850,7 +855,7 @@ class DesktopController(QObject):
             printer.setPageMargins(QMarginsF(18, 18, 18, 18), QPageLayout.Unit.Millimeter)
             document = QTextDocument()
             if is_markdown:
-                document.setHtml(data.printable_html(text))
+                document.setHtml(documents_model.printable_html(text))
             else:
                 document.setPlainText(text)
             document.print_(printer)

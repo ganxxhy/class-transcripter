@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
-from estudio.desktop_qt import sky, setup_state
+from estudio.presentation.desktop import sky, setup_state
 
 
 class CelestialVisualTests(unittest.TestCase):

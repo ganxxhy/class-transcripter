@@ -8,7 +8,8 @@ import sys
 from PySide6.QtCore import QObject, Property, Signal, Slot, QTimer, QTimeZone, QUrl, QEventLoop
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import QApplication, QFileDialog, QSystemTrayIcon
-from . import setup_state, data, appearance, sky, profile
+from . import setup_state, appearance, sky, profile
+from estudio.presentation.desktop.models import dashboard as dashboard_model
 from .desktop_integration import preferences, save_preference
 from estudio.device_choices import DEVICE_CHOICES
 from estudio.domain import academics
@@ -156,7 +157,7 @@ class SetupController(QObject):
     @Property('QVariantMap', notify=changed)
     def state(self):
         a, cfg = self.a, self.cfg
-        dashboard = data.dashboard(cfg, [], set())
+        dashboard = dashboard_model.dashboard(cfg, [], set())
         prefs = preferences(cfg)
         visual = appearance.preferences(cfg)
         selected = a.get('microfono')

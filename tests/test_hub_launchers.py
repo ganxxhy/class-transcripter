@@ -9,7 +9,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from estudio.infrastructure.system import linux_desktop
-from estudio.desktop_qt.launch import requested_page
+from estudio.presentation.desktop.launch import requested_page
 
 
 class HubLauncherTests(unittest.TestCase):

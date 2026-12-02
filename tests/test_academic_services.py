@@ -78,7 +78,7 @@ class AcademicTests(unittest.TestCase):
 import sys
 from estudio.domain import academics, scheduling, summary
 from estudio.application import academics as use_cases, summaries
-assert not any(n.startswith(('estudio.infrastructure', 'estudio.desktop_qt', 'estudio.nucleo', 'PySide6')) for n in sys.modules)
+assert not any(n.startswith(('estudio.infrastructure', 'estudio.presentation.desktop', 'estudio.nucleo', 'PySide6')) for n in sys.modules)
 """
         result = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, " + repr(str(ROOT / "src")) + ");\n" + code], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)

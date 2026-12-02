@@ -18,7 +18,7 @@ class UpdateBoundaryTests(unittest.TestCase):
     def test_infrastructure_imports_without_desktop(self):
         code = ('import sys; from estudio.infrastructure.system import updates as actualizacion, linux_desktop; '
                 'from estudio.infrastructure.system import login_registration, update_cache; '
-                'assert not any(n.startswith(("estudio.desktop_qt", "PySide6")) for n in sys.modules)')
+                'assert not any(n.startswith(("estudio.presentation.desktop", "PySide6")) for n in sys.modules)')
         with tempfile.TemporaryDirectory() as root:
             subprocess.run([sys.executable, '-c', code], cwd=root, env={**os.environ,
                            'PYTHONPATH': str(ROOT / 'src'), 'AGENTE_CLASES_DATOS': root},
@@ -63,7 +63,7 @@ class UpdateBoundaryTests(unittest.TestCase):
                     window.assert_called_once_with(info, 'novedades')
 
     def test_entry_point_injects_dialog_and_reopens_only_when_needed(self):
-        from estudio.desktop_qt import update_dialog
+        from estudio.presentation.desktop import update_dialog
         with patch.object(app, 'prepare_environment'), patch.object(update_dialog, 'show_update') as window, \
                 patch.object(updates, 'novedades_si_toca') as notes, patch.object(updates, 'comprobar_y_avisar', return_value=False) as notice, \
                 patch.object(update_dialog, 'launch_app') as reopen:
@@ -77,7 +77,7 @@ class UpdateBoundaryTests(unittest.TestCase):
             self.assertEqual(reopen.call_count, 1)
 
     def test_login_registration_compatibility_and_safe_isolation(self):
-        from estudio.desktop_qt import desktop_integration
+        from estudio.presentation.desktop import desktop_integration
         self.assertIs(desktop_integration.LoginRegistration, login_registration.LoginRegistration)
         self.assertIs(desktop_integration.cleanup_test_startups, login_registration.cleanup_test_startups)
         with tempfile.TemporaryDirectory() as tmp:

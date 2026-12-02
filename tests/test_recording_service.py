@@ -130,7 +130,7 @@ class RecordingServiceTests(unittest.TestCase):
         code = """
 import sys
 from estudio.application.recording_service import RecordingService
-assert not any(name.startswith(('estudio.infrastructure', 'estudio.desktop_qt', 'estudio.nucleo', 'PySide6')) or name == 'estudio.bootstrap' for name in sys.modules)
+assert not any(name.startswith(('estudio.infrastructure', 'estudio.presentation.desktop', 'estudio.nucleo', 'PySide6')) or name == 'estudio.bootstrap' for name in sys.modules)
 """
         result = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, " + repr(str(ROOT / "src")) + ");\n" + code], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)

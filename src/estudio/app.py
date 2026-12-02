@@ -81,7 +81,7 @@ def main(args=None):
         (directory / "launch.ok").write_text("ok", encoding="utf-8")
         return
     if "--migrate-sqlite" in args:
-        from estudio.desktop_qt.launch import migrate_sqlite
+        from estudio.presentation.desktop.launch import migrate_sqlite
         return migrate_sqlite()
     if "--mcp" in args:
         from estudio import mcp_servidor
@@ -116,12 +116,12 @@ def main(args=None):
         return
     if "--al-arrancar" in args or "--buscar-actualizacion" in args:
         from estudio.infrastructure.system import updates as actualizacion
-        from estudio.desktop_qt.update_dialog import show_update
+        from estudio.presentation.desktop.update_dialog import show_update
         if "--al-arrancar" in args:
             actualizacion.novedades_si_toca(show_window=show_update)
         shown = actualizacion.comprobar_y_avisar(forzar="--forzar" in args, show_window=show_update)
         if "--reopen-after-update" in args and not shown:
-            from estudio.desktop_qt.update_dialog import launch_app
+            from estudio.presentation.desktop.update_dialog import launch_app
             launch_app()
         return
     if "--descargar-modelo-vulkan" in args:
@@ -186,14 +186,14 @@ def main(args=None):
                 log(f"Error preparando el modelo de voz: {error}")
                 return 1
         return 0
-    from estudio.desktop_qt.launch import run
+    from estudio.presentation.desktop.launch import run
     result = run(args)
     if result == 76:
-        from estudio.desktop_qt.update_dialog import launch_app
+        from estudio.presentation.desktop.update_dialog import launch_app
         launch_app("--setup")
         return 0
     if result == 75:
-        from estudio.desktop_qt.update_dialog import launch_app
+        from estudio.presentation.desktop.update_dialog import launch_app
         launch_app("--buscar-actualizacion", "--forzar", "--reopen-after-update")
         return 0
     return result

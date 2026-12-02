@@ -45,7 +45,7 @@ def run(args):
     app.setQuitOnLastWindowClosed(False)
     from estudio.config import settings as config
     from estudio.infrastructure.storage.file_lock import try_file_lock
-    from estudio.desktop_qt.single_instance import ActivationRouter, ActivationServer, endpoint_name, forward_activation
+    from estudio.presentation.desktop.single_instance import ActivationRouter, ActivationServer, endpoint_name, forward_activation
     if data_dir is not None:
         config.RUTA_PUNTERO = str(data_dir / ".agente-clases.json")
     name = endpoint_name(config.RUTA_DATOS)
@@ -76,8 +76,9 @@ def _run_primary(app, args, data_dir, smoke, config, router):
     from PySide6.QtGui import QFont, QFontDatabase, QIcon
     from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine
     from shiboken6 import delete
-    root = Path(__file__).resolve().parents[1]
-    qml_root = root / "desktop_qt"
+    from estudio.paths import PACKAGE_ROOT
+    root = PACKAGE_ROOT
+    qml_root = Path(__file__).resolve().parent
     icon = QIcon(str(qml_root / "icons" / "sun.svg"))
     app.setWindowIcon(icon)
     fonts = {}
@@ -95,17 +96,17 @@ def _run_primary(app, args, data_dir, smoke, config, router):
     from estudio.infrastructure.providers.chatgpt import SESSION
     from estudio.device_choices import DEVICE_CHOICES
     from estudio.bootstrap import build_recording_service
-    from estudio.desktop_qt.controller import DesktopController
-    from estudio.desktop_qt.icon_provider import IconProvider
+    from estudio.presentation.desktop.controller import DesktopController
+    from estudio.presentation.desktop.icon_provider import IconProvider
     from estudio.infrastructure.system.login_registration import LoginRegistration
-    from estudio.desktop_qt.desktop_runtime import DesktopRuntime
+    from estudio.presentation.desktop.desktop_runtime import DesktopRuntime
 
     first_run = not config.existe()
     registration = LoginRegistration(desktop_script(), data_dir)
     if smoke:
         # Also exercise the actual bundled first-run QML, with no microphone,
         # downloads, login registration, or changes to the isolated config.
-        from estudio.desktop_qt.setup_wizard import SetupController, create_setup_window
+        from estudio.presentation.desktop.setup_wizard import SetupController, create_setup_window
         wizard = SetupController(config, registration, SESSION, existing=not first_run)
         wizard_engine = None
         try:
@@ -121,7 +122,7 @@ def _run_primary(app, args, data_dir, smoke, config, router):
             if wizard_engine is not None:
                 delete(wizard_engine)
     if not smoke and (first_run or "--setup" in args):
-        from estudio.desktop_qt.setup_wizard import run_setup
+        from estudio.presentation.desktop.setup_wizard import run_setup
         completed = run_setup(config, registration, SESSION, existing=not first_run, fonts=fonts, activation_router=router)
         if first_run and not completed:
             return 0
@@ -152,7 +153,7 @@ def _run_primary(app, args, data_dir, smoke, config, router):
         if not engine.rootObjects():
             return 2
         window = engine.rootObjects()[0]
-        from estudio.desktop_qt.title_bar import bind_title_bar
+        from estudio.presentation.desktop.title_bar import bind_title_bar
         bind_title_bar(window, controller)
         if smoke:
             # Load the actual packaged UI, assets and Qt platform plugin; do not download models.

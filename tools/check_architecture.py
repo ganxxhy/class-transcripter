@@ -24,8 +24,8 @@ def layer(name: str) -> str:
         return "infrastructure"
     if head in {"domain", "application", "infrastructure"}:
         return head
-    if head == "desktop_qt":
-        return "composition" if name == "desktop_qt.launch" else "presentation"
+    if head == "presentation":
+        return "composition" if name == "presentation.desktop.launch" else "presentation"
     if head == "nucleo":
         return "legacy"
     if head in {"app", "bootstrap", "__main__"}:

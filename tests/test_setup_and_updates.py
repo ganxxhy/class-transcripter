@@ -13,7 +13,8 @@ from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src'))
-from estudio.desktop_qt import setup_state, data, desktop_integration, provider_settings, appearance, title_bar
+from estudio.presentation.desktop import setup_state, desktop_integration, provider_settings, appearance, title_bar
+from estudio.domain import academics as academic_model
 from estudio.config import settings as config
 from estudio.infrastructure.system import updates as actualizacion
 from estudio.infrastructure.system import update_cache
@@ -75,8 +76,8 @@ class SetupTests(unittest.TestCase):
         cfg=setup_state.new_configuration(config)
         cfg['ajustes']['jornada_auto_listen']=True
         self.assertFalse(setup_state.finalize(cfg)['ajustes']['jornada_auto_listen'])
-        sid=data.add_subject(cfg,'Math','#2563EB')
-        data.save_slot(cfg,-1,'lunes','09:00','10:00',sid,'')
+        sid=academic_model.add_subject(cfg,'Math','#2563EB')
+        academic_model.save_slot(cfg,-1,'lunes','09:00','10:00',sid,'')
         self.assertTrue(setup_state.finalize(cfg)['ajustes']['jornada_auto_listen'])
         cfg['horario'].append(copy.deepcopy(cfg['horario'][0]))
         self.assertFalse(setup_state.finalize(cfg)['ajustes']['jornada_auto_listen'])
@@ -186,7 +187,7 @@ class CacheTests(unittest.TestCase):
 class WizardSourceTests(unittest.TestCase):
     def test_setup_uses_qml_and_no_dialog_lifecycle_override(self):
         import ast, re
-        root = ROOT / 'src/estudio' / 'desktop_qt'
+        root = ROOT / 'src/estudio' / 'presentation/desktop'
         source = (root / 'setup_wizard.py').read_text(encoding='utf-8')
         tree = ast.parse(source)
         controller = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'SetupController')
@@ -204,7 +205,7 @@ class WizardSourceTests(unittest.TestCase):
 
 
     def test_setup_applies_shared_card_design_and_initial_loading_placeholders(self):
-        root=ROOT/'src/estudio' / 'desktop_qt'
+        root=ROOT/'src/estudio' / 'presentation/desktop'
         qml=(root/'Setup.qml').read_text(encoding='utf-8')
         for name in ('setupMicSkeleton','setupHardwareSkeleton','setupChatModelsSkeleton','setupExitConfirm'):
             self.assertIn(f'objectName: "{name}"',qml)
@@ -221,7 +222,7 @@ class WizardSourceTests(unittest.TestCase):
 
     def test_setup_shadow_assets_fade_to_transparent_edges(self):
         from PIL import Image
-        assets = ROOT / 'src/estudio' / 'desktop_qt' / 'assets'
+        assets = ROOT / 'src/estudio' / 'presentation/desktop' / 'assets'
         for theme in ('light', 'dark'):
             with Image.open(assets / f'setup-shadow-{theme}.png') as image:
                 self.assertEqual(image.size, (192, 192))
@@ -234,7 +235,7 @@ class WizardSourceTests(unittest.TestCase):
                     self.assertIsNone(alpha.crop(box).getbbox())
 
     def test_preview_and_sidebar_share_the_same_component(self):
-        qt = ROOT / 'src/estudio' / 'desktop_qt'
+        qt = ROOT / 'src/estudio' / 'presentation/desktop'
         self.assertIn('ActivityPanel {', (qt / 'Main.qml').read_text(encoding='utf-8'))
         setup = (qt / 'Setup.qml').read_text(encoding='utf-8')
         self.assertIn('ActivityPanel {', setup)
@@ -301,7 +302,7 @@ class WizardSmokeTests(unittest.TestCase):
     def test_wizard_loads_every_page_and_finishes_after_hardware_detection(self):
         from PySide6.QtCore import QObject
         from PySide6.QtTest import QTest
-        from estudio.desktop_qt.setup_wizard import SetupController, create_setup_window
+        from estudio.presentation.desktop.setup_wizard import SetupController, create_setup_window
         from shiboken6 import delete
         with tempfile.TemporaryDirectory() as root:
             fake = SetupTests().fake_config(root)
@@ -400,7 +401,7 @@ class WizardSmokeTests(unittest.TestCase):
         from PySide6.QtCore import QObject, QPointF, QMetaObject, Qt
         from PySide6.QtQuick import QQuickItem
         from PySide6.QtTest import QTest
-        from estudio.desktop_qt.setup_wizard import SetupController, create_setup_window
+        from estudio.presentation.desktop.setup_wizard import SetupController, create_setup_window
         from shiboken6 import delete
 
         with tempfile.TemporaryDirectory() as root:
@@ -621,7 +622,7 @@ class WizardSmokeTests(unittest.TestCase):
 
     def test_native_close_after_worker_saves_draft_without_committing(self):
         from PySide6.QtTest import QTest
-        from estudio.desktop_qt.setup_wizard import SetupController,create_setup_window
+        from estudio.presentation.desktop.setup_wizard import SetupController,create_setup_window
         from shiboken6 import delete
         with tempfile.TemporaryDirectory() as root:
             fake=SetupTests().fake_config(root)

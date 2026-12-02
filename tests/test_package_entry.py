@@ -50,24 +50,51 @@ class PackageEntryTests(unittest.TestCase):
             self.assertEqual(replies[0]["result"]["serverInfo"]["name"], "agente_clases")
 
     def test_installed_package_commands_and_resources(self):
-        from estudio.desktop_qt.desktop_integration import login_command
+        from estudio.presentation.desktop.desktop_integration import login_command
         self.assertEqual(paths.source_checkout(), ROOT)
         self.assertEqual(paths.source_command(), [sys.executable, str(ROOT / "agente/app.py")])
         with tempfile.TemporaryDirectory() as directory, patch.object(paths, "PACKAGE_ROOT", Path(directory) / "site-packages/estudio"):
             self.assertIsNone(paths.source_checkout())
             self.assertEqual(paths.source_command(), [sys.executable, "-m", "estudio"])
             self.assertEqual(login_command(paths.desktop_script())[1:3], ["-m", "estudio"])
-        for path in ("config.ejemplo.json", "desktop_qt/Main.qml", "desktop_qt/Setup.qml", "desktop_qt/ScrollEdgeFade.qml", "desktop_qt/icons/sun.svg", "fonts/Figtree.ttf", "fonts/Figtree-OFL.txt"):
+        for path in ("config.ejemplo.json", "presentation/desktop/Main.qml", "presentation/desktop/Setup.qml", "presentation/desktop/ScrollEdgeFade.qml", "presentation/desktop/icons/sun.svg", "fonts/Figtree.ttf", "fonts/Figtree-OFL.txt"):
             self.assertTrue((paths.PACKAGE_ROOT / path).is_file(), path)
+
+    def test_view_models_load_without_qt_or_infrastructure(self):
+        code = """import sys
+from datetime import datetime
+from estudio.presentation.desktop.models import classes, dashboard, documents, formatting, statistics, tasks
+cfg = {"asignaturas": [], "horario": [], "perfil": {}, "ajustes": {"jornada_sky_city": "Zaragoza"}}
+view = dashboard.dashboard(cfg, [], set(), datetime(2026, 12, 2, 12))
+assert view["classes"] == [] and view["statisticsOverview"]["classCount"] == 0
+assert classes.class_state({})["status"] == "Pendiente"
+assert documents.printable_html("<img>").find("&lt;img&gt;") >= 0
+assert formatting.duration(3660) == "1 h 01 min"
+assert statistics.statistics_range(cfg) == "28d"
+assert tasks.task_date_bucket(None, datetime(2026, 12, 2).date()) == "undated"
+assert not any(n.startswith(("PySide6", "estudio.infrastructure", "estudio.config", "estudio.nucleo")) for n in sys.modules)
+"""
+        with tempfile.TemporaryDirectory() as home:
+            self.run_python(["-c", code], home)
+            self.assertFalse(list(Path(home).iterdir()))
+
+    def test_desktop_resource_layout_and_canonical_module(self):
+        from estudio.presentation import desktop
+        directory = Path(desktop.__file__).resolve().parent
+        self.assertEqual(directory, paths.PACKAGE_ROOT / "presentation/desktop")
+        self.assertFalse((directory / "data.py").exists())
+        self.assertEqual({p.name for p in directory.glob("*.qml")}, {
+            "ActivityPanel.qml", "Chevron.qml", "Main.qml", "ScrollEdgeFade.qml",
+            "Setup.qml", "SkyPreferences.qml", "SkyScene.qml", "ThemeTransition.qml"})
 
     def test_build_configuration_uses_canonical_package(self):
         workflow = (ROOT / ".github/workflows/compilar.yml").read_text(encoding="utf-8")
         self.assertEqual(workflow.count('"src/**"'), 2)
         self.assertEqual(workflow.count('"pyproject.toml"'), 2)
         self.assertEqual(workflow.count("--paths src"), 3)
-        for resource in ("desktop_qt/Main.qml", "desktop_qt/Setup.qml", "desktop_qt/ScrollEdgeFade.qml", "fonts"):
+        for resource in ("presentation/desktop/Main.qml", "presentation/desktop/Setup.qml", "presentation/desktop/ScrollEdgeFade.qml", "fonts"):
             for sep in (";", ":"):
-                destination = "estudio/fonts" if resource == "fonts" else "estudio/desktop_qt"
+                destination = "estudio/fonts" if resource == "fonts" else "estudio/presentation/desktop"
                 self.assertIn(f'src/estudio/{resource}{sep}{destination}', workflow)
         self.assertEqual(workflow.count("--hidden-import estudio.version"), 2)
         self.assertEqual(workflow.count("cache-dependency-path: pyproject.toml"), 3)
