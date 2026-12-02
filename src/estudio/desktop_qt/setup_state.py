@@ -4,7 +4,8 @@ import json
 import os
 import tempfile
 from pathlib import Path
-from . import data, sky, weather
+from . import sky, weather
+from estudio.domain.academics import valid_schedule
 
 
 # Illustrative solar journey, deliberately independent of the actual time of day.
@@ -41,18 +42,6 @@ def new_configuration(config):
                          jornada_start_window='window', jornada_check_updates=True,
                          jornada_download_updates=True, proveedor='claude', resumen_modo='cuenta')
     return cfg
-
-
-def valid_schedule(cfg):
-    if not cfg.get('horario'):
-        return False
-    try:
-        checked = {'asignaturas': cfg['asignaturas'], 'horario': []}
-        for h in cfg['horario']:
-            data.save_slot(checked, -1, h['dia'], h['inicio'], h['fin'], h['asignatura'], h.get('aula', ''))
-    except (ValueError, KeyError, TypeError):
-        return False
-    return True
 
 
 def finalize(cfg):

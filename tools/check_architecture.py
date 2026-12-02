@@ -14,7 +14,6 @@ LEGACY_EDGES = {
     ("infrastructure.json_store", "nucleo.config"): "Legacy data path",
     ("infrastructure.model_storage", "nucleo.config"): "Legacy data path",
     ("infrastructure.whisper", "nucleo.config"): "Legacy data path",
-    ("infrastructure.providers", "nucleo.formato_resumen"): "Summary schema",
     ("actualizacion", "desktop_qt.update_cache"): "Update staging",
     ("actualizacion", "desktop_qt.update_dialog"): "Update UI",
     ("actualizacion", "nucleo.config"): "Legacy configuration",

@@ -12,6 +12,8 @@ from PySide6.QtGui import QPalette
 
 from . import data, appearance, profile, diagnostics, system_accent, desktop_integration
 from estudio.application import summary_policy
+from estudio.domain import academics
+from estudio.application.academics import import_schedule
 
 
 class DesktopController(QObject):
@@ -618,7 +620,7 @@ class DesktopController(QObject):
             subject_id = ""
             def edit(cfg):
                 nonlocal subject_id
-                subject_id = data.add_subject(cfg, name, color)
+                subject_id = academics.add_subject(cfg, name, color)
             self._edit_config(edit)
             try:
                 self.session.start_recording("manual", subject_id)
@@ -864,7 +866,7 @@ class DesktopController(QObject):
             count = 0
             def edit(cfg):
                 nonlocal count
-                count = data.import_schedule(cfg, raw)
+                count = import_schedule(cfg, raw)
             self._edit_config(edit)
             return f"Horario importado: {count} franjas nuevas."
         self._action(work)
@@ -883,23 +885,19 @@ class DesktopController(QObject):
 
     @Slot(str, str, str)
     def saveSubject(self, sid, name, color):
-        self._action(lambda: self._edit_config(lambda cfg: data.add_subject(cfg, name, color, sid)), note="Asignatura guardada.")
+        self._action(lambda: self._edit_config(lambda cfg: academics.add_subject(cfg, name, color, sid)), note="Asignatura guardada.")
 
     @Slot(str)
     def removeSubject(self, sid):
-        self._action(lambda: self._edit_config(lambda cfg: data.remove_subject(cfg, sid, self.repo.listar())), note="Asignatura eliminada.")
+        self._action(lambda: self._edit_config(lambda cfg: academics.remove_subject(cfg, sid, self.repo.listar())), note="Asignatura eliminada.")
 
     @Slot(int, str, str, str, str, str)
     def saveSlot(self, index, day, start, end, subject, room):
-        self._action(lambda: self._edit_config(lambda cfg: data.save_slot(cfg, index, day, start, end, subject, room)), note="Horario guardado.")
+        self._action(lambda: self._edit_config(lambda cfg: academics.save_slot(cfg, index, day, start, end, subject, room)), note="Horario guardado.")
 
     @Slot(int)
     def removeSlot(self, index):
-        def edit(cfg):
-            if not 0 <= index < len(cfg["horario"]):
-                raise ValueError("La franja ya no existe.")
-            cfg["horario"].pop(index)
-        self._action(lambda: self._edit_config(edit), note="Franja eliminada.")
+        self._action(lambda: self._edit_config(lambda cfg: academics.remove_slot(cfg, index)), note="Franja eliminada.")
 
     @Slot(str, str)
     def saveProfile(self, name, studies):

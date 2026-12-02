@@ -13,6 +13,7 @@ import os
 import sys
 import threading
 from estudio.paths import source_checkout
+from estudio.domain.academics import subject_name as nombre_asignatura
 
 CONGELADA = bool(getattr(sys, "frozen", False))
 ES_LINUX = sys.platform.startswith("linux")
@@ -159,10 +160,3 @@ def resumen_en_pc(cfg):
     if aj.get("proveedor") == "openai":
         return bool((aj.get("openai_base_url") or "").strip() and (aj.get("modelo_openai") or "").strip())
     return bool(api_key(cfg))
-
-
-def nombre_asignatura(cfg, aid):
-    for a in cfg["asignaturas"]:
-        if a["id"] == aid:
-            return a["nombre"]
-    return aid or "Sin asignatura"

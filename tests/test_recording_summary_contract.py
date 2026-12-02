@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from estudio import bootstrap
-from estudio.nucleo import config, resumen
+from estudio.nucleo import config
 from estudio.application import summary_policy
 
 
@@ -21,9 +21,10 @@ class RecordingSummaryContractTests(unittest.TestCase):
             patch.object(bootstrap, "cargar", return_value=cfg),
             patch.object(bootstrap, "build_transcriber", return_value=Mock()),
             patch.object(config, "resumen_en_pc", return_value=enabled),
-            patch.object(resumen, "en_segundo_plano", autospec=True) as schedule,
+            patch.object(bootstrap, "build_summary_service", return_value=Mock()) as build_summary,
         ):
             engine = bootstrap.build_motor(log=logs.append, repository=repository)
+            schedule = build_summary.return_value.schedule
             if qt_preference is not None:
                 engine.summary_enabled = lambda cfg: summary_policy.may_schedule(cfg, config.resumen_en_pc)
             if failed:

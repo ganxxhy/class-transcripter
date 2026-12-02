@@ -1,7 +1,8 @@
 """Adaptadores de IA. Las llamadas existentes se conservan durante la migración."""
 import json
 from estudio.domain.ports import IAIProvider
-from estudio.nucleo.formato_resumen import ESQUEMA, sistema, extract_json, check_summary
+from estudio.domain.summary import SUMMARY_SCHEMA as ESQUEMA, check_summary
+from estudio.infrastructure.summary_format import system_prompt, extract_json
 
 
 class ClaudeProvider:
@@ -31,7 +32,7 @@ class ChatGPTProvider:
         model = cfg["ajustes"].get("modelo_chatgpt", "").strip()
         if not model:
             raise RuntimeError("Selecciona un modelo de ChatGPT en el asistente.")
-        instructions = (sistema(cfg) + "\n\nDevuelve SOLO un objeto JSON que cumpla este esquema:\n"
+        instructions = (system_prompt(cfg) + "\n\nDevuelve SOLO un objeto JSON que cumpla este esquema:\n"
                         + json.dumps(ESQUEMA, ensure_ascii=False))
         messages = [{"role": "user", "content": usuario}]
         text, actual_model = SESSION.infer(model, instructions, messages, account_id=account_id)
@@ -59,7 +60,7 @@ def _con_claude(cfg, clave, usuario):
     peticion = dict(
         model=cfg["ajustes"]["modelo_resumen"],
         max_tokens=16000,
-        system=sistema(cfg),
+        system=system_prompt(cfg),
         output_config={"effort": "medium", "format": {"type": "json_schema", "schema": ESQUEMA}},
         messages=[{"role": "user", "content": usuario}],
     )
@@ -91,7 +92,7 @@ def _con_gemini(cfg, clave, usuario):
     modelo = cfg["ajustes"].get("modelo_gemini") or "gemini-flash-latest"
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
     cuerpo = {
-        "systemInstruction": {"parts": [{"text": sistema(cfg)}]},
+        "systemInstruction": {"parts": [{"text": system_prompt(cfg)}]},
         "contents": [{"role": "user", "parts": [{"text": usuario}]}],
         "generationConfig": {"responseMimeType": "application/json",
                              "responseJsonSchema": _sin_additional(ESQUEMA), "maxOutputTokens": 16000},
@@ -138,7 +139,7 @@ def _con_openai(cfg, clave, usuario):
     if "TU_ID_DE_CUENTA" in base:
         raise RuntimeError("Pon tu ID de cuenta de Cloudflare en la dirección del servidor.")
     url = _chat_url(base)
-    instrucciones = (sistema(cfg) + "\n\nResponde SOLO con un objeto JSON (sin texto antes ni después ni bloques de código) "
+    instrucciones = (system_prompt(cfg) + "\n\nResponde SOLO con un objeto JSON (sin texto antes ni después ni bloques de código) "
                      "que cumpla este esquema:\n" + json.dumps(ESQUEMA, ensure_ascii=False))
     mensajes = [{"role": "system", "content": instrucciones}, {"role": "user", "content": usuario}]
     cuerpo = {"model": modelo, "messages": mensajes, "temperature": 0.2, "max_tokens": 16000}

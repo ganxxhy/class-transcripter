@@ -11,6 +11,8 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QSystemTrayIcon
 from . import setup_state, data, appearance, sky, profile
 from .desktop_integration import preferences, save_preference
 from estudio.device_choices import DEVICE_CHOICES
+from estudio.domain import academics
+from estudio.application.academics import import_schedule
 
 STEPS = ('Bienvenida', 'Tu perfil', 'Asignaturas y horario', 'Micrófono y grabación',
          'Transcripción y aceleración', 'Inteligencia artificial', 'Apariencia',
@@ -170,7 +172,7 @@ class SetupController(QObject):
                 'name': cfg['perfil'].get('nombre',''), 'studies': cfg['perfil'].get('estudios',''),
                 'avatar': QUrl.fromLocalFile(str(avatar)).toString() if avatar else '',
                 'subjects': dashboard['subjects'], 'schedule': dashboard['schedule'], 'todayIndex': dashboard['todayIndex'],
-                'scheduleValid': setup_state.valid_schedule(cfg), 'colors': list(data.PALETTE),
+                'scheduleValid': setup_state.valid_schedule(cfg), 'colors': list(academics.PALETTE),
                 'microphones': choices(mic_items), 'microphone': selected if selected is not None else '', 'micTesting': self.stream is not None, 'micName': self.mic_name,
                 'saveAudio': bool(a.get('guardar_audio')), 'autoListen': bool(a.get('jornada_auto_listen')) and setup_state.valid_schedule(cfg),
                 'model': a.get('modelo_whisper','auto'), 'device': a.get('dispositivo','auto'), 'devices': choices(DEVICE_CHOICES),
@@ -242,7 +244,7 @@ class SetupController(QObject):
     @Slot(str,str,str,result=bool)
     def saveSubject(self, sid, name, color):
         try:
-            data.add_subject(self.cfg,name,color,sid)
+            academics.add_subject(self.cfg,name,color,sid)
             self.persist(); self.report(); return True
         except Exception as exc:
             self.report(exc,True); return False
@@ -254,7 +256,7 @@ class SetupController(QObject):
             if self.existing:
                 from estudio.bootstrap import build_repository
                 records = build_repository().listar()
-            data.remove_subject(self.cfg,sid,records)
+            academics.remove_subject(self.cfg,sid,records)
             self.persist(); self.report(); return True
         except Exception as exc:
             self.report(exc,True); return False
@@ -262,7 +264,7 @@ class SetupController(QObject):
     @Slot(int,str,str,str,str,str,result=bool)
     def saveSlot(self,index,day,start,end,subject,room):
         try:
-            data.save_slot(self.cfg,index,day,start,end,subject,room)
+            academics.save_slot(self.cfg,index,day,start,end,subject,room)
             self.persist(); self.report(); return True
         except Exception as exc:
             self.report(exc,True); return False
@@ -270,8 +272,7 @@ class SetupController(QObject):
     @Slot(int,result=bool)
     def removeSlot(self,index):
         try:
-            if not 0 <= index < len(self.cfg['horario']): raise ValueError('La franja ya no existe.')
-            self.cfg['horario'].pop(index)
+            academics.remove_slot(self.cfg,index)
             if not setup_state.valid_schedule(self.cfg): self.a['jornada_auto_listen'] = False
             self.persist(); self.report(); return True
         except Exception as exc:
@@ -280,7 +281,7 @@ class SetupController(QObject):
     @Slot(str,result=bool)
     def importSchedule(self,raw):
         try:
-            data.import_schedule(self.cfg,raw)
+            import_schedule(self.cfg,raw)
             self.persist(); self.report('Horario importado.'); return True
         except Exception as exc:
             self.report(exc,True); return False

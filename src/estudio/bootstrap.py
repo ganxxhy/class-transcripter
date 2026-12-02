@@ -57,14 +57,15 @@ def install_openvino_pack(log=print, include_model=True):
 def build_motor(log=print, repository=None, *, audio_input=None):
     from estudio.application.recording import RecordingEngine
     from estudio.infrastructure.recording_files import write_status, open_wave
-    from estudio.nucleo import horario, resumen
-    from estudio.nucleo.config import nombre_asignatura, resumen_en_pc
+    from estudio.domain.scheduling import current_subject
+    from estudio.domain.academics import subject_name
+    from estudio.nucleo.config import resumen_en_pc
     repository = repository if repository is not None else build_repository()
     return RecordingEngine(log, transcriptor=build_transcriber(log=log),
                            repositorio=repository, audio_input=SoundDeviceInput() if audio_input is None else audio_input,
-                           load_config=cargar, subject_name=nombre_asignatura,
-                           current_subject=horario.asignatura_actual,
-                           summary_enabled=resumen_en_pc, schedule_summary=resumen.en_segundo_plano,
+                           load_config=cargar, subject_name=subject_name,
+                           current_subject=current_subject,
+                           summary_enabled=resumen_en_pc, schedule_summary=build_summary_service().schedule,
                            write_status=lambda status: write_status(RUTA_DATOS, status),
                            open_wave=lambda cid, rate: open_wave(RUTA_DATOS, cid, rate))
 
@@ -77,13 +78,21 @@ def build_recording_service():
     from estudio.infrastructure.hardware_maintenance import HardwareMaintenance
     from estudio.infrastructure.recording_files import append_recording_log
     from estudio.nucleo.config import guardar, resumen_en_pc
-    from estudio.nucleo.resumen import generar_seguro
 
     return RecordingService(
         repository=build_repository(),
         motor_factory=lambda log, repository: build_motor(log, repository, audio_input=MeteredAudioInput()),
         load_config=cargar, save_config=guardar, provider_enabled=resumen_en_pc,
-        generate_summary=generar_seguro, list_microphones=microfonos,
+        generate_summary=build_summary_service().generate_safe, list_microphones=microfonos,
         hardware=HardwareMaintenance(cargar, RUTA_DATOS),
         log_sink=lambda line: append_recording_log(RUTA_DATOS, line),
     )
+
+
+def build_summary_service():
+    """Compose summary jobs using the existing config and provider adapters."""
+    from estudio.application.summaries import SummaryService
+    from estudio.nucleo.config import api_key, resumen_en_pc
+    from estudio.infrastructure.providers import elegir_proveedor
+    return SummaryService(load_config=cargar, get_key=api_key,
+                          is_enabled=resumen_en_pc, select_provider=elegir_proveedor)

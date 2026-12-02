@@ -1,6 +1,6 @@
 # Arquitectura modular de Estudio
 
-Estado de referencia: interfaz Qt nativa e integración de las mejoras visuales de la PR #45 (`7f14aae`). Este documento distingue el código existente del objetivo de la refactorización incremental del [issue #43](https://github.com/ganxxhy/class-transcripter/issues/43). No presupone que los módulos ya se hayan trasladado a `src/`.
+Estado de referencia: interfaz Qt nativa, paquete `src/estudio/` y separación incremental de servicios de grabación y reglas académicas, conforme al [issue #43](https://github.com/ganxxhy/class-transcripter/issues/43). Este documento distingue los módulos actuales del objetivo de la refactorización.
 
 ## Arquitectura actual
 
@@ -9,7 +9,7 @@ Estado de referencia: interfaz Qt nativa e integración de las mejoras visuales 
 | Dominio | `src/estudio/domain/` | Registros tipados y contratos `AudioInput`, `ITranscriber`, `IAIProvider`, `IClassRepository`. |
 | Aplicación | `src/estudio/application/` | Casos de uso de clases, generación de resúmenes y motor de grabación con dependencias inyectadas. |
 | Infraestructura | `src/estudio/infrastructure/` | Captura de audio, transcripción, proveedores de IA, almacenamiento, descargas y motores de aceleración. |
-| Compatibilidad | `src/estudio/nucleo/` | Fachadas históricas, configuración, horario, formato de resumen y adaptadores todavía utilizados. |
+| Compatibilidad | `src/estudio/nucleo/` | Fachadas históricas y configuración todavía utilizada; horario y formato de resumen delegan en los módulos canónicos. |
 | Escritorio | `src/estudio/desktop_qt/` | Qt Quick/QML, controladores, modelos de presentación, configurador, cielo, bandeja y ejecución de la ventana. |
 | Servicio de sesión | `src/estudio/application/recording_service.py` | Ciclo de vida de grabación, resúmenes, estado de sesión y coordinación del mantenimiento mediante contratos inyectados. |
 | Composición | `src/estudio/app.py`, `src/estudio/bootstrap.py`, `src/estudio/desktop_qt/launch.py` | Preparación del entorno, selección de modo de ejecución, construcción de servicios y arranque. |
@@ -74,7 +74,7 @@ El dominio no depende de la UI, infraestructura ni composición. La aplicación 
 | Deuda | Relaciones | Destino de la corrección |
 | --- | ---: | --- |
 | Servicio de grabación → composición, Qt, infraestructura y fachadas | 11 → 0 | Resuelto: contratos inyectados, política y mapeo en aplicación, captura medida y mantenimiento en infraestructura. |
-| Infraestructura → configuración/formato heredados | 4 | Separar configuración, rutas y contrato de resumen de las fachadas. |
+| Infraestructura → configuración/formato heredados | 4 → 3 | Contrato de resumen separado; pendientes las rutas y configuración. |
 | Actualización → Qt y configuración heredada | 3 | Separar operación de actualización y presentación. |
 | Lanzador Linux → registro de sesión en Qt | 1 | Adaptador de sistema operativo independiente. |
 
@@ -141,4 +141,13 @@ Para reconstruir una release histórica anterior a esta migración, utilizar el 
 - `infrastructure/audio_meter.py` contiene el adaptador PortAudio de captura medida; mantiene los tamaños de bloque y el fallback. `infrastructure/hardware_maintenance.py` agrupa operaciones concretas de GPU; el caso de uso conserva confirmación, exclusión mutua, restricciones y progreso.
 - `infrastructure/recording_files.py` escribe las líneas de registro ya formateadas. No se modifican formatos, preferencias, recursos QML ni rutas de datos.
 
-El control estático conserva ocho excepciones heredadas y los dos grupos de ciclos originales. El horario, la configuración, los adaptadores de proveedores y el resto de las fachadas se abordarán en intervenciones posteriores.
+El desacoplamiento de la sesión redujo las excepciones de 19 a 8 sin alterar los dos grupos de ciclos originales. La separación académica posterior elimina una excepción adicional.
+
+## Reglas académicas y generación de resúmenes
+
+- `domain/academics.py` contiene identidad de asignaturas, normalización, validación de horarios, edición y restricciones de borrado. Los controladores y el configurador consumen estas reglas directamente, conservando las claves persistidas, los mensajes en español y las preferencias existentes.
+- `domain/scheduling.py` calcula las franjas efectivas de grabación; conserva márgenes, descansos y límites temporales. `application/academics.py` coordina la importación JSON sobre una copia de la configuración, valida todas las franjas y solo aplica el resultado completo si no hay errores. Se preservan identificadores históricos y la importación idempotente.
+- `domain/summary.py` define el esquema y la validación existente; `infrastructure/summary_format.py` contiene las instrucciones y el análisis tolerante de respuestas JSON. Los proveedores reciben la configuración explícitamente y ya no dependen de `nucleo.formato_resumen`. No cambian el esquema ni las instrucciones enviadas.
+- `application/summaries.py` contiene la coordinación de trabajos, errores, reintentos y ejecución en segundo plano. `bootstrap.build_summary_service()` inyecta configuración y proveedor; el motor y la sesión utilizan sus operaciones canónicas. Las fachadas de compatibilidad delegan en la misma implementación, sin duplicar reglas.
+
+Quedan siete excepciones explícitas y dos grupos de ciclos. Los modelos de presentación de estadísticas, tareas y documentos permanecen en Qt hasta la intervención correspondiente; la gestión de configuración y las rutas se resolverán en infraestructura. No se añaden funcionalidades académicas ni se modifica el almacenamiento.
