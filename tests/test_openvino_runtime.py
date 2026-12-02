@@ -107,6 +107,65 @@ class DownloadTests(unittest.TestCase):
         self.assertEqual((self.directory / "runtime" / "pkg" / "__init__.py").read_text(), "old")
         self.assertFalse((self.directory / "runtime.new").exists())
 
+    def test_failed_runtime_replacement_restores_previous_copy(self):
+        self.install([make_wheel("old.whl", {"pkg/__init__.py": "old"})])
+        new = make_wheel("new.whl", {"pkg/__init__.py": "new"})
+        real_replace = openvino_runtime.os.replace
+
+        def fail_activation(src, dest):
+            if Path(src).name == "runtime.new":
+                raise PermissionError("simulated locked directory")
+            return real_replace(src, dest)
+
+        with patch.dict(openvino_runtime.WHEELS, {KEY: (new[0],)}), \
+             patch.object(openvino_runtime.os, "replace", side_effect=fail_activation):
+            with self.assertRaisesRegex(RuntimeError, "No se pudo sustituir"):
+                download_runtime(self.directory, self.log, FakeIndex([new]), KEY)
+        self.assertEqual((self.directory / "runtime/pkg/__init__.py").read_text(), "old")
+        self.assertFalse((self.directory / "runtime.old").exists())
+        self.assertFalse((self.directory / "runtime.new").exists())
+        self.assertTrue(runtime_installed(self.directory, KEY))
+
+    def test_failed_rollback_retains_backup_for_next_attempt(self):
+        self.install([make_wheel("old.whl", {"pkg/__init__.py": "old"})])
+        new = make_wheel("new.whl", {"pkg/__init__.py": "new"})
+        real_replace = openvino_runtime.os.replace
+
+        def fail_activation_and_rollback(src, dest):
+            if Path(src).name in ("runtime.new", "runtime.old"):
+                raise PermissionError("simulated locked directory")
+            return real_replace(src, dest)
+
+        with patch.dict(openvino_runtime.WHEELS, {KEY: (new[0],)}), \
+             patch.object(openvino_runtime.os, "replace", side_effect=fail_activation_and_rollback):
+            with self.assertRaisesRegex(RuntimeError, "runtime.old"):
+                download_runtime(self.directory, self.log, FakeIndex([new]), KEY)
+        self.assertEqual((self.directory / "runtime.old/pkg/__init__.py").read_text(), "old")
+        self.assertFalse((self.directory / "runtime").exists())
+        download_runtime(self.directory, self.log, self.index, KEY)
+        self.assertTrue(runtime_installed(self.directory, KEY))
+        self.assertFalse((self.directory / "runtime.old").exists())
+
+    def test_recovers_interrupted_runtime_replacement(self):
+        self.install([make_wheel("old.whl", {"pkg/__init__.py": "old"})])
+        (self.directory / "runtime").rename(self.directory / "runtime.old")
+        requested = len(self.index.requested)
+        download_runtime(self.directory, self.log, self.index, KEY)
+        self.assertEqual(len(self.index.requested), requested)
+        self.assertTrue(runtime_installed(self.directory, KEY))
+        self.assertFalse((self.directory / "runtime.old").exists())
+
+    def test_oversized_download_aborts_before_reading_entire_response(self):
+        from infrastructure.downloads import fetch_verified
+        response = BytesIO(b"abcdefghijk")
+        response.read = Mock(wraps=response.read)
+        with self.assertRaisesRegex(RuntimeError, "supera el tamaño esperado"):
+            fetch_verified("oversize.whl", "https://example.invalid/a", 2, "0" * 64,
+                           self.directory, self.log, lambda *a, **k: response, 3)
+        response.read.assert_called_once_with(3)
+        self.assertFalse((self.directory / "oversize.whl.part").exists())
+        self.assertFalse((self.directory / "oversize.whl").exists())
+
     def test_zip_slip_members_are_rejected(self):
         for member in ("../evil.py", "/abs.py", "a/../../evil.py", "C:\\evil.py"):
             with self.subTest(member=member):

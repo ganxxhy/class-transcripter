@@ -62,9 +62,24 @@ class VulkanModelDownloadTests(unittest.TestCase):
 
     def test_custom_model_name_skips_the_default_model(self):
         opener = opener_for(lambda: BytesIO(DATA))
-        self.download(opener, {"modelo_whisper": "small"})
+        self.download(opener, {"modelo_whisper": "custom"})
         opener.assert_not_called()
-        self.assertIn("ggml-small.bin", self.log.call_args.args[0])
+        self.assertIn("ggml-custom.bin", self.log.call_args.args[0])
+
+    def test_selected_model_downloads_only_matching_whisper_and_vad(self):
+        small = ("ggml-small.bin", "https://example.invalid/s", len(DATA), sha256(DATA).hexdigest())
+        vad = (vulkan_models.VAD, "https://example.invalid/v", len(DATA), sha256(DATA).hexdigest())
+        with patch.object(vulkan_models, "VULKAN_MODELS", (self.entry, small, vad)):
+            self.assertEqual(vulkan_models.download_size(self.directory, "small"), len(DATA)*2)
+            self.download(opener_for(lambda: BytesIO(DATA)), {"modelo_whisper": "small"})
+            self.assertEqual({p.name for p in self.directory.iterdir()}, {small[0], vad[0]})
+            self.assertEqual(vulkan_models.download_size(self.directory, "small"), 0)
+
+    def test_wrong_size_is_repaired(self):
+        target = self.directory / self.entry[0]
+        target.write_bytes(b"incomplete")
+        self.download(opener_for(lambda: BytesIO(DATA)))
+        self.assertEqual(target.read_bytes(), DATA)
 
 
 if __name__ == "__main__":

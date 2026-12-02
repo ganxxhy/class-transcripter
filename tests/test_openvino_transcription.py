@@ -149,8 +149,20 @@ class OpenVinoSelectionTests(unittest.TestCase):
         self.backend.cargar()
         self.assertIs(self.backend.active, self.backend.openvino)
 
+    def test_preparation_follows_fallback_and_loaded_backend(self):
+        self.cuda.return_value = True
+        cuda = self.make_legacy.return_value
+        cuda.preparation = {"phase": "error", "text": "CUDA failed", "percent": None}
+        cuda.cargar.side_effect = RuntimeError("CUDA probe failed")
+        self.backend.openvino.descripcion = "OpenVINO GPU"
+        def load_openvino():
+            self.assertEqual(self.backend.preparation, {"phase": "loading", "text": "OpenVINO", "percent": None})
+        self.backend.openvino.cargar.side_effect = load_openvino
+        self.backend.cargar()
+        self.assertEqual(self.backend.preparation, {"phase": "ready", "text": "OpenVINO GPU", "percent": None})
+
     def test_auto_without_optional_engines_uses_faster_whisper(self):
-        self.backend.openvino.installed.return_value = False
+        self.backend.openvino.ready.return_value = False
         self.backend.vulkan.installed.return_value = False
         self.backend.cargar()
         self.make_legacy.assert_called_once_with({"dispositivo": "auto"}, self.log)

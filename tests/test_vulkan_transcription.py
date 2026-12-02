@@ -11,7 +11,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agente"))
 
 from infrastructure.transcription import LocalTranscriber
-from infrastructure.vulkan_whisper import VulkanWhisper, read_segments
+from infrastructure.vulkan_whisper import VulkanWhisper, read_segments, resolve_worker
 
 
 class VulkanSelectionTests(unittest.TestCase):
@@ -23,7 +23,7 @@ class VulkanSelectionTests(unittest.TestCase):
         self.backend = LocalTranscriber({}, directory, self.log)
         self.backend.vulkan = Mock()
         self.backend.openvino = Mock()
-        self.backend.openvino.installed.return_value = False
+        self.backend.openvino.ready.return_value = False
         self.legacy = self.make_legacy.return_value
         self.audio = np.zeros(16000, dtype=np.float32)
 
@@ -41,7 +41,7 @@ class VulkanSelectionTests(unittest.TestCase):
         self.assertIs(self.backend.modelo, self.legacy)
 
     def test_cuda_has_priority(self):
-        self.backend.openvino.installed.return_value = True
+        self.backend.openvino.ready.return_value = True
         self.cuda.return_value = True
         self.backend.cargar()
         self.make_legacy.assert_called_once_with({"dispositivo": "cuda"}, self.log)
@@ -158,6 +158,36 @@ class PrefetchTests(unittest.TestCase):
 
 
 class VulkanProtocolTests(unittest.TestCase):
+    def setUp(self):
+        # Tiny fixture files stand in for the pinned model sizes in protocol tests.
+        self.enterContext(patch("infrastructure.vulkan_models.VULKAN_MODELS", (
+            ("ggml-large-v3-turbo.bin", "", 1, ""), ("ggml-silero-v6.2.0.bin", "", 1, ""))))
+
+    def test_bundled_worker_and_models_have_independent_directories(self):
+        with TemporaryDirectory() as root:
+            base = Path(root)
+            data = base / "data"
+            data.mkdir()
+            install = base / "install"
+            bundled = install / "vulkan" / "studio-whisper-vulkan.exe"
+            bundled.parent.mkdir(parents=True)
+            bundled.touch()
+            self.assertEqual(resolve_worker(data, frozen=True, executable=install / "Estudio.exe", platform="win32"), bundled.resolve())
+            self.assertEqual(resolve_worker(data, frozen=False, platform="win32"), data.resolve() / bundled.name)
+            with patch("infrastructure.vulkan_whisper.resolve_worker", return_value=bundled.resolve()):
+                adapter = VulkanWhisper(data, {}, Mock())
+                adapter.model.write_bytes(b"m")
+                adapter.vad_model.write_bytes(b"v")
+                self.assertEqual(adapter.model_resources(), (True, True))
+                with patch("infrastructure.vulkan_whisper.subprocess.run", return_value=Mock(returncode=0, stdout=b"GPU Radeon\n")):
+                    self.assertEqual(adapter.hardware_probe(), ("Radeon", ""))
+                with patch("infrastructure.vulkan_whisper.subprocess.run", return_value=Mock(returncode=1, stdout=b"ERROR no gpu\n")):
+                    self.assertTrue(adapter.hardware_probe()[1])
+                with patch("infrastructure.vulkan_whisper.subprocess.run", side_effect=OSError("missing loader")):
+                    self.assertTrue(adapter.hardware_probe()[1])
+                adapter.model.write_bytes(b"")
+                self.assertEqual(adapter.model_resources(), (False, True))
+
     def test_close_tolerates_broken_pipe(self):
         worker = VulkanWhisper(Path("."), {}, Mock())
         process = worker.process = Mock()
@@ -171,7 +201,7 @@ class VulkanProtocolTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             adapter = VulkanWhisper(directory, {}, Mock())
             adapter.worker.touch()
-            adapter.model.touch()
+            adapter.model.write_bytes(b"m")
             with patch("infrastructure.vulkan_whisper.subprocess.Popen") as launch:
                 with self.assertRaisesRegex(RuntimeError, "detección de voz"):
                     adapter.cargar()
@@ -183,7 +213,7 @@ class VulkanProtocolTests(unittest.TestCase):
             directory.mkdir()
             adapter = VulkanWhisper(directory, {}, Mock())
             for path in (adapter.worker, adapter.model, adapter.vad_model):
-                path.touch()
+                path.write_bytes(b"x")
             written = BytesIO()
             process = Mock()
             process.stdin.write.side_effect = written.write
@@ -203,7 +233,7 @@ class VulkanProtocolTests(unittest.TestCase):
             adapter.worker.touch()
             with self.assertRaisesRegex(RuntimeError, "--descargar-modelo-vulkan"):
                 adapter.cargar()
-            adapter.model.touch()
+            adapter.model.write_bytes(b"m")
             with self.assertRaisesRegex(RuntimeError, "--descargar-modelo-vulkan"):
                 adapter.cargar()
 

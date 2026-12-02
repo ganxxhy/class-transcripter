@@ -1,7 +1,6 @@
 """--comprobar: loads, inside the frozen app, everything it needs at run time.
 
-recortar.sh removes libraries from the bundle and ldd cannot see the ones loaded with dlopen, so the CI
-runs this in the real AppImage. Exits with 1 if anything fails to load.
+CI runs this in the real AppImage, including Qt imports. Exits with 1 if anything fails to load.
 """
 import sys
 
@@ -33,16 +32,12 @@ def main():
         import onnxruntime
         onnxruntime.get_available_providers()
 
-    probar("tkinter", importar("tkinter", "tkinter.ttk"))
-    probar("imagen (Pillow, ImageTk)", importar("PIL.Image", "PIL.ImageTk"))
+    probar("Qt Quick", importar("PySide6.QtCore", "PySide6.QtGui", "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtQuickControls2", "PySide6.QtNetwork", "PySide6.QtSvg", "PySide6.QtWidgets", "PySide6.QtPrintSupport"))
+    probar("imagen (Pillow)", importar("PIL.Image"))
     probar("audio (PortAudio)", audio)
     probar("transcripción (ctranslate2, onnxruntime)", transcripcion)
     probar("faster-whisper y av", importar("faster_whisper", "av"))
     probar("resumen (anthropic)", importar("anthropic"))
-    probar("icono de bandeja (pystray)", importar("pystray"))
-    if sys.platform.startswith("linux"):
-        import ventana_web
-        probar("ventanas web (WebKitGTK)", lambda: (ventana_web.importar_webview(), __import__("webview.platforms.gtk")))
     sys.exit(1 if fallos else 0)
 
 
@@ -61,3 +56,29 @@ def openvino():
     Path(RUTA_DATOS).mkdir(parents=True, exist_ok=True)
     (Path(RUTA_DATOS) / "comprobar-openvino.txt").write_text(message + "\n", encoding="utf-8")
     sys.exit(code)
+
+
+def whisper_smoke():
+    """Download a real small public model and execute CPU inference in the frozen app."""
+    import os
+    from pathlib import Path
+    from infrastructure.whisper import Transcriptor
+    root = Path(os.environ["AGENTE_CLASES_DATOS"])
+    root.mkdir(parents=True, exist_ok=True)
+    log_path = root / "whisper-smoke.log"
+    marker = root / "whisper-smoke.ok"
+    marker.unlink(missing_ok=True)
+    with log_path.open("w", encoding="utf-8") as file:
+        def log(message):
+            file.write(str(message) + "\n")
+            file.flush()
+        try:
+            backend = Transcriptor({"dispositivo": "cpu", "modelo_whisper": "tiny"}, log)
+            backend.cargar()
+            if backend.device != "cpu" or backend.nombre_modelo != "tiny":
+                raise RuntimeError("Unexpected Whisper backend")
+        except Exception as error:
+            log(f"FALLA Whisper: {type(error).__name__}: {error}")
+            return 1
+    marker.write_text("ok", encoding="utf-8")
+    return 0

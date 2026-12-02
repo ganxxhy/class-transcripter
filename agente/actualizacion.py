@@ -17,7 +17,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import threading
 import urllib.request
 
@@ -229,22 +228,18 @@ def check_installer_start(process):
         raise RuntimeError(f"El instalador terminó con código {code}.")
 
 
-class Api:
+class UpdateJob:
     def __init__(self, info, modo):
         self._info = info
         self._modo = modo  # "aviso" | "novedades"
-        self._ventana = None  # privada: pywebview recorre los atributos públicos
+        self.relaunch_path = None
         self._estado = {"estado": "parado", "hecho": 0, "total": info.get("tamano", 0), "error": ""}
 
     def datos(self):
         return {"modo": self._modo, "actual": VERSION, **self._info}
 
-    def ahora_no(self):
-        self._cerrar()
-
     def saltar(self):
         _ajuste("version_saltada", self._info["version"])
-        self._cerrar()
 
     def abrir_web(self):
         import webbrowser
@@ -252,7 +247,7 @@ class Api:
             webbrowser.open(self._info["url"])
 
     def actualizar(self):
-        if self._estado["estado"] == "descargando":
+        if self._estado["estado"] in ("descargando", "instalando", "listo"):
             return self._estado
         self._estado.update(estado="descargando", hecho=0, error="")
         threading.Thread(target=self._descargar_e_instalar, daemon=True).start()
@@ -264,89 +259,53 @@ class Api:
     def _descargar_e_instalar(self):
         e = self._estado
         try:
-            url = self._info.get("instalador")
-            if not url:
+            if not self._info.get("instalador"):
                 raise RuntimeError("Esta versión no tiene instalador.")
-            if ES_LINUX:
-                return self._actualizar_appimage(url)
-            update_directory = tempfile.mkdtemp(prefix="Estudio-update-")
-            destino = os.path.join(update_directory, f"Estudio-{self._info['version']}-instalador.exe")
-            req = urllib.request.Request(url, headers={"User-Agent": "AgenteClases"})
-            with urllib.request.urlopen(req, timeout=60) as r, open(destino + ".part", "wb") as f:
-                e["total"] = int(r.headers.get("Content-Length") or e["total"] or 0)
-                while True:
-                    bloque = r.read(256 * 1024)
-                    if not bloque:
-                        break
-                    f.write(bloque)
-                    e["hecho"] += len(bloque)
-            _verificar_descarga(destino + ".part", self._info)
-            os.replace(destino + ".part", destino)
+            if not self._info.get("sha256"):
+                raise RuntimeError("La versión no tiene un checksum verificable. Consulta GitHub.")
+            if ES_LINUX and not os.environ.get("APPIMAGE"):
+                raise RuntimeError("Estás ejecutando Estudio desde el código: actualiza con git pull.")
+            def progress(done, total):
+                e.update(hecho=done, total=total)
+            from desktop_qt.update_cache import stage
+            path = stage(config.RUTA_DATOS, self._info, _verificar_descarga, progress)
             e["estado"] = "instalando"
-            log_path = os.path.join(update_directory, "install.log")
-            try:
-                process = launch_windows_installer(destino, log_path)
+            if ES_LINUX:
+                self._actualizar_appimage(path)
+            else:
+                log_path = str(path.parent / "install.log")
+                process = launch_windows_installer(str(path), log_path)
                 check_installer_start(process)
-            except Exception as error:
-                raise RuntimeError(
-                    f"{error}. Ejecuta manualmente: {destino}. Registro: {log_path}"
-                ) from error
-            threading.Timer(1.0, self._cerrar).start()
+            e["estado"] = "listo"
         except Exception as ex:
             e["estado"] = "error"
             e["error"] = str(ex)[:1500]
 
-    def _actualizar_appimage(self, url):
-        """Linux: download next to the current AppImage, make it executable, swap it in and relaunch."""
-        e = self._estado
-        actual = os.environ.get("APPIMAGE")
-        if not actual:
-            self.abrir_web()  # running from source: there is nothing to replace
-            raise RuntimeError("Estás ejecutando Estudio desde el código: actualiza con git pull.")
+    def _actualizar_appimage(self, staged):
+        """Copy the verified payload next to the running AppImage, then replace atomically."""
+        import shutil
+        actual = os.environ["APPIMAGE"]
         parte = actual + ".part"
-        req = urllib.request.Request(url, headers={"User-Agent": "AgenteClases"})
         try:
-            with urllib.request.urlopen(req, timeout=60) as r, open(parte, "wb") as f:
-                e["total"] = int(r.headers.get("Content-Length") or e["total"] or 0)
-                while True:
-                    bloque = r.read(256 * 1024)
-                    if not bloque:
-                        break
-                    f.write(bloque)
-                    e["hecho"] += len(bloque)
+            shutil.copyfile(staged, parte)
             _verificar_descarga(parte, self._info)
             os.chmod(parte, 0o755)
-            e["estado"] = "instalando"
-            os.replace(parte, actual)  # the running copy keeps its own inode, so this is safe
+            os.replace(parte, actual)
         except PermissionError:
             raise RuntimeError("No puedo escribir en la carpeta del AppImage. Descarga la versión nueva a mano.")
         finally:
             if os.path.exists(parte):
                 os.remove(parte)
-        subprocess.Popen([actual], start_new_session=True)
-        threading.Timer(1.0, self._cerrar).start()
-
-    def cerrar(self):
-        self._cerrar()
-
-    def _cerrar(self):
-        if self._ventana:
-            self._ventana.destroy()
+        self.relaunch_path = actual
 
 
 def _ventana(info, modo):
-    import ventana_web
-    webview = ventana_web.importar_webview()
-    api = Api(info, modo)
-    with open(os.path.join(AQUI, "asistente", "actualizacion.html"), encoding="utf-8") as f:
-        html = f.read()
-    api._ventana = webview.create_window("Estudio", html=html, js_api=api, width=640, height=600,
-                                         min_size=(520, 480), background_color="#CFE6FF")
-    return ventana_web.iniciar(webview, avisar=False)
+    from desktop_qt.update_dialog import show_update
+    return show_update(info, modo)
 
 
 def _abrir_en_el_navegador(info):
-    """Without a window (no WebKitGTK) the notice falls back to the release page in the browser."""
+    """Without a graphical session the notice falls back to the release page in the browser."""
     import webbrowser
     if info.get("url", "").startswith("https://"):
         webbrowser.open(info["url"])
@@ -354,14 +313,18 @@ def _abrir_en_el_navegador(info):
 
 def comprobar_y_avisar(forzar=False):
     """--buscar-actualizacion: abre la ventana solo si hay algo nuevo que no se haya saltado."""
-    info = buscar()
+    if VERSION.endswith("-dev") or VERSION.startswith("0.0."):
+        return False
+    info = buscar(forzar=forzar)
     revisar_panel(info)
     if not info or not info.get("instalador") or not es_mas_nueva(info["version"]):
-        return
+        return False
     if not forzar and _ajuste("version_saltada") == info["version"]:
-        return
+        return False
     if not _ventana(info, "aviso"):
         _abrir_en_el_navegador(info)
+        return False
+    return True
 
 
 def novedades_si_toca():

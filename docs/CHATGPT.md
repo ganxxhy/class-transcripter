@@ -7,8 +7,8 @@ Estudio implements the [official open-source ChatGPT plan usage flow](https://de
 - `infrastructure/chatgpt.py`: registration, OAuth state/nonce/PKCE, signature and identity verification (PyJWT), protected local credential store, refresh and revocation, per-account model catalog and Responses SSE transport. The loopback server binds to `127.0.0.1`, uses a free port, and closes after success or a three-minute timeout.
 - `infrastructure/providers.py`: `ChatGPTProvider` uses the existing summary prompt and schema, validates the completed response and retries invalid JSON once. It does not use or fall back to `OPENAI_API_KEY`.
 - `nucleo/config.py`: the `chatgpt` provider is separate from `openai`. The model, account ID and summary-mode selection are persisted in the existing configuration; no OAuth secrets are stored there.
-- `asistente/asistente.py` / `asistente.html`: connection, account switching, model picker, revocation and manual resume after reaching plan limits. The webview never receives access, ID or refresh tokens.
-- `asistente/class_viewer.py`: a pywebview host for the original `hub/mis-clases.html`. The same web interface runs in local mode, using the existing class service and SQLite task state. It supports the calendar, subject pages, notes, searchable transcripts, task completion, statistics and local summary generation. The Claude artifact keeps its original cloud mode. Remote/multi-device synchronization and a ChatGPT-hosted panel are not included.
+- `desktop_qt/controller.py` and `desktop_qt/Main.qml`: native provider settings, connection, account switching, model picker, revocation and manual resume. OAuth tokens remain outside QML.
+- `desktop_qt/`: native class library, calendar, notes, searchable transcripts, task completion, statistics and local summary generation. The Claude artifact and MCP remain available; the local web host is retired.
 
 ## Credentials and limits
 
@@ -16,7 +16,7 @@ The registration file is outside the source tree and class directory: `%LOCALAPP
 
 Class transcript content is sent to OpenAI when a ChatGPT summary is requested; only submit recordings you are authorized to share.
 
-Inference calls `https://api.openai.com/v1/responses` with `store: false`, `stream: true`, and context supplied in each request; it requires `response.completed`. The integration uses no separate API billing route. ChatGPT's plan/credit settings determine actual usage; the user can disable additional credits in [ChatGPT usage settings](https://chatgpt.com/settings/usage). A shared advisory inference lock serializes requests across local processes. On Windows, lock contention can fail after the operating system retry interval; retry the summary later. Sign-out waits for active inference or fails on lock contention. Rate-limit errors pause further inference until the user explicitly resumes. Existing pending/error summaries are retried when saving the summary settings or restarting Estudio. An interrupted or unsuccessful response never replaces the class transcription.
+Inference calls `https://api.openai.com/v1/responses` with `store: false`, `stream: true`, and context supplied in each request; it requires `response.completed`. The integration uses no separate API billing route. ChatGPT's plan/credit settings determine actual usage; the user can disable additional credits in [ChatGPT usage settings](https://chatgpt.com/settings/usage). A shared advisory inference lock serializes requests across local processes. On Windows, lock contention can fail after the operating system retry interval; retry the summary later. Sign-out waits for active inference or fails on lock contention. Rate-limit errors pause further inference until the user explicitly resumes. Pending or failed summaries are never submitted automatically just by restarting Estudio or saving provider settings. Automatic summaries are opt-in and apply to newly completed recordings. An interrupted or unsuccessful response never replaces the class transcription.
 
 ## Tests
 
@@ -35,7 +35,7 @@ The new offline tests use a real loopback HTTP callback with mocked authorizatio
 
 - [ ] Start `python agente/app.py --asistente` and choose ChatGPT at the summary step.
 - [ ] Complete authorization in the system browser; check the account and model catalog in Estudio. Denied consent must not permit inference.
-- [ ] Choose a model, save, record a short permitted test class and stop recording. Verify `estado_resumen=listo`, the actual model and the complete notes in the local viewer.
+- [ ] Choose a model, save, record a short permitted test class and stop recording. Generate a summary manually or opt in to automatic summaries. Verify `estado_resumen=listo`, the actual model and the complete notes in the local viewer.
 - [ ] Close/reopen Estudio and verify the account persists. Test refresh with an expired access token and a valid refresh token.
 - [ ] Switch accounts/models; confirm the previous account's token is not used. Disconnect and verify that no new summaries are submitted.
 - [ ] Verify a rate-limit error pauses jobs; use the usage settings and manual resume when available.

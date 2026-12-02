@@ -9,11 +9,11 @@ DEVICE_CHOICES = (
 )
 
 DEVICE_HELP = {
-    "auto": "Usa la GPU NVIDIA si hay; si no, la GPU Intel con OpenVINO si está instalado; y si no, la CPU.",
+    "auto": "Usa CUDA si la GPU y sus bibliotecas están disponibles; después OpenVINO si está preparado; si no, la CPU.",
     "cpu": "Usa solo el procesador.",
     "cuda": "Usa la GPU NVIDIA; si falla, vuelve a la CPU.",
     "openvino": "Usa la GPU Intel con OpenVINO (opcional); si falla, vuelve a la CPU.",
-    "vulkan": "Usa una GPU Intel o AMD con Vulkan (opcional, hay que compilar el motor); si falla, vuelve a la CPU.",
+    "vulkan": "Usa una GPU Intel o AMD con Vulkan (opcional, requiere modelos GGML y controlador compatible); si falla, vuelve a la CPU.",
 }
 
 

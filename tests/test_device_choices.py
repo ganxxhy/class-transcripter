@@ -28,8 +28,22 @@ class DeviceChoicesTests(unittest.TestCase):
         self.assertEqual(device_value("hand-edited", "hand-edited"), "hand-edited")
 
     def test_dialog_saves_the_dispositivo_key(self):
-        source = (Path(__file__).resolve().parents[1] / "agente" / "app.py").read_text(encoding="utf-8")
-        self.assertIn('aj["dispositivo"] = dispositivo', source)
+        from threading import RLock
+        from unittest.mock import Mock, patch
+        from types import SimpleNamespace
+        from recording_service import RecordingService
+        service = RecordingService.__new__(RecordingService)
+        service._lock = RLock()
+        service._maintenance = service._closing = False
+        service.motor = SimpleNamespace(activo=False, transcribiendo=lambda: False)
+        cfg = {"ajustes": {"modelo_whisper": "auto", "dispositivo": "cpu", "unrelated": True}}
+        with patch("recording_service.cargar", return_value=cfg), patch("recording_service.guardar") as save:
+            self.assertTrue(service.save_settings("auto", "openvino", False)["restart"])
+            save.assert_called_once_with(cfg)
+        self.assertEqual(cfg["ajustes"]["dispositivo"], "openvino")
+        self.assertTrue(cfg["ajustes"]["unrelated"])
+        with self.assertRaises(ValueError):
+            service.save_settings("auto", "invalid", False)
 
 
 if __name__ == "__main__":

@@ -54,6 +54,8 @@ std::string select_device() {
     if (vkEnumeratePhysicalDevices(instance, &count, nullptr) == VK_SUCCESS && count) {
         std::vector<VkPhysicalDevice> devices(count);
         if (vkEnumeratePhysicalDevices(instance, &count, devices.data()) == VK_SUCCESS) {
+            int selected = -1;
+            bool selected_discrete = false;
             for (uint32_t index = 0; index < count; ++index) {
                 VkPhysicalDeviceProperties properties{};
                 vkGetPhysicalDeviceProperties(devices[index], &properties);
@@ -63,16 +65,22 @@ std::string select_device() {
                     (properties.vendorID != 0x8086 && properties.vendorID != 0x1002)) {
                     continue;
                 }
-                const auto selection = std::to_string(index);
+                const bool discrete = properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;
+                if (selected < 0 || (discrete && !selected_discrete)) {
+                    selected = static_cast<int>(index);
+                    selected_discrete = discrete;
+                    name = properties.deviceName;
+                }
+            }
+            if (selected >= 0) {
+                const auto selection = std::to_string(selected);
 #ifdef _WIN32
                 if (_putenv_s("GGML_VK_VISIBLE_DEVICES", selection.c_str()) != 0) {
 #else
                 if (setenv("GGML_VK_VISIBLE_DEVICES", selection.c_str(), 1) != 0) {
 #endif
-                    break;
+                    name.clear();
                 }
-                name = properties.deviceName;
-                break;
             }
         }
     }
@@ -81,7 +89,12 @@ std::string select_device() {
 }
 }
 
-int main() {
+int main(int argc, char **argv) {
+    // Allows CI to verify that the shipped binary starts without a physical GPU.
+    if (argc == 2 && std::strcmp(argv[1], "--version") == 0) {
+        std::cout << "studio-whisper-vulkan protocol 2" << std::endl;
+        return 0;
+    }
 #ifdef _WIN32
     _setmode(_fileno(stdin), _O_BINARY);
     _setmode(_fileno(stdout), _O_BINARY);
@@ -90,6 +103,10 @@ int main() {
     const auto device = select_device();
     if (device.empty()) {
         return fail("No compatible Intel or AMD Vulkan GPU found");
+    }
+    if (argc == 2 && std::strcmp(argv[1], "--probe") == 0) {
+        std::cout << "GPU " << device << std::endl;
+        return 0;
     }
 
     std::string model_path, vad_path, language;

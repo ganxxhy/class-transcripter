@@ -20,9 +20,11 @@ def fetch_verified(name, url, size, digest, directory, log, opener=urllib.reques
                 block = response.read(chunk_size)
                 if not block:
                     break
+                received += len(block)
+                if received > size:
+                    raise RuntimeError(f"Descarga corrupta: {name} (supera el tamaño esperado)")
                 out.write(block)
                 sha.update(block)
-                received += len(block)
                 while size and received * 100 // size >= next_report <= 100:
                     log(f"Descargando {name}: {next_report} %")
                     next_report += 10

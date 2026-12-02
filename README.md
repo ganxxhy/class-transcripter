@@ -12,36 +12,41 @@ Ve a [Releases](../../releases), descarga `Estudio-…-instalador.exe` y ábrelo
 
 Descarga `Estudio-…-x86_64.AppImage`, hazlo ejecutable (`chmod +x Estudio-*.AppImage`) y ábrelo. Hace falta una distribución de 64 bits con PipeWire o PulseAudio (la de casi cualquier escritorio actual); la app usa PipeWire, luego PulseAudio y solo al final ALSA directo.
 
-- Al acabar el asistente crea su lanzador en el menú y arranca con tu sesión. Si mueves el AppImage, se corrige solo al abrirlo.
-- Hace falta WebKitGTK (casi todos los escritorios ya lo tienen). Si falta, Estudio te dice qué instalar: `gir1.2-webkit2-4.1` (Debian/Ubuntu), `webkit2gtk4.1` (Fedora), `webkit2gtk-4.1` y `gobject-introspection-runtime` (Arch).
+- Al abrir Estudio por primera vez crea su lanzador en el menú. El inicio con la sesión se controla en Ajustes. Si mueves el AppImage, se corrige solo al abrirlo.
+- Estudio utiliza Qt Quick de forma nativa, sin Tkinter, WebKitGTK ni WebView2. En Linux necesitas las bibliotecas habituales del escritorio (X11 o Wayland).
 - En GNOME hace falta la extensión AppIndicator para ver el icono junto al reloj; si no, la ventana se minimiza.
-- Si no tienes la app de escritorio de Claude (en Linux no hay una versión oficial confirmada), puedes hacer los resúmenes con tu cuenta de ChatGPT o con una clave de API (paso «Resúmenes» del asistente). El panel «Mis clases» se conecta con las versiones de la comunidad que usen `~/.config/Claude`.
+- Si no tienes la app de escritorio de Claude (en Linux no hay una versión oficial confirmada), puedes hacer los resúmenes con tu cuenta de ChatGPT o con una clave de API (Ajustes → Resúmenes e inteligencia artificial). El panel «Mis clases» se conecta con las versiones de la comunidad que usen `~/.config/Claude`.
 
-La primera vez que abras la app, un asistente te ayuda a:
+La primera vez que abras la app, un asistente nativo Qt Quick/QML, con el diseño Jornada y un calendario semanal editable, previo a la ventana principal te permite configurar tu perfil, asignaturas y horario (a mano o mediante JSON), micrófono, grabación, modelo y aceleración, proveedor de IA, apariencia, inicio con el sistema, cierre, notificaciones y actualizaciones. Puedes omitir pasos, retomar el asistente y cambiar todos los ajustes después. El cielo del asistente recorre una mañana, una tarde y una noche ilustrativas a medida que avanzas; las preferencias explícitas de tema y acento prevalecen y la aplicación principal utiliza la posición solar real.
 
-1. Poner tu nombre y aceptar el aviso de permiso para grabar.
-2. Añadir tus asignaturas y tu horario (a mano o leyendo una captura con Claude).
-3. Elegir el micrófono y probarlo.
-4. Decidir cómo hacer los resúmenes: con tu cuenta de Claude Pro o Max, con tu cuenta de ChatGPT Plus o Pro (si es compatible con el uso del plan), con una clave de API o con un modelo compatible con OpenAI (Ollama, LM Studio, Cloudflare…).
+En instalaciones nuevas, Estudio arranca con la sesión mostrando la ventana y se minimiza a la bandeja al cerrar (a la barra de tareas si no hay bandeja). El tema y el acento siguen el cielo. La escucha automática está desactivada y requiere horario y permiso; los resúmenes automáticos están desactivados y requieren activación explícita y un proveedor configurado. Las preferencias existentes se conservan al actualizar.
 
-Después Estudio se queda junto al reloj y graba solo según tu horario.
+Las actualizaciones oficiales se comprueban al iniciar y cada seis horas. La descarga automática, activada por defecto, prepara un archivo verificado mediante SHA-256 sin instalarlo. Puedes desactivar la comprobación, la descarga o las notificaciones por separado; instalar requiere confirmación y que no haya tareas en curso. Las compilaciones de desarrollo y CI no se actualizan automáticamente.
+
+Puedes minimizar Estudio a la bandeja, si tu escritorio la ofrece, y activar la escucha según tu horario después de confirmar el permiso para grabar. El inicio de sesión y la escucha automática son preferencias independientes.
 
 ## Cómo funciona
 
 - **Transcripción en local:** el audio nunca sale de tu ordenador.
 - **Resúmenes con tu cuenta de Claude:** publicas tu propio panel "Mis clases" en Claude ([instrucciones](hub/PUBLICAR.md)) y los resúmenes se hacen con tu suscripción. Ves tus clases desde el móvil o cualquier ordenador.
-- **Resúmenes con tu cuenta de ChatGPT:** conecta tu cuenta en el asistente y elige un modelo. El texto se procesa con tu plan de ChatGPT al terminar la clase; los apuntes se guardan en Estudio y se consultan en el visor local «Mis clases». No requiere una clave API.
-- **Resúmenes con clave de API (opcional):** si pones una clave de Claude o Gemini, o configuras un modelo compatible con OpenAI, el resumen se hace solo en tu ordenador al acabar la clase.
+- **Resúmenes con tu cuenta de ChatGPT:** conecta tu cuenta en Ajustes y elige un modelo. El texto se procesa con tu plan de ChatGPT al terminar la clase; los apuntes se guardan en Estudio y se consultan en el visor local «Mis clases». No requiere una clave API.
+- **Resúmenes con clave de API (opcional):** si pones una clave de Claude o Gemini, o configuras un modelo compatible con OpenAI, puedes solicitar el resumen desde Estudio; solo se solicita automáticamente si activas esa preferencia.
 - **Privacidad:** el audio y la transcripción se quedan siempre en tu ordenador. Con un servicio externo (Claude, Gemini, OpenAI, Cloudflare…) el texto de la transcripción sí se envía a ese servicio para resumirlo; con un modelo local (Ollama, LM Studio…) no sale nada. Enviar el contenido de las clases a un tercero también puede estar sujeto a las normas de tu universidad.
 - Tus datos se guardan en `Documentos\AgenteClases` (Windows) o en `~/.local/share/estudio`, con la configuración en `~/.config/estudio` (Linux).
 
 Los modelos públicos de Whisper y OpenVINO se descargan sin utilizar los tokens de Hugging Face del usuario. No hace falta iniciar sesión ni modificar las credenciales de otros proyectos. Si utilizas un modelo privado de faster-whisper, descárgalo por separado y configura la ruta local en `modelo_whisper`.
 
+## Preparación del modelo y aceleración NVIDIA
+
+El modelo Whisper se prepara al abrir Estudio, no durante la instalación. En Grabaciones puedes seguir la descarga por archivo y reintentar si falla. Los archivos públicos se descargan sin credenciales de Hugging Face; Estudio utiliza una caché propia por perfil y comprueba los archivos siguiendo sus enlaces simbólicos. Puedes importar modelos compatibles desde otras cachés desde Ajustes, sin modificar su origen. No borra la caché compartida ni modifica modelos privados. El comando `python agente/app.py --descargar-modelo` permite preparar el modelo desde terminal y devuelve un código de error si no se puede cargar; registra el resultado en `datos/model-download.log`.
+
+En Ajustes → Aceleración, Estudio detecta una GPU NVIDIA y avisa cuando faltan bibliotecas CUDA 12/cuDNN 9. En Windows y Linux x86-64 puedes instalar el runtime opcional desde la aplicación (unos 1,4 GB de descarga, varios GB de espacio). Utiliza paquetes oficiales de NVIDIA de PyPI con versiones y SHA-256 fijados, instalados únicamente en `datos/cuda`. No modifica el controlador de vídeo, el Python del sistema ni otros proyectos. Requiere un controlador NVIDIA compatible; reinicia Estudio después y verifica el dispositivo en el registro. Las bibliotecas pueden estar disponibles sin que la GPU sea utilizable, por lo que la prueba de inferencia real sigue siendo necesaria. Si CUDA falla, Estudio puede usar CPU.
+
 ## Optional Intel and AMD GPU transcription
 
-Estudio can use `whisper.cpp` with Vulkan on Windows and Linux. The worker looks for an integrated or discrete Intel or AMD GPU with a Vulkan 1.2 or newer driver. Actual support and speed depend on the GPU, driver and available memory. Verified so far only on an Intel integrated GPU (Lunar Lake, Mesa driver, Linux); AMD and Windows have not been tested on real hardware, so treat them as experimental and report results. The standard installer and AppImage use the existing `faster-whisper` CPU and NVIDIA CUDA runtime. Vulkan requires the separately built worker, a GGML transcription model and a small voice activity model.
+Estudio can use `whisper.cpp` with Vulkan on Windows and Linux. The worker looks for an integrated or discrete Intel or AMD GPU with a Vulkan 1.2 or newer driver, preferring a discrete GPU when both types are present. Actual support and speed depend on the GPU, driver and available memory. Verified so far only on an Intel integrated GPU (Lunar Lake, Mesa driver, Linux); AMD and Windows have not been tested on real hardware, so treat them as experimental and report results. The standard installer and AppImage include the optional Vulkan worker alongside the existing `faster-whisper` CPU and NVIDIA CUDA backend. In Ajustes → Aceleración, prepare the optional Vulkan models (about 0.49–3.10 GB depending on the selected model), select Vulkan under Dispositivo, save and restart. GPU vendor detection does not guarantee Vulkan compatibility; the actual model load and inference verify it. Users running from source can build the worker manually as described below.
 
-1. Install a Vulkan driver for your GPU. To build the worker, install CMake, a C++ toolchain and the Vulkan headers and shader compiler (`glslc`). On Windows, use a Visual Studio C++ toolchain and the Vulkan SDK.
+1. Install a Vulkan driver for your GPU. If you are running from source without a bundled worker, install CMake, a C++ toolchain and the Vulkan headers and shader compiler (`glslc`). On Windows, use a Visual Studio C++ toolchain and the Vulkan SDK.
 2. From the repository root, build the optional worker.
 
    ```sh
@@ -50,7 +55,7 @@ Estudio can use `whisper.cpp` with Vulkan on Windows and Linux. The worker looks
    ```
 
 3. Put `studio-whisper-vulkan` (Linux) or `studio-whisper-vulkan.exe` (Windows, typically under `build/vulkan/Release`) in the `datos/vulkan` subdirectory of Estudio's data root. The default is `~/.local/share/estudio/datos/vulkan` for the AppImage and `Documents\AgenteClases\datos\vulkan` on Windows. When running from source it is `agente/datos/vulkan`. If you set `AGENTE_CLASES_DATOS`, use its `datos/vulkan` subdirectory.
-4. Download the two GGML models into that directory. The simplest way is to let Estudio do it (it verifies size and SHA-256 of what it downloads, and keeps files already present if their size matches): `python agente/app.py --descargar-modelo-vulkan` from source, or run the installed executable with the same argument. The manual alternative is:
+4. Download the two GGML models into that directory. The simplest way is to let Estudio do it (it verifies size and SHA-256 of what it downloads, supports small, medium, large-v3 and large-v3-turbo, and keeps existing readable files of the expected size): `python agente/app.py --descargar-modelo-vulkan` from source, or run the installed executable with the same argument. The manual alternative is:
 
    ```sh
    cd <datos/vulkan directory>
@@ -59,8 +64,8 @@ Estudio can use `whisper.cpp` with Vulkan on Windows and Linux. The worker looks
    sha256sum ggml-*.bin
    ```
 
-   Expected SHA-256: `1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69` (large-v3-turbo) and `2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987` (Silero). The worker itself is not downloaded; build it as in step 2. If you explicitly set `modelo_whisper` to another model, install the matching `ggml-<model>.bin` there by hand. If a file is missing, the log names it and the folder where Estudio looks for it, then falls back to CPU.
-5. Restart Estudio. In the `ajustes` object of `config.json`, `"dispositivo": "auto"` keeps CUDA first, then tries the optional OpenVINO backend (if installed, see below), then uses CPU; Vulkan is used only when selected explicitly because it measured slower than CPU on the tested hardware. Set `"dispositivo": "vulkan"` (or `"openvino"`) to try that engine first with CPU fallback, or use `"cpu"` or `"cuda"` to select an existing backend directly. The same choice is available in Ajustes → «Dispositivo de transcripción»; it applies the next time Estudio starts.
+   Expected SHA-256: `1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69` (large-v3-turbo) and `2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987` (Silero). The packaged worker is included in the installer or AppImage; build it as in step 2 only for source installations. For a custom model outside the supported standard choices, install the matching `ggml-<model>.bin` by hand. If a file is missing, the log names it and the folder where Estudio looks for it, then falls back to CPU.
+5. Restart Estudio. In the `ajustes` object of `config.json`, `"dispositivo": "auto"` tries CUDA only if its device and required libraries are available, then the optional OpenVINO backend if its runtime and model are ready, then CPU; Vulkan is used only when selected explicitly because it measured slower than CPU on the tested hardware. Set `"dispositivo": "vulkan"` (or `"openvino"`) to try that engine first with CPU fallback, or use `"cpu"` or `"cuda"` to select an existing backend directly. The same choice is available in Ajustes → «Dispositivo de transcripción»; it applies the next time Estudio starts.
 
 The transcription log shows the active model and device, any fallback reason, and a real-time speed multiplier per chunk. To compare Vulkan with CPU, transcribe the same sample with `modelo_whisper` set to `large-v3-turbo` for both runs and compare the speed after model startup. A value above `1.0×` means the chunk was processed faster than it was recorded.
 
@@ -68,7 +73,7 @@ Vulkan frees the processor but is not always faster than it. On an Intel Core Ul
 
 ### OpenVINO on Intel GPUs (faster than Vulkan)
 
-On Intel integrated and discrete GPUs, OpenVINO encodes much faster than Vulkan. The installer and AppImage can download the runtime themselves: use `--instalar-openvino` (add `--sin-modelo` to skip the model), which fetches pinned wheels from PyPI (about 65 MB on Linux and 90 MB on Windows), verifies their SHA-256 and extracts them into `datos/openvino/runtime`, followed by the pre-converted `OpenVINO/whisper-large-v3-int8-ov` model (about 1.6 GB, pinned to a fixed revision) into `datos/openvino`. The packaged apps use Python 3.12; when running from source on another Python version, use `pip install openvino-genai` in the same environment and `python agente/app.py --descargar-modelo-openvino` instead. Then use `"dispositivo": "openvino"`, pick it in Ajustes, or leave `"auto"`, which tries OpenVINO before CPU when the package is installed. If the package, the model or a GPU is missing, or OpenVINO fails during a class, Estudio logs why and continues on CPU. After a failure during a class, Estudio stays on CPU until it is restarted. Ajustes detects an Intel GPU and offers an «Activar aceleración Intel» button that downloads the runtime and model (it asks first, shows the download progress as a percentage and never runs at startup). Every model file is checked against pinned SHA-256 sums after the download, and if `modelo_whisper` selects a model that has to be placed by hand the installation says so instead of reporting success; with an NVIDIA GPU no Intel suggestion is shown because CUDA is used first.
+On Intel integrated and discrete GPUs, OpenVINO encodes much faster than Vulkan. The installer and AppImage can download the runtime themselves: use `--instalar-openvino` (add `--sin-modelo` to skip the model), which fetches pinned wheels from PyPI (about 65 MB on Linux and 90 MB on Windows), verifies their SHA-256 and extracts them into `datos/openvino/runtime`, followed by the pre-converted `OpenVINO/whisper-large-v3-int8-ov` model (about 1.6 GB, pinned to a fixed revision) into `datos/openvino`. The packaged apps use Python 3.12; when running from source on another Python version, use `pip install openvino-genai` in the same environment and `python agente/app.py --descargar-modelo-openvino` instead. Then use `"dispositivo": "openvino"`, pick it in Ajustes, or leave `"auto"`, which tries OpenVINO before CPU when its runtime and complete model are available. If the package, the model or a GPU is missing, or OpenVINO fails during a class, Estudio logs why and continues on CPU. After a failure during a class, Estudio stays on CPU until it is restarted. Ajustes detects an Intel GPU and offers an «Activar aceleración Intel» button that downloads the runtime and model (it asks first, shows the download progress as a percentage and never runs at startup). Every model file is checked against pinned SHA-256 sums after the download, and if `modelo_whisper` selects a model that has to be placed by hand the installation says so instead of reporting success; on hybrid systems the NVIDIA and Intel options are shown independently. CUDA retains priority in automatic mode.
 
 On an Intel Core Ultra 7 258V (Lunar Lake, Arc iGPU, Linux) this measured about 12× on clear TV audio and about 19× on faint audio, against about 6.4× for CPU `large-v3-turbo` on the same samples. Differences to be aware of: the model is `large-v3` (int8), not `large-v3-turbo`, because no official `turbo` conversion exists; the text matched whisper.cpp closely, but OpenVINO does not trim silence, so quiet speech after a pause can be missed more often than on the CPU path; the NPU is not used; Windows and AMD are untested.
 
@@ -79,9 +84,9 @@ Esta opción es independiente de `openai`, el proveedor de API. Utiliza el flujo
 1. Abre Estudio y, en el paso «¿Cómo quieres los resúmenes?» (o Ajustes → Configurar proveedor de resúmenes / cuenta de ChatGPT), selecciona «Con mi cuenta de ChatGPT».
 2. Pulsa «Continuar con ChatGPT». Inicia sesión en tu navegador habitual, autoriza Estudio y concede permiso para utilizar tu plan.
 3. Vuelve a Estudio, selecciona un modelo del catálogo de tu cuenta y guarda los ajustes.
-4. Al terminar la siguiente clase, Estudio transcribe el audio con Whisper y genera automáticamente el resumen con ChatGPT. Abre «Mis clases» para consultar los apuntes y la transcripción por asignatura.
+4. Al terminar la siguiente clase, Estudio transcribe el audio con Whisper. Puedes generar el resumen manualmente o utilizar los resúmenes automáticos (desactivados por defecto en instalaciones nuevas; configurables). Abre «Mis clases» para consultar los apuntes y la transcripción por asignatura.
 
-Puedes cambiar de cuenta, volver a autorizarla o desconectarla desde los ajustes. Las grabaciones y los apuntes no se borran al cambiar de proveedor. El visor de ChatGPT es local: no crea conversaciones en tu historial de ChatGPT ni publica un artefacto de Claude. La sincronización móvil del panel de Claude sigue siendo exclusiva de ese panel. El visor local reutiliza la misma interfaz web del panel original. «Asignaturas y horario» abre el calendario semanal; para modificarlo, entra en «Ajustes → Editar asignaturas y horario», sin volver a configurar la cuenta ni el micrófono.
+Puedes cambiar de cuenta, volver a autorizarla o desconectarla desde los ajustes. Las grabaciones y los apuntes no se borran al cambiar de proveedor. El visor de ChatGPT es local: no crea conversaciones en tu historial de ChatGPT ni publica un artefacto de Claude. La sincronización móvil del panel de Claude sigue siendo exclusiva de ese panel. El visor local está integrado en la interfaz Qt de Estudio. «Asignaturas y horario» abre el calendario semanal; para modificarlo, entra en «Ajustes → Editar asignaturas y horario», sin volver a configurar la cuenta ni el micrófono.
 
 Las peticiones utilizan los límites de tu plan de ChatGPT, no una clave de API ni la facturación del proveedor `openai`. Revisa [el uso de ChatGPT](https://chatgpt.com/settings/usage) y desactiva los créditos adicionales si no quieres utilizarlos. Cuando se alcance un límite, Estudio pausa los resúmenes de esa cuenta; consulta los ajustes de uso y pulsa «Reanudar resúmenes» cuando vuelva a estar disponible. No se cambia automáticamente a un proveedor de pago.
 
@@ -89,7 +94,7 @@ El audio no se envía a OpenAI; solo se transmite el texto necesario para resumi
 
 ## Resúmenes con otros modelos
 
-En el asistente (o en `config.json`, dentro de `ajustes`; en Linux está en `~/.config/estudio`) elige el proveedor `openai`: sirve cualquier servicio con endpoint `/chat/completions` al estilo de OpenAI.
+En Ajustes (o en `config.json`, dentro de `ajustes`; en Linux está en `~/.config/estudio`) elige el proveedor `openai`: sirve cualquier servicio con endpoint `/chat/completions` al estilo de OpenAI.
 
 | Servicio | `openai_base_url` | `modelo_openai` (ejemplo) | Clave |
 |---|---|---|---|
@@ -123,13 +128,25 @@ Antes de grabar una clase, asegúrate de tener permiso del profesorado y de cump
 
 ## Para desarrollar
 
-- `agente/`: la aplicación (grabación, transcripción con faster-whisper, resúmenes, asistente y servidor MCP para el panel). `config.ejemplo.json` es una plantilla; tu `config.json` real nunca se sube.
+- `agente/`: la aplicación (grabación, transcripción con faster-whisper, resúmenes, interfaz Qt y servidor MCP para el panel). `config.ejemplo.json` es una plantilla; tu `config.json` real nunca se sube.
 - `hub/`: el panel "Mis clases".
 - `docs/`: la web de la app (GitHub Pages), con la guía de diseño "Jornada" en `docs/DISENO.md`.
 - `packaging/`: icono, imágenes y script del instalador (Inno Setup), y `linux/install.sh` para instalar desde el código en Linux.
 - `CAMBIOS.md`: novedades de cada versión (salen en Releases y en el aviso de actualización).
 - `tests/`: pruebas (`python tests/test_horario.py`, `python tests/test_linux.py` y `python tests/test_resumen.py` y `python tests/test_chatgpt.py`).
 
-Desde el código: `pip install -r agente/requirements.txt` y `python agente/app.py`. En Linux, `bash packaging/linux/install.sh` crea el entorno, el lanzador del menú y descarga el modelo (necesita Python 3.10–3.13 con tkinter, PortAudio, y PyGObject con WebKitGTK: `python3-gi` y `gir1.2-webkit2-4.1` en Debian/Ubuntu, `python3-gobject` y `webkit2gtk4.1` en Fedora, `python-gobject` y `webkit2gtk-4.1` en Arch).
+Desde el código: `pip install -r agente/requirements.txt` y `python agente/app.py`. En Linux, `bash packaging/linux/install.sh` crea el entorno y el lanzador del menú; el modelo se prepara al abrir Estudio (necesita Python 3.10–3.13, PortAudio y las bibliotecas de Qt para X11 o Wayland).
 
 El instalador de Windows y el AppImage los compila GitHub Actions en cada cambio (pestaña Actions). Para publicar una versión: añade su sección `## X.Y.Z` en `CAMBIOS.md`, crea la etiqueta `vX.Y.Z` y se sube sola a Releases. Las apps ya instaladas avisarán de la actualización.
+
+## Perfiles de demostración para desarrollo
+
+Desde la raíz del código fuente, genera un perfil en un directorio **nuevo** y ábrelo de forma aislada. Por ejemplo, en PowerShell:
+
+```powershell
+$demoDir = Join-Path $env:TEMP ("estudio-demo-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+python tools/seed_demo.py --data-dir $demoDir
+python agente/app.py --data-dir $demoDir
+```
+
+El generador crea datos ficticios en SQLite con el mismo formato que la aplicación, no una interfaz simulada. Puedes elegir `--weeks 7`, `--seed 42` y `--today YYYY-MM-DD` (por defecto, la fecha local). Rechaza cualquier directorio existente. No copia credenciales ni datos del usuario, no crea audio real y no solicita resúmenes ni descarga modelos. Al abrir la aplicación normalmente, esta puede preparar Whisper como en cualquier perfil nuevo. No se debe subir el perfil generado al repositorio.

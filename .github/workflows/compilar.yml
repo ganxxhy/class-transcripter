@@ -50,7 +50,7 @@ jobs:
       - name: Dependencias para las pruebas
         run: |
           sudo apt-get update
-          sudo apt-get install -y libportaudio2 python3-tk
+          sudo apt-get install -y libportaudio2 libegl1 libgl1 libxkbcommon0 libxcb-cursor0 xvfb
           python -m pip install --upgrade pip
           pip install -r agente/requirements.txt
       - name: Pruebas automatizadas
@@ -59,8 +59,18 @@ jobs:
           python tests/test_linux.py
           python tests/test_resumen.py
           python tests/test_whisper_download_auth.py
+          python tests/test_model_preparation.py
+          python tests/test_distribution_inventory.py
+          python tests/test_cuda_runtime.py
           python tests/test_chatgpt.py
           python tests/test_local_panel.py
+          python tests/test_recording_summary_contract.py
+          python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
+          python tests/test_qt_desktop.py
+          python tests/test_native_entry.py
+          python tests/test_installer_launch.py
+          python tests/test_uninstall_data.py
+          python tests/test_setup_and_updates.py
           python tests/test_hub_launchers.py
           python tests/test_interfaces.py
           python tests/test_vulkan_transcription.py
@@ -106,7 +116,7 @@ jobs:
   windows:
     needs: preparar
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -123,6 +133,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r agente/requirements.txt pyinstaller
+          python -m pip check
+          python -m pip list --format=json --disable-pip-version-check > build-dependencies.json
+          python packaging/license_inventory.py build-license-evidence.zip
 
       - name: Pruebas
         shell: bash
@@ -130,8 +143,18 @@ jobs:
           python tests/test_horario.py
           python tests/test_resumen.py
           python tests/test_whisper_download_auth.py
+          python tests/test_model_preparation.py
+          python tests/test_distribution_inventory.py
+          python tests/test_cuda_runtime.py
           python tests/test_chatgpt.py
           python tests/test_local_panel.py
+          python tests/test_recording_summary_contract.py
+          python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
+          python tests/test_qt_desktop.py
+          python tests/test_native_entry.py
+          python tests/test_installer_launch.py
+          python tests/test_uninstall_data.py
+          python tests/test_setup_and_updates.py
           python tests/test_hub_launchers.py
           python tests/test_interfaces.py
           python tests/test_vulkan_transcription.py
@@ -158,21 +181,50 @@ jobs:
       - name: Icono e imágenes del instalador
         run: python packaging/generar_imagenes.py
 
+      - name: Build optional Vulkan worker (Windows)
+        shell: pwsh
+        run: |
+          $version = '1.4.328.1'
+          $sdkInstaller = Join-Path $env:RUNNER_TEMP 'vulkan-sdk.exe'
+          curl.exe --fail --location --retry 5 --output $sdkInstaller "https://sdk.lunarg.com/sdk/download/$version/windows/vulkan_sdk.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-FileHash $sdkInstaller -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'a8675df6d538079c2a719a9373994948091db785b48f142e024254e76348d16c') { throw 'Vulkan SDK checksum mismatch' }
+          $sdk = "C:\VulkanSDK\$version"
+          $p = Start-Process $sdkInstaller -ArgumentList @('--root', $sdk, '--accept-licenses', '--default-answer', '--confirm-command', 'install') -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Vulkan SDK installer failed: $($p.ExitCode)" }
+          $env:VULKAN_SDK = $sdk
+          $env:PATH = "$sdk\Bin;$env:PATH"
+          cmake -S packaging/vulkan -B build/vulkan -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build/vulkan --config Release --parallel 2 --target studio-whisper-vulkan
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $output = & build/vulkan/Release/studio-whisper-vulkan.exe --version
+          if ($LASTEXITCODE -ne 0 -or $output -ne 'studio-whisper-vulkan protocol 2') { throw 'Vulkan worker launch failed' }
+
       - name: Compilar la app (PyInstaller)
         run: >
           pyinstaller --noconfirm --clean --windowed
           --name AgenteClases
           --icon packaging/build/icono.ico
           --paths agente
-          --add-data "agente/asistente/asistente.html;asistente"
-          --add-data "agente/asistente/actualizacion.html;asistente"
-          --add-data "hub/mis-clases.html;hub"
+          --add-data "agente/desktop_qt/Main.qml;desktop_qt"
+          --add-data "agente/desktop_qt/Setup.qml;desktop_qt"
+          --add-data "agente/desktop_qt/ActivityPanel.qml;desktop_qt"
+          --add-data "agente/desktop_qt/SkyScene.qml;desktop_qt"
+          --add-data "agente/desktop_qt/SkyPreferences.qml;desktop_qt"
+          --add-data "agente/desktop_qt/ThemeTransition.qml;desktop_qt"
+          --add-data "agente/desktop_qt/Chevron.qml;desktop_qt"
+          --add-data "agente/desktop_qt/icons;desktop_qt/icons"
+          --add-data "agente/desktop_qt/assets;desktop_qt/assets"
+          --add-data "agente/fonts;fonts"
           --add-data "agente/config.ejemplo.json;."
           --collect-data faster_whisper
           --collect-binaries ctranslate2
-          --collect-submodules webview
-          --hidden-import pystray._win32
-          --hidden-import asistente.asistente
+          --hidden-import PySide6.QtQuick
+          --hidden-import PySide6.QtQuickControls2
+          --hidden-import PySide6.QtSvg
+          --hidden-import PySide6.QtPrintSupport
+          --hidden-import PySide6.QtNetwork
           --hidden-import registrar_mcp
           --hidden-import actualizacion
           --hidden-import version
@@ -186,9 +238,22 @@ jobs:
           --paths agente
           agente/mcp_servidor.py
 
+      - name: Compilar lanzador de escritorio Windows
+        shell: pwsh
+        run: |
+          cmake -S packaging/windows-launcher -B build/windows-launcher -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build/windows-launcher --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Juntar
         shell: bash
-        run: cp dist/agente-mcp.exe dist/AgenteClases/
+        run: |
+          cp dist/agente-mcp.exe dist/AgenteClases/
+          cp build/windows-launcher/Release/EstudioLauncher.exe dist/AgenteClases/
+          mkdir -p dist/AgenteClases/vulkan
+          cp build/vulkan/Release/studio-whisper-vulkan.exe dist/AgenteClases/vulkan/
+          cp build/vulkan/_deps/whisper_cpp-src/LICENSE dist/AgenteClases/vulkan/LICENSE-whisper.cpp.txt
 
       - name: Prueba rápida del .exe
         shell: bash
@@ -210,17 +275,19 @@ jobs:
           Get-Content "$env:AGENTE_CLASES_DATOS\datos\comprobar-openvino.txt" -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0) { exit 1 }
 
-      - name: Prueba del asistente (abre la ventana y se cierra sola)
+      - name: Prueba gráfica de Estudio empaquetado
         shell: pwsh
         env:
-          AGENTE_CLASES_DATOS: ${{ runner.temp }}\datos-asistente
-          AGENTE_CLASES_PRUEBA: "1"
+          AGENTE_CLASES_DATOS: ${{ runner.temp }}\datos-qt-smoke
+          ESTUDIO_QT_SMOKE: "1"
+          QT_QUICK_BACKEND: software
         run: |
-          $p = Start-Process dist\AgenteClases\AgenteClases.exe -ArgumentList "--asistente" -PassThru
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error "El asistente se ha quedado colgado"; exit 1 }
-          if (-not (Test-Path "$env:AGENTE_CLASES_DATOS\prueba-asistente.ok")) {
+          $p = Start-Process dist\AgenteClases\AgenteClases.exe -ArgumentList "--smoke-qt" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error "Estudio Qt se ha quedado colgado"; exit 1 }
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$env:AGENTE_CLASES_DATOS\qt-smoke.ok")) {
+            Get-Content "$env:AGENTE_CLASES_DATOS\qt-smoke-errors.txt" -ErrorAction SilentlyContinue
             Get-Content "$env:AGENTE_CLASES_DATOS\error.log" -ErrorAction SilentlyContinue
-            Write-Error "El asistente no ha llegado a cargar"; exit 1
+            Write-Error "Estudio Qt no ha llegado a cargar"; exit 1
           }
 
       - name: Prueba de la búsqueda de actualizaciones (sin versión nueva no abre nada)
@@ -231,13 +298,125 @@ jobs:
           $p = Start-Process dist\AgenteClases\AgenteClases.exe -ArgumentList "--buscar-actualizacion" -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Error "La búsqueda de actualizaciones se ha quedado colgada"; exit 1 }
 
+      - name: Preparar Inno Setup 6.7.4
+        shell: pwsh
+        run: |
+          $version = '6.7.4'
+          $source = Join-Path $env:RUNNER_TEMP "innosetup-$version.exe"
+          $compilerDir = Join-Path $env:RUNNER_TEMP "inno-$version"
+          $url = 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe'
+          curl.exe --fail --location --retry 5 --output $source $url
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $signature = Get-AuthenticodeSignature -FilePath $source
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false) -ne 'Pyrsys B.V.') {
+            throw 'Invalid Inno Setup publisher signature'
+          }
+          $p = Start-Process $source -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER','/PORTABLE=1',("/DIR=`"$compilerDir`"")) -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Inno Setup installation failed: $($p.ExitCode)" }
+          $iscc = Join-Path $compilerDir 'ISCC.exe'
+          if (-not (Test-Path -LiteralPath $iscc -PathType Leaf)) { throw "Inno Setup compiler not found: $iscc" }
+          # ISCC's PE version metadata may be empty; query the compiler engine itself.
+          $versionProbe = Join-Path $compilerDir 'estudio-version-probe.iss'
+          @(
+            '[Setup]',
+            'AppName=Estudio Compiler Probe',
+            'AppVersion=1.0',
+            'DefaultDirName={localappdata}\EstudioCompilerProbe',
+            'PrivilegesRequired=lowest',
+            'Uninstallable=no',
+            'Output=no'
+          ) | Set-Content -LiteralPath $versionProbe -Encoding ascii
+          try {
+            $compilerOutput = & $iscc $versionProbe 2>&1
+            $compilerExit = $LASTEXITCODE
+            $compilerText = $compilerOutput -join "`n"
+            Write-Host $compilerText
+            if ($compilerExit -ne 0) { throw "Inno Setup version probe failed: $compilerExit" }
+            $versionMatch = [regex]::Match($compilerText, '(?m)^Compiler engine version:[ \t]*Inno Setup[ \t]+(\d+\.\d+\.\d+)[ \t]*\r?$')
+            if (-not $versionMatch.Success) { throw 'Inno Setup compiler engine version not found in output' }
+            $actual = $versionMatch.Groups[1].Value
+            if ($actual -ne $version) { throw "Expected Inno Setup $version, got $actual" }
+          } finally {
+            Remove-Item -LiteralPath $versionProbe -Force -ErrorAction SilentlyContinue
+          }
+          Write-Host "Using Inno Setup $actual ($iscc)"
+          "ESTUDIO_ISCC=$iscc" >> $env:GITHUB_ENV
+
       - name: Instalador (Inno Setup)
         shell: pwsh
         run: |
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
-          & $iscc /DVersion=${{ steps.version.outputs.v }} packaging\instalador.iss
+          & $env:ESTUDIO_ISCC /DVersion=${{ steps.version.outputs.v }} packaging\instalador.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test installed Windows application
+        shell: pwsh
+        env:
+          AGENTE_CLASES_DATOS: ${{ runner.temp }}\installed-qt-data
+          ESTUDIO_QT_SMOKE: "1"
+          QT_QUICK_BACKEND: software
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP "Estudio-installed"
+          $programs = [Environment]::GetFolderPath('Programs')
+          $desktop = [Environment]::GetFolderPath('DesktopDirectory')
+          New-Item -ItemType Directory -Force $programs, $desktop | Out-Null
+          $legacyLinks = @((Join-Path $programs 'Estudio Hub.lnk'), (Join-Path $desktop 'Estudio Hub.lnk'))
+          foreach ($link in $legacyLinks) { Set-Content -LiteralPath $link 'legacy shortcut' }
+          $installer = Get-ChildItem dist\Estudio-*-instalador.exe | Select-Object -First 1
+          # A hosted runner may have no interactive Explorer desktop. Do not silently
+          # substitute a direct launch for this regression: report the untested path.
+          Add-Type -Namespace EstudioCI -Name DesktopProbe -MemberDefinition '[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern System.IntPtr GetShellWindow();'
+          $brokerAvailable = [EstudioCI.DesktopProbe]::GetShellWindow() -ne [IntPtr]::Zero
+          $brokerProfile = Join-Path $env:RUNNER_TEMP "installer-whisper-$([Guid]::NewGuid().ToString('N'))"
+          Remove-Item Env:ESTUDIO_INSTALLER_WHISPER_DATA -ErrorAction SilentlyContinue
+          if ($brokerAvailable) {
+            New-Item -ItemType Directory -Path $brokerProfile | Out-Null
+            Set-Content -LiteralPath (Join-Path $brokerProfile '.installer-whisper-smoke') 'isolated installer launch test'
+            $env:ESTUDIO_INSTALLER_WHISPER_DATA = $brokerProfile
+          } else {
+            Write-Host '::warning::Installer-to-Explorer Whisper regression not run: no interactive desktop. Manual Windows validation required.'
+          }
+          $args = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=""',('/DIR="' + $target + '"'))
+          $p = Start-Process $installer.FullName -ArgumentList $args -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Installer exit $($p.ExitCode)" }
+          foreach ($link in $legacyLinks) { if (Test-Path -LiteralPath $link) { throw "Legacy shortcut was not removed: $link" } }
+          if (-not (Test-Path (Join-Path $programs 'Estudio.lnk'))) { throw "Main Start menu shortcut missing" }
+          if (-not (Test-Path -LiteralPath (Join-Path $target 'EstudioLauncher.exe'))) { throw 'Installed desktop launcher missing' }
+          if ($brokerAvailable) {
+            $marker = Join-Path $brokerProfile 'whisper-smoke.ok'
+            $deadline = (Get-Date).AddMinutes(10)
+            while (-not (Test-Path -LiteralPath $marker) -and (Get-Date) -lt $deadline) {
+              Start-Sleep -Seconds 2
+            }
+            Get-Content (Join-Path $brokerProfile 'whisper-smoke.log') -ErrorAction SilentlyContinue
+            if (-not (Test-Path -LiteralPath $marker)) { throw 'Whisper failed when launched by the real installer through Explorer' }
+            Write-Host 'Installer-to-Explorer Whisper regression passed'
+          }
+          $worker = Join-Path $target 'vulkan\studio-whisper-vulkan.exe'
+          if (-not (Test-Path $worker)) { throw 'Vulkan worker missing from installed application' }
+          $output = & $worker --version
+          if ($LASTEXITCODE -ne 0 -or $output -ne 'studio-whisper-vulkan protocol 2') { throw 'Installed Vulkan worker failed to launch' }
+          $app = Start-Process (Join-Path $target "AgenteClases.exe") -ArgumentList "--smoke-qt" -PassThru
+          if (-not $app.WaitForExit(120000)) { $app.Kill(); throw "Installed Qt startup timed out" }
+          if ($app.ExitCode -ne 0 -or -not (Test-Path "$env:AGENTE_CLASES_DATOS\qt-smoke.ok")) {
+            Get-Content "$env:AGENTE_CLASES_DATOS\qt-smoke-errors.txt" -ErrorAction SilentlyContinue
+            Get-Content "$env:AGENTE_CLASES_DATOS\error.log" -ErrorAction SilentlyContinue
+            throw "Installed Qt application failed"
+          }
+
+      - name: Test real Whisper from the installed Windows application
+        shell: pwsh
+        env:
+          AGENTE_CLASES_DATOS: ${{ runner.temp }}\whisper-smoke-data
+          ESTUDIO_QT_SMOKE: "1"
+        run: |
+          $exe = Join-Path $env:RUNNER_TEMP "Estudio-installed\AgenteClases.exe"
+          foreach ($offline in @('0', '1')) {
+            $env:HF_HUB_OFFLINE = $offline
+            $p = Start-Process $exe -ArgumentList "--smoke-whisper" -PassThru
+            if (-not $p.WaitForExit(600000)) { $p.Kill(); throw "Whisper smoke timed out" }
+            Get-Content "$env:AGENTE_CLASES_DATOS\whisper-smoke.log" -ErrorAction SilentlyContinue
+            if ($p.ExitCode -ne 0 -or -not (Test-Path "$env:AGENTE_CLASES_DATOS\whisper-smoke.ok")) { throw "Whisper failed (offline=$offline)" }
+          }
 
       - name: Test packaged Windows installer launch
         shell: pwsh
@@ -249,8 +428,7 @@ jobs:
           $probe = $env:ESTUDIO_INSTALLER_TEST_DIR
           New-Item -ItemType Directory -Force $probe | Out-Null
           Set-Content "$probe\probe.txt" "installer launch probe"
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          & $iscc "/O$probe" "/DProbeDir=$probe" packaging\installer-probe.iss
+          & $env:ESTUDIO_ISCC "/O$probe" "/DProbeDir=$probe" packaging\installer-probe.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $p = Start-Process dist\AgenteClases\AgenteClases.exe -ArgumentList "--test-installer-launch" -PassThru
           if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "Installer probe timed out" }
@@ -260,16 +438,49 @@ jobs:
             throw "Packaged installer launch failed"
           }
 
+      - name: Test silent uninstall preserves data
+        shell: pwsh
+        env:
+          AGENTE_CLASES_DATOS: ${{ runner.temp }}\installed-qt-data
+          ESTUDIO_QT_SMOKE: "1"
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP "Estudio-installed"
+          $marker = Join-Path $env:AGENTE_CLASES_DATOS "uninstall-preserve.txt"
+          Set-Content -LiteralPath $marker 'preserve isolated data'
+          $uninstaller = Get-ChildItem -LiteralPath $target -Filter 'unins*.exe' | Select-Object -First 1
+          if (-not $uninstaller) { throw 'Installed uninstaller missing' }
+          $p = Start-Process $uninstaller.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Uninstall exit $($p.ExitCode)" }
+          if (-not (Test-Path -LiteralPath $marker)) { throw 'Uninstall deleted isolated data' }
+          if (Test-Path -LiteralPath (Join-Path $target 'AgenteClases.exe')) { throw 'Application not removed' }
+          if (Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('Programs')) 'Estudio.lnk')) { throw 'Start menu shortcut not removed' }
+
+      - name: Registrar integridad del instalador de prueba
+        env:
+          BUILD_SOURCE: ${{ needs.preparar.outputs.ref }}
+          BUILD_VERSION: ${{ steps.version.outputs.v }}
+        run: |
+          python packaging/build_manifest.py "dist/Estudio-$($env:BUILD_VERSION)-instalador.exe" --expected-source "$env:BUILD_SOURCE" --run-id "$env:GITHUB_RUN_ID" --run-attempt "$env:GITHUB_RUN_ATTEMPT"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python packaging/build_manifest.py --verify "dist/Estudio-$($env:BUILD_VERSION)-instalador.exe" --expected-source "$env:BUILD_SOURCE" --run-id "$env:GITHUB_RUN_ID" --run-attempt "$env:GITHUB_RUN_ATTEMPT"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Move-Item -LiteralPath build-dependencies.json -Destination dist/build-dependencies.json -Force
+          Move-Item -LiteralPath build-license-evidence.zip -Destination dist/build-license-evidence.zip -Force
+
       - uses: actions/upload-artifact@v4
         with:
           name: Estudio-${{ steps.version.outputs.v }}-instalador
-          path: dist/Estudio-*-instalador.exe
+          path: |
+            dist/Estudio-*-instalador.exe
+            dist/Estudio-*-instalador.exe.build.json
+            dist/build-dependencies.json
+            dist/build-license-evidence.zip
           if-no-files-found: error
 
   linux:
     needs: preparar
     runs-on: ubuntu-22.04  # una glibc antigua: así el AppImage funciona en más distribuciones
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -287,14 +498,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libportaudio2 xvfb libfuse2 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 \
             libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libegl1 libnss3 \
-            libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2 libxkbfile1 python3-tk \
-            pkg-config libgirepository1.0-dev libcairo2-dev gir1.2-gtk-3.0 gir1.2-webkit2-4.1
+            libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2 libxkbfile1 libgl1 libxkbcommon0 libdbus-1-3 libwayland-client0 libwayland-egl1 libvulkan-dev
 
       - name: Dependencias
         run: |
           python -m pip install --upgrade pip
-          # The windows use the system's WebKitGTK through PyGObject (3.50 is the last one for Ubuntu 22.04's GLib)
-          pip install -r agente/requirements.txt pyinstaller "PyGObject<3.51"
+          pip install -r agente/requirements.txt pyinstaller
+          python -m pip check
+          python -m pip list --format=json --disable-pip-version-check > build-dependencies.json
+          python packaging/license_inventory.py build-license-evidence.zip
 
       - name: Pruebas
         run: |
@@ -302,8 +514,18 @@ jobs:
           python tests/test_linux.py
           python tests/test_resumen.py
           python tests/test_whisper_download_auth.py
+          python tests/test_model_preparation.py
+          python tests/test_distribution_inventory.py
+          python tests/test_cuda_runtime.py
           python tests/test_chatgpt.py
           python tests/test_local_panel.py
+          python tests/test_recording_summary_contract.py
+          python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
+          python tests/test_qt_desktop.py
+          python tests/test_native_entry.py
+          python tests/test_installer_launch.py
+          python tests/test_uninstall_data.py
+          python tests/test_setup_and_updates.py
           python tests/test_hub_launchers.py
           python tests/test_interfaces.py
           python tests/test_vulkan_transcription.py
@@ -326,21 +548,46 @@ jobs:
       - name: Icono
         run: python packaging/generar_imagenes.py
 
+      - name: Build optional Vulkan worker (Linux)
+        run: |
+          version=1.4.328.1
+          sdk_archive="$RUNNER_TEMP/vulkan-sdk.tar.xz"
+          curl --fail --location --retry 5 --output "$sdk_archive" "https://sdk.lunarg.com/sdk/download/$version/linux/vulkansdk-linux-x86_64-$version.tar.xz"
+          echo "241e75b56c91c0d210ed07a7c638ec05a3e5b0e4c66ba9f0ba0f102d823ad6bf  $sdk_archive" | sha256sum --check
+          tar -xf "$sdk_archive" -C "$RUNNER_TEMP"
+          export VULKAN_SDK="$RUNNER_TEMP/$version/x86_64"
+          export PATH="$VULKAN_SDK/bin:$PATH"
+          export LD_LIBRARY_PATH="$VULKAN_SDK/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          cmake -S packaging/vulkan -B build/vulkan -DCMAKE_BUILD_TYPE=Release -DCMAKE_SKIP_RPATH=ON \
+            -DVulkan_INCLUDE_DIR="$VULKAN_SDK/include" -DVulkan_LIBRARY=/usr/lib/x86_64-linux-gnu/libvulkan.so \
+            -DVulkan_GLSLC_EXECUTABLE="$VULKAN_SDK/bin/glslc"
+          cmake --build build/vulkan --parallel 2 --target studio-whisper-vulkan
+          env -u LD_LIBRARY_PATH build/vulkan/studio-whisper-vulkan --version | grep -Fx 'studio-whisper-vulkan protocol 2'
+
       - name: Compilar la app (PyInstaller)
         run: >
           pyinstaller --noconfirm --clean --windowed
           --name Estudio
           --paths agente
-          --add-data "agente/asistente/asistente.html:asistente"
-          --add-data "agente/asistente/actualizacion.html:asistente"
-          --add-data "hub/mis-clases.html:hub"
+          --add-data "agente/desktop_qt/Main.qml:desktop_qt"
+          --add-data "agente/desktop_qt/Setup.qml:desktop_qt"
+          --add-data "agente/desktop_qt/ActivityPanel.qml:desktop_qt"
+          --add-data "agente/desktop_qt/SkyScene.qml:desktop_qt"
+          --add-data "agente/desktop_qt/SkyPreferences.qml:desktop_qt"
+          --add-data "agente/desktop_qt/ThemeTransition.qml:desktop_qt"
+          --add-data "agente/desktop_qt/Chevron.qml:desktop_qt"
+          --add-data "agente/desktop_qt/icons:desktop_qt/icons"
+          --add-data "agente/desktop_qt/assets:desktop_qt/assets"
+          --add-data "agente/fonts:fonts"
           --add-data "agente/config.ejemplo.json:."
           --add-binary "$(ldconfig -p | awk '/libportaudio.so.2 /{print $NF; exit}'):."
           --collect-data faster_whisper
           --collect-binaries ctranslate2
-          --collect-submodules webview
-          --collect-submodules pystray
-          --hidden-import asistente.asistente
+          --hidden-import PySide6.QtQuick
+          --hidden-import PySide6.QtQuickControls2
+          --hidden-import PySide6.QtSvg
+          --hidden-import PySide6.QtPrintSupport
+          --hidden-import PySide6.QtNetwork
           --hidden-import registrar_mcp
           --hidden-import actualizacion
           --hidden-import version
@@ -349,8 +596,11 @@ jobs:
           --hidden-import comprobar
           agente/app.py
 
-      - name: Recortar el AppImage (sin GTK propio, usa el WebKitGTK del sistema)
-        run: bash packaging/linux/recortar.sh dist/Estudio
+      - name: Bundle Vulkan worker
+        run: |
+          mkdir -p dist/Estudio/vulkan
+          cp build/vulkan/studio-whisper-vulkan dist/Estudio/vulkan/
+          cp build/vulkan/_deps/whisper_cpp-src/LICENSE dist/Estudio/vulkan/LICENSE-whisper.cpp.txt
 
       - name: Montar el AppImage
         run: |
@@ -381,6 +631,12 @@ jobs:
           chmod +x appimagetool
           ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir "Estudio-$v-x86_64.AppImage"
 
+      - name: Test Vulkan worker inside AppImage
+        run: |
+          ./Estudio-*-x86_64.AppImage --appimage-extract 'usr/lib/estudio/vulkan/*'
+          squashfs-root/usr/lib/estudio/vulkan/studio-whisper-vulkan --version | grep -Fx 'studio-whisper-vulkan protocol 2'
+          rm -rf squashfs-root
+
       - name: Prueba rápida del servidor MCP
         env:
           AGENTE_CLASES_DATOS: ${{ runner.temp }}/datos-prueba
@@ -389,7 +645,7 @@ jobs:
             | ./Estudio-*-x86_64.AppImage --appimage-extract-and-run --mcp | tee salida.txt
           grep -q agente_clases salida.txt
 
-      - name: Prueba de las dependencias (audio, transcripción, Tk, WebKitGTK) dentro del AppImage
+      - name: Prueba de las dependencias (audio, transcripción, Qt) dentro del AppImage
         env:
           AGENTE_CLASES_DATOS: ${{ runner.temp }}/datos-comprobar
         run: xvfb-run -a timeout 120 ./Estudio-*-x86_64.AppImage --appimage-extract-and-run --comprobar
@@ -401,26 +657,50 @@ jobs:
           timeout 900 ./Estudio-*-x86_64.AppImage --appimage-extract-and-run --instalar-openvino --sin-modelo
           timeout 120 ./Estudio-*-x86_64.AppImage --appimage-extract-and-run --comprobar-openvino
 
-      - name: Prueba del asistente (abre la ventana y se cierra sola)
+      - name: Prueba gráfica de Estudio empaquetado
         env:
-          AGENTE_CLASES_DATOS: ${{ runner.temp }}/datos-asistente
-          AGENTE_CLASES_PRUEBA: "1"
+          AGENTE_CLASES_DATOS: ${{ runner.temp }}/datos-qt-smoke
+          ESTUDIO_QT_SMOKE: "1"
+          QT_QUICK_BACKEND: software
         run: |
-          xvfb-run -a timeout 120 ./Estudio-*-x86_64.AppImage --appimage-extract-and-run --asistente || true
-          if [ ! -f "$AGENTE_CLASES_DATOS/prueba-asistente.ok" ]; then
+          xvfb-run -a timeout 120 ./Estudio-*-x86_64.AppImage --appimage-extract-and-run --smoke-qt || { cat "$AGENTE_CLASES_DATOS/qt-smoke-errors.txt" "$AGENTE_CLASES_DATOS/error.log" 2>/dev/null || true; exit 1; }
+          if [ ! -f "$AGENTE_CLASES_DATOS/qt-smoke.ok" ]; then
             cat "$AGENTE_CLASES_DATOS/error.log" 2>/dev/null || true
-            echo "El asistente no ha llegado a cargar"; exit 1
+            echo "Estudio Qt no ha llegado a cargar"; exit 1
           fi
+
+      - name: Test real Whisper inside the AppImage
+        env:
+          AGENTE_CLASES_DATOS: ${{ runner.temp }}/whisper-smoke-data
+          ESTUDIO_QT_SMOKE: "1"
+        run: |
+          for offline in 0 1; do
+            HF_HUB_OFFLINE=$offline timeout 600 ./Estudio-*-x86_64.AppImage --appimage-extract-and-run --smoke-whisper || { cat "$AGENTE_CLASES_DATOS/whisper-smoke.log"; exit 1; }
+            cat "$AGENTE_CLASES_DATOS/whisper-smoke.log"
+            test -f "$AGENTE_CLASES_DATOS/whisper-smoke.ok"
+          done
 
       - name: Prueba de la búsqueda de actualizaciones (sin versión nueva no abre nada)
         env:
           AGENTE_CLASES_DATOS: ${{ runner.temp }}/datos-actualizacion
         run: xvfb-run -a timeout 60 ./Estudio-*-x86_64.AppImage --appimage-extract-and-run --buscar-actualizacion
 
+      - name: Registrar integridad de la AppImage de prueba
+        env:
+          BUILD_SOURCE: ${{ needs.preparar.outputs.ref }}
+          BUILD_VERSION: ${{ steps.version.outputs.v }}
+        run: |
+          python packaging/build_manifest.py "Estudio-$BUILD_VERSION-x86_64.AppImage" --expected-source "$BUILD_SOURCE" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
+          python packaging/build_manifest.py --verify "Estudio-$BUILD_VERSION-x86_64.AppImage" --expected-source "$BUILD_SOURCE" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
+
       - uses: actions/upload-artifact@v4
         with:
           name: Estudio-${{ steps.version.outputs.v }}-appimage
-          path: Estudio-*-x86_64.AppImage
+          path: |
+            Estudio-*-x86_64.AppImage
+            Estudio-*-x86_64.AppImage.build.json
+            build-dependencies.json
+            build-license-evidence.zip
           if-no-files-found: error
 
   publicar:
@@ -443,7 +723,10 @@ jobs:
       - name: Validar instaladores y generar checksums
         env:
           VERSION: ${{ needs.preparar.outputs.version }}
+          BUILD_SOURCE: ${{ needs.preparar.outputs.ref }}
         run: |
+          python packaging/build_manifest.py --verify --allow-earlier-attempt "artefactos/Estudio-$VERSION-instalador/Estudio-$VERSION-instalador.exe" --expected-source "$BUILD_SOURCE" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
+          python packaging/build_manifest.py --verify --allow-earlier-attempt "artefactos/Estudio-$VERSION-appimage/Estudio-$VERSION-x86_64.AppImage" --expected-source "$BUILD_SOURCE" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
           mkdir entrega
           cp "artefactos/Estudio-$VERSION-instalador/Estudio-$VERSION-instalador.exe" entrega/
           cp "artefactos/Estudio-$VERSION-appimage/Estudio-$VERSION-x86_64.AppImage" entrega/
