@@ -2,7 +2,7 @@
 from . import almacen
 from estudio.config.settings import RUTA_DATOS, cargar
 from estudio.application.classes import ClassService, MAX_SEGMENTOS
-from estudio.infrastructure.status import read_status
+from estudio.infrastructure.storage.status import read_status
 
 
 class ServicioClases(ClassService):

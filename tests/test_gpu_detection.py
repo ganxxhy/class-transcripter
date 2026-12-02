@@ -8,7 +8,7 @@ from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from estudio.infrastructure.gpu_detection import detect_gpu_vendors
+from estudio.infrastructure.system.gpu_detection import detect_gpu_vendors
 
 
 def fake_drm(root, entries):

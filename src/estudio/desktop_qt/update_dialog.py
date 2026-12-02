@@ -25,9 +25,9 @@ def show_update(info, mode):
     from PySide6.QtCore import QTimer, Qt
     from PySide6.QtWidgets import QApplication, QDialog, QLabel, QPushButton, QProgressBar, QVBoxLayout, QHBoxLayout, QPlainTextEdit, QMessageBox
     from PySide6.QtGui import QIcon
-    from estudio.infrastructure.file_lock import try_file_lock
+    from estudio.infrastructure.storage.file_lock import try_file_lock
     from estudio.config import settings as config
-    from estudio.actualizacion import UpdateJob, VERSION
+    from estudio.infrastructure.system.updates import UpdateJob, VERSION
     app = QApplication.instance() or QApplication([])
     app.setApplicationName("Estudio")
     app.setWindowIcon(QIcon(str(Path(__file__).parent / "icons" / "sun.svg")))

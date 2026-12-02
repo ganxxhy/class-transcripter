@@ -44,7 +44,7 @@ def run(args):
     app.setOrganizationName("Estudio")
     app.setQuitOnLastWindowClosed(False)
     from estudio.config import settings as config
-    from estudio.infrastructure.file_lock import try_file_lock
+    from estudio.infrastructure.storage.file_lock import try_file_lock
     from estudio.desktop_qt.single_instance import ActivationRouter, ActivationServer, endpoint_name, forward_activation
     if data_dir is not None:
         config.RUTA_PUNTERO = str(data_dir / ".agente-clases.json")
@@ -92,12 +92,12 @@ def _run_primary(app, args, data_dir, smoke, config, router):
         fonts[key] = families[0] if families else fallback
     app.setFont(QFont(fonts["uiFont"], 10))
 
-    from estudio.infrastructure.chatgpt import SESSION
+    from estudio.infrastructure.providers.chatgpt import SESSION
     from estudio.device_choices import DEVICE_CHOICES
     from estudio.bootstrap import build_recording_service
     from estudio.desktop_qt.controller import DesktopController
     from estudio.desktop_qt.icon_provider import IconProvider
-    from estudio.infrastructure.login_registration import LoginRegistration
+    from estudio.infrastructure.system.login_registration import LoginRegistration
     from estudio.desktop_qt.desktop_runtime import DesktopRuntime
 
     first_run = not config.existe()
@@ -130,10 +130,10 @@ def _run_primary(app, args, data_dir, smoke, config, router):
         config.escribir_puntero()
         if first_run:
             if sys.platform.startswith("linux") and data_dir is None:
-                from estudio import linux_desktop
+                from estudio.infrastructure.system import linux_desktop
                 linux_desktop.install(autostart=False)
         if sys.platform.startswith("linux") and data_dir is None:
-            from estudio import linux_desktop
+            from estudio.infrastructure.system import linux_desktop
             linux_desktop.refresh_if_stale()
     session = build_recording_service()
     controller = DesktopController(session, config, SESSION, device_choices=DEVICE_CHOICES,
@@ -202,8 +202,8 @@ def _run_primary(app, args, data_dir, smoke, config, router):
 
 def migrate_sqlite():
     from PySide6.QtWidgets import QApplication, QMessageBox
-    from estudio.infrastructure.storage_activation import activate_sqlite
-    from estudio.infrastructure.file_lock import try_file_lock
+    from estudio.infrastructure.storage.storage_activation import activate_sqlite
+    from estudio.infrastructure.storage.file_lock import try_file_lock
     from estudio.config.settings import RUTA_DATOS
     app = QApplication.instance() or QApplication([])
     with try_file_lock(os.path.join(RUTA_DATOS, ".recording.lock")) as acquired:

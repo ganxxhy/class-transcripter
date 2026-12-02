@@ -7,7 +7,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from estudio import actualizacion as a
+from estudio.infrastructure.system import updates as a
 
 
 class ActualizacionTests(unittest.TestCase):

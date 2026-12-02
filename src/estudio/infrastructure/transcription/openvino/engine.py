@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from .openvino_models import model_complete
-from .openvino_runtime import activate_runtime
-from .whisper import format_segments, normalize_audio
+from estudio.infrastructure.transcription.openvino.models import model_complete
+from estudio.infrastructure.transcription.openvino.runtime import activate_runtime
+from estudio.infrastructure.transcription.whisper.engine import format_segments, normalize_audio
 
 SAMPLE_RATE = 16000
 SILENCE_PEAK = 0.002  # below this the chunk is silence; Whisper would only hallucinate on it

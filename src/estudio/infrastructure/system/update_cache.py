@@ -3,7 +3,7 @@ from pathlib import Path
 import os
 import re
 import urllib.request
-from estudio.infrastructure.file_lock import FileLock
+from estudio.infrastructure.storage.file_lock import FileLock
 
 
 def cache_path(root, info):
@@ -80,7 +80,7 @@ def inventory(root):
 
 
 def clean(root):
-    from estudio.infrastructure.file_lock import try_file_lock
+    from estudio.infrastructure.storage.file_lock import try_file_lock
     directory = Path(root).resolve() / 'updates'
     if not directory.is_dir():
         return 0

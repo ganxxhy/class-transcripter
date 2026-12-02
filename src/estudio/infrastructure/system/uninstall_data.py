@@ -5,8 +5,8 @@ import shutil
 import stat
 from pathlib import Path
 
-from .file_lock import try_file_lock
-from .model_storage import private_cache
+from estudio.infrastructure.storage.file_lock import try_file_lock
+from estudio.infrastructure.transcription.models.model_storage import private_cache
 
 
 def _check_path(path):

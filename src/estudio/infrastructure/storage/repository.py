@@ -1,5 +1,5 @@
 """Explicit adapter for the existing JSON class store."""
-from . import json_store as almacen
+from estudio.infrastructure.storage import json_store as almacen
 
 
 class JsonClassRepository:

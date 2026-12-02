@@ -5,8 +5,8 @@ import os
 import tempfile
 from pathlib import Path
 
-from .sqlite_migration import migrate_classes
-from .sqlite_store import SQLiteClassRepository
+from estudio.infrastructure.storage.sqlite_migration import migrate_classes
+from estudio.infrastructure.storage.sqlite_store import SQLiteClassRepository
 
 MARKER = "sqlite-active.json"
 DATABASE = "classes.sqlite3"
@@ -90,7 +90,7 @@ def activate_sqlite(data_directory, *, offline_confirmed=False):
 
 def ensure_sqlite(data_directory):
     """Serialize first-use migration across the desktop and MCP processes."""
-    from .file_lock import FileLock
+    from estudio.infrastructure.storage.file_lock import FileLock
     root = Path(data_directory)
     with FileLock(str(root / ".storage.lock")).hold():
         database = activate_sqlite(root, offline_confirmed=True)

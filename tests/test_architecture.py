@@ -68,6 +68,18 @@ class ArchitectureTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Unqualified local import'):
                 architecture.local_imports(root)
 
+    def test_missing_canonical_modules_are_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'estudio'
+            (root / 'infrastructure').mkdir(parents=True)
+            (root / 'infrastructure/__init__.py').touch()
+            source = root / 'bootstrap.py'
+            for code in ('from estudio.infrastructure.removed import value',
+                         'import estudio.infrastructure.removed'):
+                source.write_text(code, encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'Unknown canonical module'):
+                    architecture.local_imports(root)
+
     def test_exact_exception_cannot_cover_new_edge(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -1,7 +1,7 @@
 """Import legacy class files without modifying or deleting the originals."""
 import json
 from pathlib import Path
-from .sqlite_store import SQLiteClassRepository
+from estudio.infrastructure.storage.sqlite_store import SQLiteClassRepository
 
 
 def migrate_classes(source_directory, database_path, state_path=None):

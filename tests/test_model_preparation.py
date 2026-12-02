@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from estudio.infrastructure import model_download as models
+from estudio.infrastructure.transcription.models import model_download as models
 from estudio import app
 
 
@@ -17,7 +17,7 @@ class PreparationTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.cache = self.root / "owned-cache"
-        self.enterContext(patch("estudio.infrastructure.model_cache.current_cache", side_effect=lambda **kw: self.cache))
+        self.enterContext(patch("estudio.infrastructure.transcription.models.model_cache.current_cache", side_effect=lambda **kw: self.cache))
         self.directory = self.root / "snapshots" / ("a" * 40)
         self.directory.mkdir(parents=True)
         self.files = {"config.json": b"{}", "model.bin": b"complete model", "tokenizer.json": b"{}", "vocabulary.txt": b"hello"}
@@ -179,7 +179,7 @@ class PreparationTests(unittest.TestCase):
 
 class PrivateStorageTests(unittest.TestCase):
     def setUp(self):
-        from estudio.infrastructure import model_storage
+        from estudio.infrastructure.transcription.models import model_storage
         self.storage = model_storage
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.data = self.root / "app-data"
@@ -304,7 +304,8 @@ class PrivateStorageTests(unittest.TestCase):
         self.assertTrue(all(p.exists() for p in (live, ambiguous, hardlinked)))
 
     def test_accelerator_cleanup_protects_configured_and_running_engines(self):
-        from estudio.infrastructure import vulkan_models, openvino_models
+        from estudio.infrastructure.transcription.vulkan import models as vulkan_models
+        from estudio.infrastructure.transcription.openvino import models as openvino_models
         vulkan = self.data / "vulkan"
         vulkan.mkdir(parents=True)
         model = vulkan / vulkan_models.TURBO

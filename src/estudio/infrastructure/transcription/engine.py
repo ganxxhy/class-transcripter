@@ -3,9 +3,9 @@ from pathlib import Path
 from threading import Lock
 from time import perf_counter
 
-from .openvino_whisper import OpenVinoWhisper
-from .vulkan_whisper import SAMPLE_RATE, VulkanWhisper
-from .whisper import Transcriptor, cuda_available
+from estudio.infrastructure.transcription.openvino.engine import OpenVinoWhisper
+from estudio.infrastructure.transcription.vulkan.engine import SAMPLE_RATE, VulkanWhisper
+from estudio.infrastructure.transcription.whisper.engine import Transcriptor, cuda_available
 
 
 class LocalTranscriber:

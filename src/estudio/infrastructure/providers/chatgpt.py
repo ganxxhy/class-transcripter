@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib import error, parse, request
 
-from estudio.infrastructure.file_lock import FileLock
+from estudio.infrastructure.storage.file_lock import FileLock
 
 ISSUER = 'https://auth.openai.com'
 AUTHORIZE = ISSUER + '/api/accounts/authorize'

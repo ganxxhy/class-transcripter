@@ -10,9 +10,9 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from estudio.infrastructure import openvino_runtime
-from estudio.infrastructure.file_lock import try_file_lock
-from estudio.infrastructure.openvino_runtime import (Wheel, activate_runtime, download_runtime, install_acceleration_pack,
+from estudio.infrastructure.transcription.openvino import runtime as openvino_runtime
+from estudio.infrastructure.storage.file_lock import try_file_lock
+from estudio.infrastructure.transcription.openvino.runtime import (Wheel, activate_runtime, download_runtime, install_acceleration_pack,
                                              install_running, runtime_installed, runtime_key, wheels_for)
 
 KEY = ("cp312", "linux", "x86_64")
@@ -156,7 +156,7 @@ class DownloadTests(unittest.TestCase):
         self.assertFalse((self.directory / "runtime.old").exists())
 
     def test_oversized_download_aborts_before_reading_entire_response(self):
-        from estudio.infrastructure.downloads import fetch_verified
+        from estudio.infrastructure.downloads.verified import fetch_verified
         response = BytesIO(b"abcdefghijk")
         response.read = Mock(wraps=response.read)
         with self.assertRaisesRegex(RuntimeError, "supera el tamaño esperado"):
@@ -190,7 +190,7 @@ class ActivationTests(unittest.TestCase):
         saved = sys.path[:]
         self.addCleanup(lambda: sys.path.__setitem__(slice(None), saved))
         self.enterContext(patch.object(openvino_runtime, "runtime_installed", return_value=True))
-        self.no_pip = self.enterContext(patch("estudio.infrastructure.openvino_runtime.importlib.util.find_spec", return_value=None))
+        self.no_pip = self.enterContext(patch("estudio.infrastructure.transcription.openvino.runtime.importlib.util.find_spec", return_value=None))
         self.runtime = str(self.directory / "runtime")
 
     def test_runtime_is_added_to_the_path_once(self):
@@ -218,8 +218,8 @@ class InstallPackTests(unittest.TestCase):
     def setUp(self):
         self.directory = Path(self.enterContext(TemporaryDirectory()))
         self.runtime, self.model = Mock(), Mock()
-        self.enterContext(patch("estudio.infrastructure.openvino_runtime.importlib.util.find_spec", return_value=None))
-        self.disk = self.enterContext(patch("estudio.infrastructure.openvino_runtime.shutil.disk_usage",
+        self.enterContext(patch("estudio.infrastructure.transcription.openvino.runtime.importlib.util.find_spec", return_value=None))
+        self.disk = self.enterContext(patch("estudio.infrastructure.transcription.openvino.runtime.shutil.disk_usage",
                                             return_value=Mock(free=100 * 1024 ** 3)))
 
     def test_concurrent_install_is_refused(self):
@@ -240,8 +240,8 @@ class InstallPackTests(unittest.TestCase):
         self.model.assert_not_called()
 
     def test_space_is_not_required_when_everything_is_installed(self):
-        with patch("estudio.infrastructure.openvino_runtime.runtime_installed", return_value=True), \
-                patch("estudio.infrastructure.openvino_models.model_complete", return_value=True), \
+        with patch("estudio.infrastructure.transcription.openvino.runtime.runtime_installed", return_value=True), \
+                patch("estudio.infrastructure.transcription.openvino.models.model_complete", return_value=True), \
                 patch.object(self.disk, "return_value", Mock(free=0)):
             install_acceleration_pack(self.directory, {}, Mock(), True, self.runtime, self.model)
         self.model.assert_called_once()

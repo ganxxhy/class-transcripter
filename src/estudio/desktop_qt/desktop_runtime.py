@@ -15,7 +15,7 @@ def available_update(*, download=False, report=lambda text: None, announce=lambd
     from estudio.version import VERSION
     if str(VERSION).endswith("-dev") or str(VERSION).startswith("0.0."):
         return ""
-    from estudio import actualizacion
+    from estudio.infrastructure.system import updates as actualizacion
     info = actualizacion.buscar()
     actualizacion.revisar_panel(info)
     skipped = actualizacion._ajuste("version_saltada")
@@ -26,7 +26,7 @@ def available_update(*, download=False, report=lambda text: None, announce=lambd
     announce(version)
     report(f"Estudio {version} disponible")
     if download and getattr(sys, "frozen", False) and info.get("sha256"):
-        from estudio.infrastructure.update_cache import stage
+        from estudio.infrastructure.system.update_cache import stage
         from estudio.config.settings import RUTA_DATOS
         try:
             stage(RUTA_DATOS, info, actualizacion._verificar_descarga,
@@ -221,7 +221,7 @@ class DesktopRuntime(QObject):
                     def read_notes():
                         if not previous:
                             return ""
-                        from estudio import actualizacion
+                        from estudio.infrastructure.system import updates as actualizacion
                         info = actualizacion.notas_de(VERSION)
                         return (info or {}).get("notas") or ""
                     def notes_done(f):

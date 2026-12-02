@@ -18,8 +18,8 @@ from urllib.parse import urlparse
 import uuid
 import zipfile
 
-from .downloads import fetch_verified
-from .file_lock import try_file_lock
+from estudio.infrastructure.downloads.verified import fetch_verified
+from estudio.infrastructure.storage.file_lock import try_file_lock
 
 # SHA-256 values from the corresponding official PyPI release files.
 # Windows and Linux x86-64 use distinct artifacts; no fallback to another platform.
@@ -217,7 +217,7 @@ def missing_libraries(root=None):
 
 
 def status(root, *, vendors=None):
-    from .gpu_detection import detect_gpu_vendors
+    from estudio.infrastructure.system.gpu_detection import detect_gpu_vendors
     if vendors is None:
         vendors = detect_gpu_vendors()
     if "nvidia" not in vendors:

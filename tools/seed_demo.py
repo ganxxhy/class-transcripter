@@ -9,8 +9,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 from estudio.domain import academics
-from estudio.infrastructure.sqlite_store import SQLiteClassRepository
-from estudio.infrastructure.storage_activation import DATABASE, MARKER
+from estudio.infrastructure.storage.sqlite_store import SQLiteClassRepository
+from estudio.infrastructure.storage.storage_activation import DATABASE, MARKER
 from estudio.config.settings import vacia
 
 SUBJECTS = [

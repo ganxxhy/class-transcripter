@@ -15,8 +15,8 @@ sys.path.insert(0, str(ROOT / "src"))
 from estudio.domain import academics, scheduling, summary
 from estudio.application.academics import import_schedule
 from estudio.application.summaries import SummaryService, pending_summaries
-from estudio.infrastructure.summary_format import system_prompt, extract_json
-from estudio.infrastructure.sqlite_store import SQLiteClassRepository
+from estudio.infrastructure.providers.summary_format import system_prompt, extract_json
+from estudio.infrastructure.storage.sqlite_store import SQLiteClassRepository
 
 
 class AcademicTests(unittest.TestCase):

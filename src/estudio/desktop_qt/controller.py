@@ -303,7 +303,7 @@ class DesktopController(QObject):
         except Exception as error:
             hardware = {"error": "No se pudo comprobar la aceleración."}
             self.session.log(f"No se pudo comprobar la aceleración: {error}")
-        from estudio.infrastructure import model_storage
+        from estudio.infrastructure.transcription.models import model_storage
         try:
             storage = model_storage.inventory(self.config.RUTA_DATOS, a, self._loaded_model_name())
         except (OSError, ValueError) as error:
@@ -312,7 +312,7 @@ class DesktopController(QObject):
             storage["accelerators"] = model_storage.accelerator_inventory(self.config.RUTA_DATOS, a, *self._accelerator_state())
         except (OSError, ValueError) as error:
             storage["acceleratorError"] = str(error)
-        from estudio.infrastructure import update_cache
+        from estudio.infrastructure.system import update_cache
         try:
             update_storage = update_cache.inventory(self.config.RUTA_DATOS)
         except (OSError, ValueError) as error:
@@ -941,7 +941,7 @@ class DesktopController(QObject):
         def work():
             if os.environ.get("AGENTE_CLASES_DATOS"):
                 raise RuntimeError("La limpieza del inicio no está disponible en una instancia aislada.")
-            from estudio.infrastructure.login_registration import cleanup_test_startups
+            from estudio.infrastructure.system.login_registration import cleanup_test_startups
             removed = cleanup_test_startups()
             return f"Entradas de prueba eliminadas: {len(removed)}."
         self._action(work, refresh_settings=True)
@@ -969,7 +969,7 @@ class DesktopController(QObject):
 
     def _change_model_storage(self, parent, copy_models=False):
         def work():
-            from estudio.infrastructure.model_storage import private_cache, import_cache
+            from estudio.infrastructure.transcription.models.model_storage import private_cache, import_cache
             self.session._begin_maintenance()
             try:
                 cfg = self.config.cargar()
@@ -993,7 +993,7 @@ class DesktopController(QObject):
         if not selected:
             return
         def work():
-            from estudio.infrastructure.model_storage import import_cache
+            from estudio.infrastructure.transcription.models.model_storage import import_cache
             self.session._begin_maintenance()
             try:
                 result = import_cache(self.config.RUTA_DATOS, self.config.cargar()["ajustes"], selected, report=self.accelerationProgressEvent.emit)
@@ -1006,7 +1006,7 @@ class DesktopController(QObject):
     @Slot()
     def pruneStoredBlobs(self):
         def work():
-            from estudio.infrastructure.model_storage import prune_shared_blobs
+            from estudio.infrastructure.transcription.models.model_storage import prune_shared_blobs
             self.session._begin_maintenance()
             try:
                 count = prune_shared_blobs(self.config.RUTA_DATOS, self.config.cargar()["ajustes"])
@@ -1018,7 +1018,7 @@ class DesktopController(QObject):
     @Slot(str)
     def removeAcceleratorModel(self, model_id):
         def work():
-            from estudio.infrastructure.model_storage import remove_accelerator_model
+            from estudio.infrastructure.transcription.models.model_storage import remove_accelerator_model
             self.session._begin_maintenance()
             try:
                 remove_accelerator_model(self.config.RUTA_DATOS, self.config.cargar()["ajustes"], model_id, *self._accelerator_state())
@@ -1033,14 +1033,14 @@ class DesktopController(QObject):
             self.message.emit("Estudio está ocupado. Espera un momento.", True)
             return
         def work():
-            from estudio.infrastructure.model_storage import storage_overview
+            from estudio.infrastructure.transcription.models.model_storage import storage_overview
             return {**self._collect(full=True), "storageOverview": storage_overview(self.config.RUTA_DATOS, self.config.cargar()["ajustes"])}
         self._submit("action", work, action=True)
 
     @Slot()
     def cleanUpdateStorage(self):
         def work():
-            from estudio.infrastructure.update_cache import clean
+            from estudio.infrastructure.system.update_cache import clean
             count = clean(self.config.RUTA_DATOS)
             return f"Archivos de actualización eliminados: {count}."
         self._action(work, refresh_settings=True)
@@ -1048,7 +1048,7 @@ class DesktopController(QObject):
     @Slot(str)
     def downloadStoredModel(self, name):
         def work():
-            from estudio.infrastructure.model_download import prepare_model, MODEL_REPOSITORIES
+            from estudio.infrastructure.transcription.models.model_download import prepare_model, MODEL_REPOSITORIES
             if name not in MODEL_REPOSITORIES:
                 raise ValueError("Modelo no reconocido.")
             self.session._begin_maintenance()
@@ -1063,7 +1063,7 @@ class DesktopController(QObject):
     @Slot()
     def cleanIncompleteModels(self):
         def work():
-            from estudio.infrastructure.model_storage import clean_incomplete
+            from estudio.infrastructure.transcription.models.model_storage import clean_incomplete
             self.session._begin_maintenance()
             try:
                 count = clean_incomplete(self.config.RUTA_DATOS, self.config.cargar()["ajustes"])
@@ -1075,7 +1075,7 @@ class DesktopController(QObject):
     @Slot(str)
     def removeStoredModel(self, repo):
         def work():
-            from estudio.infrastructure.model_storage import remove_model
+            from estudio.infrastructure.transcription.models.model_storage import remove_model
             self.session._begin_maintenance()
             try:
                 remove_model(self.config.RUTA_DATOS, self.config.cargar()["ajustes"], repo, self._loaded_model_name())
@@ -1153,7 +1153,7 @@ class DesktopController(QObject):
         if self.busy:
             return
         def collect_update():
-            from estudio import actualizacion
+            from estudio.infrastructure.system import updates as actualizacion
             from estudio.version import VERSION
             info = actualizacion.buscar(forzar=True)
             actualizacion.revisar_panel(info)

@@ -2,7 +2,7 @@
 así que si el ordenador se apaga a mitad de clase no se pierde lo transcrito."""
 import json
 import os
-from estudio.infrastructure.file_lock import FileLock
+from estudio.infrastructure.storage.file_lock import FileLock
 from datetime import datetime
 
 from estudio.config.settings import RUTA_DATOS

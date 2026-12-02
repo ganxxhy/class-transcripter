@@ -1,0 +1,1 @@
+"""Openvino infrastructure adapters."""

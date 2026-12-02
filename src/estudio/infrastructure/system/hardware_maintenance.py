@@ -8,10 +8,10 @@ from estudio.acceleration_advice import acceleration_advice, install_done_text, 
 def acceleration_status(settings, data_directory, log=print, *, vendors=None):
     """Detect GPU vendors and installed engines without loading any GPU runtime."""
     from estudio.acceleration_advice import AccelerationStatus
-    from estudio.infrastructure.gpu_detection import detect_gpu_vendors
-    from estudio.infrastructure.openvino_runtime import install_running, pack_available
-    from estudio.infrastructure.openvino_whisper import OpenVinoWhisper
-    from estudio.infrastructure.vulkan_whisper import VulkanWhisper
+    from estudio.infrastructure.system.gpu_detection import detect_gpu_vendors
+    from estudio.infrastructure.transcription.openvino.runtime import install_running, pack_available
+    from estudio.infrastructure.transcription.openvino.engine import OpenVinoWhisper
+    from estudio.infrastructure.transcription.vulkan.engine import VulkanWhisper
     data = Path(data_directory)
     vendors = detect_gpu_vendors() if vendors is None else vendors
     return AccelerationStatus(vendors, "intel" in vendors and OpenVinoWhisper(data / "openvino", settings, log).ready(),
@@ -21,7 +21,7 @@ def acceleration_status(settings, data_directory, log=print, *, vendors=None):
 
 def install_openvino_pack(settings, data_directory, log=print, include_model=True):
     """Download the OpenVINO runtime and model for Intel GPUs; returns a message when the model needs a manual step."""
-    from estudio.infrastructure.openvino_runtime import install_acceleration_pack
+    from estudio.infrastructure.transcription.openvino.runtime import install_acceleration_pack
     return install_acceleration_pack(Path(data_directory) / "openvino", settings, log, include_model)
 
 
@@ -31,9 +31,9 @@ class HardwareMaintenance:
         self.data_directory = data_directory
 
     def hardware_status(self, log):
-        from estudio.infrastructure.gpu_detection import detect_gpu_vendors
-        from estudio.infrastructure.vulkan_whisper import VulkanWhisper
-        from estudio.infrastructure.vulkan_models import download_size
+        from estudio.infrastructure.system.gpu_detection import detect_gpu_vendors
+        from estudio.infrastructure.transcription.vulkan.engine import VulkanWhisper
+        from estudio.infrastructure.transcription.vulkan.models import download_size
         settings = self.load_config()["ajustes"]
         vendors = detect_gpu_vendors()
         intel = {"detected": "intel" in vendors, "canInstall": False, "text": ""}
@@ -79,20 +79,20 @@ class HardwareMaintenance:
     def install_vulkan(self, log, progress):
         if not self.hardware_status(log)["vulkan"]["canInstall"]:
             raise RuntimeError("La descarga de modelos Vulkan no está disponible o no es necesaria.")
-        from estudio.infrastructure.vulkan_models import download_vulkan_models
+        from estudio.infrastructure.transcription.vulkan.models import download_vulkan_models
         download_vulkan_models(Path(self.data_directory) / "vulkan", self.load_config()["ajustes"], progress)
-        from estudio.infrastructure.vulkan_whisper import VulkanWhisper
+        from estudio.infrastructure.transcription.vulkan.engine import VulkanWhisper
         engine = VulkanWhisper(os.path.join(self.data_directory, "vulkan"), self.load_config()["ajustes"], log)
         if not all(engine.model_resources()):
             raise RuntimeError("Los modelos Vulkan no están completos.")
         return "Modelos Vulkan preparados. Selecciona Vulkan en Dispositivo, guarda y reinicia Estudio para probar la GPU."
 
     def cuda_status(self, vendors=None):
-        from estudio.infrastructure.cuda_runtime import status
+        from estudio.infrastructure.transcription.whisper.cuda_runtime import status
         return status(os.path.join(self.data_directory, "cuda"), vendors=vendors)
 
     def install_cuda(self, log, progress):
-        from estudio.infrastructure.cuda_runtime import install_runtime
+        from estudio.infrastructure.transcription.whisper.cuda_runtime import install_runtime
         if not self.cuda_status()["canInstall"]:
             raise RuntimeError("La instalación de CUDA no está disponible o no es necesaria.")
         install_runtime(os.path.join(self.data_directory, "cuda"), progress)

@@ -10,7 +10,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 from estudio.config import settings
-from estudio.infrastructure import model_cache, model_storage
+from estudio.infrastructure.transcription.models import model_cache, model_storage
 
 
 class ConfigurationTests(unittest.TestCase):

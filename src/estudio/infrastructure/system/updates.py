@@ -267,7 +267,7 @@ class UpdateJob:
                 raise RuntimeError("Estás ejecutando Estudio desde el código: actualiza con git pull.")
             def progress(done, total):
                 e.update(hecho=done, total=total)
-            from estudio.infrastructure.update_cache import stage
+            from estudio.infrastructure.system.update_cache import stage
             path = stage(config.RUTA_DATOS, self._info, _verificar_descarga, progress)
             e["estado"] = "instalando"
             if ES_LINUX:

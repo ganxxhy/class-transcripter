@@ -3,9 +3,9 @@ from pathlib import Path
 import os
 import re
 
-from .file_lock import try_file_lock
+from estudio.infrastructure.storage.file_lock import try_file_lock
 
-from .model_cache import MARKER, location, private_cache, current_cache
+from estudio.infrastructure.transcription.models.model_cache import MARKER, location, private_cache, current_cache
 
 
 def _files_size(directory, boundary, *, follow_file_links=False):
@@ -32,7 +32,7 @@ def _files_size(directory, boundary, *, follow_file_links=False):
 
 
 def inventory(data_dir, settings, loaded_name=""):
-    from .model_download import MODEL_REPOSITORIES, missing_files
+    from estudio.infrastructure.transcription.models.model_download import MODEL_REPOSITORIES, missing_files
     root = private_cache(data_dir, settings)
     selected = settings.get("modelo_whisper", "auto")
     protected = {MODEL_REPOSITORIES.get(name, name) for name in (selected, loaded_name) if name}
@@ -126,7 +126,7 @@ def _snapshot_for(root, repo):
     snapshot = folder / 'snapshots' / revision
     if not _plain_directory(snapshot):
         return None
-    from .model_download import missing_files, REQUIRED
+    from estudio.infrastructure.transcription.models.model_download import missing_files, REQUIRED
     if missing_files(snapshot):
         return None
     names = [*REQUIRED, *(p.name for p in snapshot.glob('vocabulary.*'))]
@@ -147,7 +147,7 @@ def import_cache(data_dir, settings, source, *, report=lambda text: None):
     """
     import shutil
     import tempfile
-    from .model_download import MODEL_REPOSITORIES, missing_files
+    from estudio.infrastructure.transcription.models.model_download import MODEL_REPOSITORIES, missing_files
     source = Path(source).expanduser().resolve(strict=True)
     if not source.is_dir():
         raise ValueError('Selecciona una carpeta hub de Hugging Face.')
@@ -277,7 +277,8 @@ def prune_shared_blobs(data_dir, settings):
 
 
 def accelerator_inventory(data_dir, settings, running_settings=None, active_engine=''):
-    from . import vulkan_models, openvino_models
+    from estudio.infrastructure.transcription.vulkan import models as vulkan_models
+    from estudio.infrastructure.transcription.openvino import models as openvino_models
     data = Path(data_dir).resolve()
     configured = [settings, running_settings or settings]
     vulkan_protected = active_engine == 'vulkan' or any(a.get('dispositivo', 'auto') == 'vulkan' for a in configured)
@@ -307,7 +308,7 @@ def accelerator_inventory(data_dir, settings, running_settings=None, active_engi
 
 
 def remove_accelerator_model(data_dir, settings, model_id, running_settings=None, active_engine=''):
-    from . import openvino_models
+    from estudio.infrastructure.transcription.openvino import models as openvino_models
     data = Path(data_dir).resolve()
     row = next((r for r in accelerator_inventory(data, settings, running_settings, active_engine) if r['id'] == model_id), None)
     if not row or row['protected']:

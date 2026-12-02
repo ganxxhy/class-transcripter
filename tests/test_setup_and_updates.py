@@ -15,8 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src'))
 from estudio.desktop_qt import setup_state, data, desktop_integration, provider_settings, appearance, title_bar
 from estudio.config import settings as config
-from estudio import actualizacion
-from estudio.infrastructure import update_cache
+from estudio.infrastructure.system import updates as actualizacion
+from estudio.infrastructure.system import update_cache
 
 
 class SetupTests(unittest.TestCase):
@@ -132,7 +132,7 @@ class SetupTests(unittest.TestCase):
 
 class CacheTests(unittest.TestCase):
     def test_cleanup_managed_updates_only_and_respects_download_lock(self):
-        from estudio.infrastructure.file_lock import try_file_lock
+        from estudio.infrastructure.storage.file_lock import try_file_lock
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             directory = root / "updates"

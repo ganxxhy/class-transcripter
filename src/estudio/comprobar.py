@@ -44,7 +44,7 @@ def main():
 def openvino():
     """--comprobar-openvino: import the downloaded OpenVINO runtime inside the frozen app and list its devices."""
     from pathlib import Path
-    from estudio.infrastructure.openvino_runtime import probe_runtime
+    from estudio.infrastructure.transcription.openvino.runtime import probe_runtime
     from estudio.config.settings import RUTA_DATOS
     try:
         message = f"ok openvino {probe_runtime(Path(RUTA_DATOS) / 'openvino')}"
@@ -62,7 +62,7 @@ def whisper_smoke():
     """Download a real small public model and execute CPU inference in the frozen app."""
     import os
     from pathlib import Path
-    from estudio.infrastructure.whisper import Transcriptor
+    from estudio.infrastructure.transcription.whisper.engine import Transcriptor
     root = Path(os.environ["AGENTE_CLASES_DATOS"])
     root.mkdir(parents=True, exist_ok=True)
     log_path = root / "whisper-smoke.log"

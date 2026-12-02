@@ -7,8 +7,8 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from estudio.infrastructure.sqlite_store import SQLiteClassRepository
-from estudio.infrastructure.sqlite_migration import migrate_classes
+from estudio.infrastructure.storage.sqlite_store import SQLiteClassRepository
+from estudio.infrastructure.storage.sqlite_migration import migrate_classes
 
 
 class SQLiteStoreTests(unittest.TestCase):
@@ -85,7 +85,7 @@ class SQLiteStoreTests(unittest.TestCase):
         self.assertEqual(self.repository.marcar_hecho("c", True), {"hechos": ["b", "c"]})
 
     def test_verified_activation(self):
-        from estudio.infrastructure.storage_activation import activate_sqlite, active_database
+        from estudio.infrastructure.storage.storage_activation import activate_sqlite, active_database
         root = self.root / "activation"
         source = root / "clases"
         source.mkdir(parents=True)
@@ -103,7 +103,7 @@ class SQLiteStoreTests(unittest.TestCase):
         self.assertEqual(activate_sqlite(root, offline_confirmed=True), database)
 
     def test_invalid_snapshot_does_not_activate(self):
-        from estudio.infrastructure.storage_activation import activate_sqlite, active_database
+        from estudio.infrastructure.storage.storage_activation import activate_sqlite, active_database
         root = self.root / "invalid"
         source = root / "clases"
         source.mkdir(parents=True)
@@ -114,7 +114,7 @@ class SQLiteStoreTests(unittest.TestCase):
         self.assertFalse((root / "classes.sqlite3").exists())
 
     def test_empty_activation_and_retry(self):
-        from estudio.infrastructure.storage_activation import activate_sqlite
+        from estudio.infrastructure.storage.storage_activation import activate_sqlite
         root = self.root / "empty"
         database = activate_sqlite(root, offline_confirmed=True)
         (root / "sqlite-active.json").unlink()
@@ -132,14 +132,14 @@ class SQLiteStoreTests(unittest.TestCase):
         import subprocess
         class_id = self.repository.crear_clase("math", "Math", "manual")
         agent = str(Path(__file__).resolve().parents[1] / "src")
-        script = "import sys; sys.path.insert(0, sys.argv[1]); from estudio.infrastructure.sqlite_store import SQLiteClassRepository; r=SQLiteClassRepository(sys.argv[2]); [r.anadir_segmentos(sys.argv[3], [{'ini': i, 'fin': i+1, 'texto': 'word'}]) for i in range(20)]"
+        script = "import sys; sys.path.insert(0, sys.argv[1]); from estudio.infrastructure.storage.sqlite_store import SQLiteClassRepository; r=SQLiteClassRepository(sys.argv[2]); [r.anadir_segmentos(sys.argv[3], [{'ini': i, 'fin': i+1, 'texto': 'word'}]) for i in range(20)]"
         processes = [subprocess.Popen([sys.executable, "-c", script, agent, str(self.path), class_id]) for _ in range(3)]
         for process in processes:
             self.assertEqual(process.wait(timeout=60), 0)
         self.assertEqual(self.repository.listar()[0]["n_segmentos"], 60)
 
     def test_mandatory_storage_preserves_legacy_backup(self):
-        from estudio.infrastructure.storage_activation import ensure_sqlite
+        from estudio.infrastructure.storage.storage_activation import ensure_sqlite
         root = self.root / "mandatory"
         source = root / "clases"
         source.mkdir(parents=True)
@@ -154,7 +154,7 @@ class SQLiteStoreTests(unittest.TestCase):
         self.assertEqual(ensure_sqlite(root), database)
 
     def test_recreated_legacy_directory_is_preserved(self):
-        from estudio.infrastructure.storage_activation import ensure_sqlite
+        from estudio.infrastructure.storage.storage_activation import ensure_sqlite
         root = self.root / "recreated"
         database = ensure_sqlite(root)
         source = root / "clases"
@@ -172,7 +172,7 @@ class SQLiteStoreTests(unittest.TestCase):
 
     def test_changed_snapshot_is_not_activated(self):
         from unittest.mock import patch
-        from estudio.infrastructure import storage_activation
+        from estudio.infrastructure.storage import storage_activation
         root = self.root / "changed"
         source = root / "clases"
         source.mkdir(parents=True)
@@ -194,7 +194,7 @@ class SQLiteStoreTests(unittest.TestCase):
         import subprocess
         root = self.root / "concurrent"
         agent = str(Path(__file__).resolve().parents[1] / "src")
-        script = "import sys; sys.path.insert(0, sys.argv[1]); from estudio.infrastructure.storage_activation import ensure_sqlite; ensure_sqlite(sys.argv[2])"
+        script = "import sys; sys.path.insert(0, sys.argv[1]); from estudio.infrastructure.storage.storage_activation import ensure_sqlite; ensure_sqlite(sys.argv[2])"
         processes = [subprocess.Popen([sys.executable, "-c", script, agent, str(root)]) for _ in range(3)]
         for process in processes:
             self.assertEqual(process.wait(timeout=60), 0)

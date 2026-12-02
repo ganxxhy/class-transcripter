@@ -69,7 +69,7 @@ class MeteredAudioInput:
 
     def open(self, selection, callback, log):
         import sounddevice as sd
-        from estudio.infrastructure.audio import buscar_microfono
+        from estudio.infrastructure.audio.capture import buscar_microfono
         device = buscar_microfono(selection, log)
         info = sd.query_devices(device, "input")
         rate = int(info["default_samplerate"])

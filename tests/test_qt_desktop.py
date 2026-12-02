@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from estudio.desktop_qt import data, sky, weather, appearance, profile, diagnostics, system_accent, desktop_integration, title_bar
 from estudio.application import summary_policy
-from estudio.infrastructure.audio_meter import AudioBatcher
+from estudio.infrastructure.audio.meter import AudioBatcher
 import tempfile
 import numpy as np
 
@@ -90,8 +90,8 @@ class DataTests(unittest.TestCase):
 
     def test_demo_profile_isolated_real_storage_and_varied_contents(self):
         import importlib.util
-        from estudio.infrastructure.storage_activation import active_database
-        from estudio.infrastructure.sqlite_store import SQLiteClassRepository
+        from estudio.infrastructure.storage.storage_activation import active_database
+        from estudio.infrastructure.storage.sqlite_store import SQLiteClassRepository
         spec = importlib.util.spec_from_file_location("seed_demo", ROOT / "tools" / "seed_demo.py")
         demo = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(demo)
@@ -645,7 +645,7 @@ class DataTests(unittest.TestCase):
         self.assertFalse(summary_policy.may_schedule(cfg, provider))
 
     def test_auto_summary_recovery_does_not_dispatch_and_respects_job_lock(self):
-        from estudio.infrastructure.sqlite_store import SQLiteClassRepository
+        from estudio.infrastructure.storage.sqlite_store import SQLiteClassRepository
         from unittest.mock import Mock
         with tempfile.TemporaryDirectory() as folder:
             repo = Mock()

@@ -1,0 +1,1 @@
+"""Whisper infrastructure adapters."""

@@ -18,8 +18,8 @@ import zipfile
 
 import numpy
 
-from .downloads import fetch_verified
-from .file_lock import try_file_lock
+from estudio.infrastructure.downloads.verified import fetch_verified
+from estudio.infrastructure.storage.file_lock import try_file_lock
 
 RUNTIME_VERSION = "2026.4.1"
 NUMPY_BELOW = (2, 6)  # openvino 2026.4.1 requires numpy<2.6
@@ -180,7 +180,7 @@ def install_running(directory):
 
 def _require_free_space(directory, include_model):
     """Fail early with a readable message instead of a disk error in the middle of a 1.5 GB download."""
-    from .openvino_models import MODEL_DIRECTORY, model_complete
+    from estudio.infrastructure.transcription.openvino.models import MODEL_DIRECTORY, model_complete
     needed = 0
     if importlib.util.find_spec("openvino_genai") is None and not runtime_installed(directory):
         needed += RUNTIME_SPACE
@@ -208,7 +208,7 @@ def install_acceleration_pack(directory, settings, log=print, include_model=True
             runtime_downloader(directory, log)
         if include_model:
             if model_downloader is None:
-                from .openvino_models import download_openvino_model as model_downloader
+                from estudio.infrastructure.transcription.openvino.models import download_openvino_model as model_downloader
             if not model_downloader(directory, settings, log):
                 model = (settings or {}).get("modelo_whisper", "auto")
                 return (f"El motor de OpenVINO está instalado, pero con el modelo «{model}» hay que colocar "

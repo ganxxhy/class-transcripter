@@ -2,7 +2,7 @@
 import json
 from estudio.domain.ports import IAIProvider
 from estudio.domain.summary import SUMMARY_SCHEMA as ESQUEMA, check_summary
-from estudio.infrastructure.summary_format import system_prompt, extract_json
+from estudio.infrastructure.providers.summary_format import system_prompt, extract_json
 
 
 class ClaudeProvider:
@@ -26,7 +26,7 @@ class ChatGPTProvider:
     """Use the signed-in ChatGPT plan; never fall back to API-key billing."""
 
     def generar(self, cfg, clave, usuario):
-        from estudio.infrastructure.chatgpt import SESSION
+        from estudio.infrastructure.providers.chatgpt import SESSION
 
         account_id = cfg["ajustes"].get("chatgpt_account_id") or SESSION.status()["active"]
         model = cfg["ajustes"].get("modelo_chatgpt", "").strip()

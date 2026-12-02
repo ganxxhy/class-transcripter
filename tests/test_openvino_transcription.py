@@ -11,11 +11,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from hashlib import sha256
 
-from estudio.infrastructure import openvino_models
-from estudio.infrastructure.openvino_models import (MODEL_DIRECTORY, REPO, REVISION, VERIFIED, ProgressReporter,
+from estudio.infrastructure.transcription.openvino import models as openvino_models
+from estudio.infrastructure.transcription.openvino.models import (MODEL_DIRECTORY, REPO, REVISION, VERIFIED, ProgressReporter,
                                            directory_size, download_openvino_model, model_complete, verify_model)
-from estudio.infrastructure.openvino_whisper import OpenVinoWhisper
-from estudio.infrastructure.transcription import LocalTranscriber
+from estudio.infrastructure.transcription.openvino.engine import OpenVinoWhisper
+from estudio.infrastructure.transcription.engine import LocalTranscriber
 
 
 FAKE_CONTENT = {"config.json": b"{}", "openvino_encoder_model.xml": b"<xml/>", "openvino_decoder_model.bin": b"weights"}
@@ -113,7 +113,7 @@ class OpenVinoRuntimeProblemTests(unittest.TestCase):
         self.enterContext(patch.object(openvino_models, "MODEL_FILES", FAKE_FILES))
         files = FakeModelDirectory(self)
         backend = OpenVinoWhisper(files.root, {}, Mock(), Mock())
-        with patch("estudio.infrastructure.openvino_whisper.activate_runtime", return_value="numpy no compatible"):
+        with patch("estudio.infrastructure.transcription.openvino.engine.activate_runtime", return_value="numpy no compatible"):
             with self.assertRaisesRegex(RuntimeError, "numpy no compatible"):
                 backend.cargar()
 
@@ -122,8 +122,8 @@ class OpenVinoSelectionTests(unittest.TestCase):
     def setUp(self):
         directory = self.enterContext(TemporaryDirectory())
         self.log = Mock()
-        self.make_legacy = self.enterContext(patch("estudio.infrastructure.transcription.Transcriptor"))
-        self.cuda = self.enterContext(patch("estudio.infrastructure.transcription.cuda_available", return_value=False))
+        self.make_legacy = self.enterContext(patch("estudio.infrastructure.transcription.engine.Transcriptor"))
+        self.cuda = self.enterContext(patch("estudio.infrastructure.transcription.engine.cuda_available", return_value=False))
         self.backend = LocalTranscriber({}, directory, self.log)
         self.backend.vulkan = Mock()
         self.backend.openvino = Mock()

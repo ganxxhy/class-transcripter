@@ -3,7 +3,7 @@ import os
 import re
 import numpy as np
 
-from .model_download import prepare_model
+from estudio.infrastructure.transcription.models.model_download import prepare_model
 
 # Frases que Whisper se inventa en silencios (muy típicas en español)
 ALUCINACIONES = [
@@ -42,7 +42,7 @@ def _cpu_potente():
 def _preparar_dlls_cuda():
     """Expose NVIDIA libraries and return those that the native loader cannot load."""
     from estudio.config.settings import RUTA_DATOS
-    from .cuda_runtime import missing_libraries
+    from estudio.infrastructure.transcription.whisper.cuda_runtime import missing_libraries
     return missing_libraries(os.path.join(RUTA_DATOS, "cuda"))
 
 

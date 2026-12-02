@@ -9,9 +9,9 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
-from estudio.infrastructure.file_lock import try_file_lock
-from estudio.infrastructure.model_storage import private_cache
-from estudio.infrastructure.uninstall_data import assert_standard_data_idle, purge_standard_data
+from estudio.infrastructure.storage.file_lock import try_file_lock
+from estudio.infrastructure.transcription.models.model_storage import private_cache
+from estudio.infrastructure.system.uninstall_data import assert_standard_data_idle, purge_standard_data
 from estudio import app
 
 

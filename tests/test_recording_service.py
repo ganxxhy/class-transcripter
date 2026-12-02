@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from estudio.application.recording_service import RecordingService
 from estudio.application.summary_policy import recover_recordings
-from estudio.infrastructure.sqlite_store import SQLiteClassRepository
+from estudio.infrastructure.storage.sqlite_store import SQLiteClassRepository
 
 
 class RecordingServiceTests(unittest.TestCase):
@@ -113,8 +113,8 @@ class RecordingServiceTests(unittest.TestCase):
 
     def test_composition_injects_metered_capture_with_same_repository(self):
         from estudio import bootstrap
-        from estudio.infrastructure.audio_meter import MeteredAudioInput
-        from estudio.infrastructure.hardware_maintenance import HardwareMaintenance
+        from estudio.infrastructure.audio.meter import MeteredAudioInput
+        from estudio.infrastructure.system.hardware_maintenance import HardwareMaintenance
         with patch.object(bootstrap, "cargar", return_value=self.config), \
                 patch.object(bootstrap, "build_repository", return_value=self.repository), \
                 patch.object(bootstrap, "build_motor", return_value=self.motor) as build:

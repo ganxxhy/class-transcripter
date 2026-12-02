@@ -1,5 +1,5 @@
 """Native microphone test. The stream is discarded, never saved or transcribed."""
-from estudio.infrastructure.audio_meter import MeteredAudioInput
+from estudio.infrastructure.audio.meter import MeteredAudioInput
 
 
 def run_microphone_test(selection):

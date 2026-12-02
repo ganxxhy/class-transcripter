@@ -184,7 +184,7 @@ jobs:
           --hidden-import PySide6.QtPrintSupport
           --hidden-import PySide6.QtNetwork
           --hidden-import estudio.registrar_mcp
-          --hidden-import estudio.actualizacion
+          --hidden-import estudio.infrastructure.system.updates
           --hidden-import estudio.version
           agente/app.py
 
@@ -523,10 +523,10 @@ jobs:
           --hidden-import PySide6.QtPrintSupport
           --hidden-import PySide6.QtNetwork
           --hidden-import estudio.registrar_mcp
-          --hidden-import estudio.actualizacion
+          --hidden-import estudio.infrastructure.system.updates
           --hidden-import estudio.version
           --hidden-import estudio.mcp_servidor
-          --hidden-import estudio.linux_desktop
+          --hidden-import estudio.infrastructure.system.linux_desktop
           --hidden-import estudio.comprobar
           agente/app.py
 

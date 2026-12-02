@@ -1,6 +1,6 @@
 """Compatibility exports for the summary contract and provider formatting."""
 from estudio.domain.summary import SUMMARY_SCHEMA as ESQUEMA, check_summary
-from estudio.infrastructure.summary_format import SYSTEM_PROMPT as SISTEMA, system_prompt, extract_json
+from estudio.infrastructure.providers.summary_format import SYSTEM_PROMPT as SISTEMA, system_prompt, extract_json
 
 
 def sistema(cfg=None):

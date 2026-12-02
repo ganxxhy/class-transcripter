@@ -3,8 +3,8 @@ from . import almacen, horario, resumen
 from estudio.config.settings import RUTA_DATOS, cargar, nombre_asignatura, resumen_en_pc
 from .transcripcion import Transcriptor
 from estudio.application.recording import RecordingEngine, SR, MIN_FRAG_S, MAX_FRAG_S, SILENCIO_S, _a_16k
-from estudio.infrastructure.recording_files import write_status, open_wave
-from estudio.infrastructure.audio import SoundDeviceInput, microfonos, buscar_microfono, _microfono_linux, SERVIDORES_SONIDO
+from estudio.infrastructure.storage.recording_files import write_status, open_wave
+from estudio.infrastructure.audio.capture import SoundDeviceInput, microfonos, buscar_microfono, _microfono_linux, SERVIDORES_SONIDO
 
 
 class Motor(RecordingEngine):

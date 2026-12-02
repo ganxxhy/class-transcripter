@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 # Compatibility exports for existing developer and desktop callers.
-from estudio.infrastructure.login_registration import (
+from estudio.infrastructure.system.login_registration import (
     LoginRegistration, cleanup_test_startups, desktop_exec, login_command,
 )
 

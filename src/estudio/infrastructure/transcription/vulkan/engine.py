@@ -9,8 +9,8 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from .whisper import format_segments, normalize_audio
-from .vulkan_models import model_file_ready
+from estudio.infrastructure.transcription.whisper.engine import format_segments, normalize_audio
+from estudio.infrastructure.transcription.vulkan.models import model_file_ready
 
 
 SAMPLE_RATE = 16000

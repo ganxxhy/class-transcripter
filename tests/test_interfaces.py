@@ -69,7 +69,7 @@ class ContratosTest(unittest.TestCase):
     def setUp(self):
         # The legacy module stores its paths at import time. Isolate these
         # contracts even when another suite has activated SQLite in its profile.
-        from estudio.infrastructure.file_lock import FileLock
+        from estudio.infrastructure.storage.file_lock import FileLock
         root = self.enterContext(tempfile.TemporaryDirectory())
         data = os.path.join(root, "datos")
         self.enterContext(patch.multiple(almacen, RUTA_DATOS=data,

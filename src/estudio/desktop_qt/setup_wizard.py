@@ -111,7 +111,7 @@ class SetupController(QObject):
             self.report('Cambia la ubicación desde Ajustes para poder trasladar los modelos existentes.', True)
             return
         try:
-            from estudio.infrastructure.model_storage import private_cache
+            from estudio.infrastructure.transcription.models.model_storage import private_cache
             selected = '' if reset else QFileDialog.getExistingDirectory(None, 'Carpeta para los modelos de Estudio')
             if not reset and not selected:
                 return
@@ -350,7 +350,7 @@ class SetupController(QObject):
     def testMic(self):
         if self.stream is not None:
             self.stopMic(); return
-        from estudio.infrastructure.audio_meter import MeteredAudioInput
+        from estudio.infrastructure.audio.meter import MeteredAudioInput
         try:
             self.meter = MeteredAudioInput()
             self.stream,self.mic_name = self.meter.open(self.a.get('microfono'),lambda *_:None,lambda *_:None)
@@ -371,8 +371,8 @@ class SetupController(QObject):
 
     @Slot()
     def detectHardware(self):
-        from estudio.infrastructure.gpu_detection import detect_gpu_vendors
-        from estudio.infrastructure.vulkan_whisper import VulkanWhisper
+        from estudio.infrastructure.system.gpu_detection import detect_gpu_vendors
+        from estudio.infrastructure.transcription.vulkan.engine import VulkanWhisper
         settings = copy.deepcopy(self.a)
         root = Path(self.config.RUTA_DATOS)
         def detect():
@@ -391,17 +391,17 @@ class SetupController(QObject):
         root = Path(self.config.RUTA_DATOS)
         def progress(text): self.worker_progress = str(text)
         def install():
-            from estudio.infrastructure.gpu_detection import detect_gpu_vendors
+            from estudio.infrastructure.system.gpu_detection import detect_gpu_vendors
             vendors = detect_gpu_vendors()
             if kind=='cuda' and 'nvidia' in vendors:
-                from estudio.infrastructure.cuda_runtime import install_runtime
+                from estudio.infrastructure.transcription.whisper.cuda_runtime import install_runtime
                 return install_runtime(root/'cuda',progress)
             if kind=='openvino' and 'intel' in vendors:
-                from estudio.infrastructure.openvino_runtime import install_acceleration_pack
+                from estudio.infrastructure.transcription.openvino.runtime import install_acceleration_pack
                 return install_acceleration_pack(root/'openvino',settings,progress)
             if kind=='vulkan' and {'amd','intel'}.intersection(vendors):
-                from estudio.infrastructure.vulkan_whisper import VulkanWhisper
-                from estudio.infrastructure.vulkan_models import download_vulkan_models
+                from estudio.infrastructure.transcription.vulkan.engine import VulkanWhisper
+                from estudio.infrastructure.transcription.vulkan.models import download_vulkan_models
                 worker = VulkanWhisper(root/'vulkan',settings,progress)
                 name,error = worker.hardware_probe()
                 if not worker.installed() or error: raise RuntimeError(error or 'Motor Vulkan no disponible.')

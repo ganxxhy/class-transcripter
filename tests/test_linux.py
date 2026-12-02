@@ -53,7 +53,7 @@ def test_claude_config_path_linux():
 
 def test_desktop_files():
     with tempfile.TemporaryDirectory() as t:
-        r = _run("import os, json; from estudio import linux_desktop as l; l.install(autostart=True); p = l._paths(); "
+        r = _run("import os, json; from estudio.infrastructure.system import linux_desktop as l; l.install(autostart=True); p = l._paths(); "
                  "out = {k: os.path.exists(v) for k, v in p.items()}; "
                  "out['exec'] = [x for x in open(p['autostart'], encoding='utf-8').read().splitlines() if x.startswith('Exec=')][0]; "
                  "l.uninstall(); out['gone'] = not os.path.exists(p['autostart']); print(json.dumps(out))",
@@ -63,7 +63,7 @@ def test_desktop_files():
 
 
 def test_updater_picks_appimage_on_linux():
-    r = _run("import sys; sys.platform = 'linux'; from estudio import actualizacion as a; "
+    r = _run("import sys; sys.platform = 'linux'; from estudio.infrastructure.system import updates as a; "
              "rel = {'tag_name': 'v2.0.0', 'assets': [{'name': 'Estudio-2.0.0-instalador.exe', 'browser_download_url': 'win', 'size': 1}, "
              "{'name': 'Estudio-2.0.0-x86_64.AppImage', 'browser_download_url': 'linux', 'size': 2}]}; "
              "print(__import__('json').dumps(a._resumen(rel)['instalador']))")

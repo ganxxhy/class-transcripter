@@ -35,7 +35,7 @@ def prepare_environment(args):
 
 def run_offline_model_operation(operation):
     """Headless accelerator downloads must not race desktop maintenance."""
-    from estudio.infrastructure.file_lock import try_file_lock
+    from estudio.infrastructure.storage.file_lock import try_file_lock
     from estudio.config.settings import RUTA_DATOS
     with try_file_lock(str(Path(RUTA_DATOS) / ".recording.lock")) as acquired:
         if not acquired:
@@ -53,7 +53,7 @@ def main(args=None):
                 or os.environ.get("AGENTE_CLASES_DATOS")):
             return 2
         from estudio.config import settings as config
-        from estudio.infrastructure.uninstall_data import assert_standard_data_idle, purge_standard_data
+        from estudio.infrastructure.system.uninstall_data import assert_standard_data_idle, purge_standard_data
         try:
             root = Path(config._documentos()) / "AgenteClases"
             if "--check-uninstall-ready" in args:
@@ -70,7 +70,7 @@ def main(args=None):
     if "--test-installer-launch" in args:
         if sys.platform != "win32" or os.environ.get("ESTUDIO_INSTALLER_TEST") != "1":
             raise RuntimeError("Installer test mode is disabled")
-        from estudio.actualizacion import launch_windows_installer
+        from estudio.infrastructure.system.updates import launch_windows_installer
         directory = Path(os.environ["ESTUDIO_INSTALLER_TEST_DIR"]).resolve()
         process = launch_windows_installer(
             str(directory / "installer-probe.exe"), str(directory / "install.log"))
@@ -90,7 +90,7 @@ def main(args=None):
     if "--integrar" in args or "--quitar-integracion" in args:
         if os.environ.get("AGENTE_CLASES_DATOS"):
             return 0
-        from estudio import linux_desktop
+        from estudio.infrastructure.system import linux_desktop
         if "--quitar-integracion" in args:
             linux_desktop.uninstall()
             from estudio import registrar_mcp
@@ -103,7 +103,7 @@ def main(args=None):
         comprobar.main()
         return
     if "--quitar-inicio" in args:
-        from estudio.infrastructure.login_registration import LoginRegistration
+        from estudio.infrastructure.system.login_registration import LoginRegistration
         if os.environ.get("AGENTE_CLASES_DATOS"):
             return 0
         LoginRegistration(desktop_script()).set(False)
@@ -115,7 +115,7 @@ def main(args=None):
         registrar_mcp.registrar(quitar="--quitar-mcp" in args)
         return
     if "--al-arrancar" in args or "--buscar-actualizacion" in args:
-        from estudio import actualizacion
+        from estudio.infrastructure.system import updates as actualizacion
         from estudio.desktop_qt.update_dialog import show_update
         if "--al-arrancar" in args:
             actualizacion.novedades_si_toca(show_window=show_update)

@@ -19,11 +19,11 @@ Estado de referencia: interfaz Qt nativa, paquete `src/estudio/` y separación i
 
 ### Persistencia y ejecución
 
-- `bootstrap.build_repository()` abre SQLite mediante `infrastructure.storage_activation.ensure_sqlite()` y `SQLiteClassRepository`. La activación migra los datos JSON históricos; el almacén JSON mantiene funciones de compatibilidad y bloquea escrituras cuando SQLite está activo. No es el almacén principal de la aplicación actual.
+- `bootstrap.build_repository()` abre SQLite mediante `infrastructure.storage.storage_activation.ensure_sqlite()` y `SQLiteClassRepository`. La activación migra los datos JSON históricos; el almacén JSON mantiene funciones de compatibilidad y bloquea escrituras cuando SQLite está activo. No es el almacén principal de la aplicación actual.
 - `config.json` mantiene las claves persistidas existentes. `--data-dir` se procesa antes de importar la configuración. Los perfiles explícitos aíslan los datos, el puntero y la caché privada de modelos; no deben registrar automáticamente el arranque normal ni modificar registros MCP externos.
 - En Windows empaquetado se conserva `Documentos\AgenteClases`; en Linux empaquetado se conservan las ubicaciones XDG. En desarrollo sin ruta explícita se utiliza actualmente `agente/`. La migración del código deberá separar la raíz del código, los recursos y los datos sin cambiar accidentalmente las ubicaciones existentes.
 - La captura y la transcripción se ejecutan fuera del hilo de UI. El adaptador de audio, el motor de transcripción y el repositorio son dependencias del motor. El final de captura pertenece a la captura; los trabajos de resumen reclaman su estado de forma atómica cuando usan el repositorio SQLite.
-- Los proveedores locales o remotos se seleccionan por configuración. El contrato de resúmenes, las herramientas MCP y los nombres persistidos se mantienen. El adaptador de cuenta ChatGPT permanece en `infrastructure/chatgpt.py`; los detalles están en [CHATGPT.md](CHATGPT.md).
+- Los proveedores locales o remotos se seleccionan por configuración. El contrato de resúmenes, las herramientas MCP y los nombres persistidos se mantienen. El adaptador de cuenta ChatGPT permanece en `infrastructure/providers/chatgpt.py`; los detalles están en [CHATGPT.md](CHATGPT.md).
 - La UI local es Qt Quick/QML nativa. El artefacto HTML de Claude sigue separado; no se reintroducen Tkinter ni pywebview.
 - Los paquetes de Windows y Linux incluyen recursos Qt, los trabajadores opcionales, manifiestos de compilación y pruebas de arranque. Los mecanismos de actualización, inicio de sesión, instancia única y desinstalación forman parte de los contratos de distribución. Véanse [REVISION_DISTRIBUCION.md](REVISION_DISTRIBUCION.md) y [SEGURIDAD_DISTRIBUCION.md](SEGURIDAD_DISTRIBUCION.md).
 
@@ -76,10 +76,10 @@ El dominio no depende de la UI, infraestructura ni composición. La aplicación 
 | --- | ---: | --- |
 | Servicio de grabación → composición, Qt, infraestructura y fachadas | 11 → 0 | Resuelto: contratos inyectados, política y mapeo en aplicación, captura medida y mantenimiento en infraestructura. |
 | Infraestructura → configuración/formato heredados | 4 → 0 | Resuelto: contrato de resumen y adaptador de configuración canónicos. |
-| Actualización → Qt y configuración heredada | 3 → 2 | Configuración resuelta; pendiente separar actualización y presentación. |
-| Lanzador Linux → registro de sesión en Qt | 1 | Adaptador de sistema operativo independiente. |
+| Actualización → Qt y configuración heredada | 3 → 0 | Resuelto: configuración canónica y presentación inyectada. |
+| Lanzador Linux → registro de sesión en Qt | 1 → 0 | Resuelto: adaptador de sistema operativo independiente. |
 
-Permanece el ciclo `actualizacion` ↔ `desktop_qt.update_dialog`. El ciclo entre `infrastructure.model_download` e `infrastructure.model_storage` se ha resuelto extrayendo la propiedad y resolución de caché a `infrastructure/model_cache.py`. El análisis incluye imports diferidos y no implica que exista un fallo de inicialización en ejecución. Se registran como grupos exactos: un grupo nuevo o una excepción de ciclo ya resuelta hacen fallar el control.
+Los dos grupos de ciclos originales están resueltos; el diálogo de actualización se inyecta desde la composición. El ciclo entre `infrastructure.transcription.models.model_download` e `infrastructure.transcription.models.model_storage` se ha resuelto extrayendo la propiedad y resolución de caché a `infrastructure/transcription/models/model_cache.py`. El análisis incluye imports diferidos y no implica que exista un fallo de inicialización en ejecución. Se registran como grupos exactos: un grupo nuevo o una excepción de ciclo ya resuelta hacen fallar el control.
 
 Las excepciones de `tools/check_architecture.py` se limitan a pares de módulos concretos y deben desaparecer cuando se resuelva su deuda. Una nueva dependencia prohibida, una excepción obsoleta o un módulo de primer nivel no clasificado hacen fallar el control. No se aceptará un aumento de excepciones para ocultar regresiones. Además, el dominio queda limitado a la biblioteca estándar y la aplicación a la biblioteca estándar y NumPy (utilizado por el motor de grabación); los SDK de infraestructura y Qt no se importan directamente desde estas capas. Las capas de presentación e integración todavía tienen accesos directos a adaptadores que se revisarán durante sus respectivas migraciones.
 
@@ -94,7 +94,8 @@ Las excepciones de `tools/check_architecture.py` se limitan a pares de módulos 
 | 27 | Sesión de grabación: desacoplar adaptadores, política de resúmenes y lectura de transcripción. |
 | 27a | Completar el desacoplamiento de horario, contratos de resúmenes y lógica académica existente. |
 | 28 | Configuración canónica y separación de propiedad de caché de modelos de su descarga y mantenimiento. |
-| 28a y siguientes | Infraestructura: almacenamiento, proveedores, audio, motores, descargas y sistema. |
+| 28a | Separación de actualización, caché de instaladores y registro de inicio de sesión. |
+| 28b | Organización de adaptadores en subpaquetes de infraestructura y validación de imports canónicos. |
 | 29 | Presentación Python: responsabilidades de controladores y modelos de presentación. |
 | 30 | Presentación QML: vistas y componentes sin cambiar el diseño validado. |
 | 31 | Integraciones MCP, empaquetado y componentes nativos. |
@@ -140,8 +141,8 @@ Para reconstruir una release histórica anterior a esta migración, utilizar el 
 
 - `application/summary_policy.py` conserva la preferencia de resúmenes automáticos y recupera las clases y trabajos interrumpidos mediante `RecoveryRepository`. SQLite expone el mismo bloqueo por clase que usa el trabajo de resumen; no cambia el esquema ni la ruta de los bloqueos.
 - `application/transcripts.py` comparte el modelo de lectura de segmentos entre la sesión y la presentación, conservando el formato de tiempos y texto.
-- `infrastructure/audio_meter.py` contiene el adaptador PortAudio de captura medida; mantiene los tamaños de bloque y el fallback. `infrastructure/hardware_maintenance.py` agrupa operaciones concretas de GPU; el caso de uso conserva confirmación, exclusión mutua, restricciones y progreso.
-- `infrastructure/recording_files.py` escribe las líneas de registro ya formateadas. No se modifican formatos, preferencias, recursos QML ni rutas de datos.
+- `infrastructure/audio/meter.py` contiene el adaptador PortAudio de captura medida; mantiene los tamaños de bloque y el fallback. `infrastructure/system/hardware_maintenance.py` agrupa operaciones concretas de GPU; el caso de uso conserva confirmación, exclusión mutua, restricciones y progreso.
+- `infrastructure/storage/recording_files.py` escribe las líneas de registro ya formateadas. No se modifican formatos, preferencias, recursos QML ni rutas de datos.
 
 El desacoplamiento de la sesión redujo las excepciones de 19 a 8 sin alterar los dos grupos de ciclos originales. La separación académica posterior elimina una excepción adicional.
 
@@ -149,7 +150,7 @@ El desacoplamiento de la sesión redujo las excepciones de 19 a 8 sin alterar lo
 
 - `domain/academics.py` contiene identidad de asignaturas, normalización, validación de horarios, edición y restricciones de borrado. Los controladores y el configurador consumen estas reglas directamente, conservando las claves persistidas, los mensajes en español y las preferencias existentes.
 - `domain/scheduling.py` calcula las franjas efectivas de grabación; conserva márgenes, descansos y límites temporales. `application/academics.py` coordina la importación JSON sobre una copia de la configuración, valida todas las franjas y solo aplica el resultado completo si no hay errores. Se preservan identificadores históricos y la importación idempotente.
-- `domain/summary.py` define el esquema y la validación existente; `infrastructure/summary_format.py` contiene las instrucciones y el análisis tolerante de respuestas JSON. Los proveedores reciben la configuración explícitamente y ya no dependen de `nucleo.formato_resumen`. No cambian el esquema ni las instrucciones enviadas.
+- `domain/summary.py` define el esquema y la validación existente; `infrastructure/providers/summary_format.py` contiene las instrucciones y el análisis tolerante de respuestas JSON. Los proveedores reciben la configuración explícitamente y ya no dependen de `nucleo.formato_resumen`. No cambian el esquema ni las instrucciones enviadas.
 - `application/summaries.py` contiene la coordinación de trabajos, errores, reintentos y ejecución en segundo plano. `bootstrap.build_summary_service()` inyecta configuración y proveedor; el motor y la sesión utilizan sus operaciones canónicas. Las fachadas de compatibilidad delegan en la misma implementación, sin duplicar reglas.
 
 Quedan siete excepciones explícitas y dos grupos de ciclos. Los modelos de presentación de estadísticas, tareas y documentos permanecen en Qt hasta la intervención correspondiente; la gestión de configuración y las rutas se resolverán en infraestructura. No se añaden funcionalidades académicas ni se modifica el almacenamiento.
@@ -158,12 +159,27 @@ Quedan siete excepciones explícitas y dos grupos de ciclos. Los modelos de pres
 
 `config/settings.py` es el adaptador canónico de persistencia y rutas, clasificado como infraestructura. `nucleo.config` es únicamente un alias del mismo módulo, sin estado ni bloqueos duplicados. Se conservan las rutas, claves, valores predeterminados y escritura atómica existentes. La ubicación histórica de desarrollo sigue siendo `agente/` hasta su migración explícita.
 
-`infrastructure/model_cache.py` resuelve la caché privada y verifica su identificador de propietario. Tanto la descarga como el mantenimiento reutilizan este módulo; la descarga no importa el mantenimiento. Se mantienen los nombres de caché, marcadores de propiedad y restricciones de borrado.
+`infrastructure/transcription/models/model_cache.py` resuelve la caché privada y verifica su identificador de propietario. Tanto la descarga como el mantenimiento reutilizan este módulo; la descarga no importa el mantenimiento. Se mantienen los nombres de caché, marcadores de propiedad y restricciones de borrado.
 
 ### Actualizaciones e integración con el sistema
 
-`infrastructure/update_cache.py` contiene la preparación, verificación y limpieza de instaladores. `actualizacion.py` ya no importa presentación: las operaciones de aviso y novedades reciben explícitamente la función de diálogo desde `app.py`. Se conservan el manifiesto, el checksum, los bloqueos, la confirmación del usuario, el fallback al navegador y el relanzamiento. No se altera el diálogo Qt ni el mecanismo de instalación.
+`infrastructure/system/update_cache.py` contiene la preparación, verificación y limpieza de instaladores. `infrastructure/system/updates.py` ya no importa presentación: las operaciones de aviso y novedades reciben explícitamente la función de diálogo desde `app.py`. Se conservan el manifiesto, el checksum, los bloqueos, la confirmación del usuario, el fallback al navegador y el relanzamiento. No se altera el diálogo Qt ni el mecanismo de instalación.
 
-`infrastructure/login_registration.py` contiene el registro de inicio de sesión de Windows/Linux y la limpieza exclusiva de registros de pruebas. Los lanzadores Linux, la composición y las operaciones de mantenimiento consumen ese adaptador directamente; `desktop_qt.desktop_integration` reexporta sus funciones para mantener los comandos de desarrollo existentes. Se conservan los nombres de registros, comandos y reglas de aislamiento.
+`infrastructure/system/login_registration.py` contiene el registro de inicio de sesión de Windows/Linux y la limpieza exclusiva de registros de pruebas. Los lanzadores Linux, la composición y las operaciones de mantenimiento consumen ese adaptador directamente; `desktop_qt.desktop_integration` reexporta sus funciones para mantener los comandos de desarrollo existentes. Se conservan los nombres de registros, comandos y reglas de aislamiento.
 
 El analizador estático ya no registra excepciones de dependencia ni grupos de ciclos conocidos. Las reglas de análisis siguen siendo las mismas; este resultado no implica que todo acoplamiento dinámico esté descartado ni sustituye las comprobaciones de empaquetado. La organización física de adaptadores y la retirada de fachadas restantes siguen pendientes.
+
+## Organización de infraestructura (28b)
+
+La infraestructura se divide en paquetes sin inicialización anticipada ni exportaciones duplicadas:
+
+- `audio/`: captura y medidor.
+- `storage/`: repositorios, migración, bloqueos y archivos de grabación.
+- `providers/`: adaptadores de IA, cuentas ChatGPT y formato de respuestas.
+- `downloads/`: descarga verificada.
+- `system/`: actualizaciones, integración Linux, registro de sesión, diagnóstico de hardware y desinstalación.
+- `transcription/`: selección de motor, `models/` para gestión común de caché, y `whisper/`, `openvino/`, `vulkan/` para adaptadores concretos.
+
+Los imports internos y las referencias de PyInstaller utilizan las rutas canónicas. El analizador también rechaza módulos absolutos `estudio.*` inexistentes; no se considera suficiente resolver un prefijo de paquete. No se alteran los formatos de almacenamiento ni las rutas de recursos y datos. Las fachadas de `nucleo/` y los lanzadores de desarrollo existentes permanecen hasta su migración explícita.
+
+Para limpiar registros de inicio de perfiles de pruebas, utilizar `python -c "from estudio.infrastructure.system.login_registration import cleanup_test_startups; print(cleanup_test_startups())"`.

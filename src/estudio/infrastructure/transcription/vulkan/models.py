@@ -2,7 +2,7 @@
 from pathlib import Path
 import urllib.request
 
-from .downloads import fetch_verified
+from estudio.infrastructure.downloads.verified import fetch_verified
 
 WHISPER_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{}"
 VAD_URL = "https://huggingface.co/ggml-org/whisper-vad/resolve/main/{}"

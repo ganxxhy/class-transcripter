@@ -87,14 +87,14 @@ class AdviceTests(unittest.TestCase):
     def test_failure_checking_nvidia_does_not_hide_amd_or_intel(self):
         from tempfile import TemporaryDirectory
         from unittest.mock import Mock, patch
-        from estudio.infrastructure.hardware_maintenance import HardwareMaintenance
+        from estudio.infrastructure.system.hardware_maintenance import HardwareMaintenance
         log = Mock()
         cfg = {"ajustes": {"modelo_whisper": "small", "dispositivo": "cpu"}}
         vendors = ["amd", "intel", "nvidia"]
         with TemporaryDirectory() as tmp, \
-                patch("estudio.infrastructure.gpu_detection.detect_gpu_vendors", return_value=vendors), \
-                patch("estudio.infrastructure.hardware_maintenance.acceleration_status", return_value=status(vendors)), \
-                patch("estudio.infrastructure.vulkan_whisper.VulkanWhisper") as engine:
+                patch("estudio.infrastructure.system.gpu_detection.detect_gpu_vendors", return_value=vendors), \
+                patch("estudio.infrastructure.system.hardware_maintenance.acceleration_status", return_value=status(vendors)), \
+                patch("estudio.infrastructure.transcription.vulkan.engine.VulkanWhisper") as engine:
             adapter = HardwareMaintenance(lambda: cfg, tmp)
             adapter.cuda_status = Mock(side_effect=RuntimeError("DLL failure"))
             engine.return_value.directory = Path(tmp)

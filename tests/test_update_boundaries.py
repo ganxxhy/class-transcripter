@@ -9,14 +9,15 @@ from unittest.mock import Mock, patch, call
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
-from estudio import actualizacion as updates, app
-from estudio.infrastructure import login_registration
+from estudio.infrastructure.system import updates
+from estudio import app
+from estudio.infrastructure.system import login_registration
 
 
 class UpdateBoundaryTests(unittest.TestCase):
     def test_infrastructure_imports_without_desktop(self):
-        code = ('import sys; from estudio import actualizacion, linux_desktop; '
-                'from estudio.infrastructure import login_registration, update_cache; '
+        code = ('import sys; from estudio.infrastructure.system import updates as actualizacion, linux_desktop; '
+                'from estudio.infrastructure.system import login_registration, update_cache; '
                 'assert not any(n.startswith(("estudio.desktop_qt", "PySide6")) for n in sys.modules)')
         with tempfile.TemporaryDirectory() as root:
             subprocess.run([sys.executable, '-c', code], cwd=root, env={**os.environ,
@@ -92,7 +93,7 @@ class UpdateBoundaryTests(unittest.TestCase):
 
     def test_linux_hidden_imports_use_canonical_package(self):
         workflow = (ROOT / '.github/workflows/compilar.yml').read_text(encoding='utf-8')
-        for module in ('mcp_servidor', 'linux_desktop', 'comprobar'):
+        for module in ('mcp_servidor', 'infrastructure.system.linux_desktop', 'comprobar'):
             self.assertIn(f'--hidden-import estudio.{module}\n', workflow)
             self.assertNotIn(f'--hidden-import {module}\n', workflow)
 

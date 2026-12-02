@@ -30,8 +30,6 @@ def layer(name: str) -> str:
         return "legacy"
     if head in {"app", "bootstrap", "__main__"}:
         return "composition"
-    if head in {"actualizacion", "linux_desktop"}:
-        return "infrastructure"
     if head in {"mcp_servidor", "registrar_mcp"}:
         return "integration"
     if head in {"device_choices", "acceleration_advice", "version", "tema", "paths"}:
@@ -63,6 +61,12 @@ def scan_imports(root: Path):
     for source, path in modules.items():
         package = source if path.name == "__init__.py" else source.rpartition(".")[0]
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))):
+            if qualified:
+                absolute_modules = ([alias.name for alias in node.names] if isinstance(node, ast.Import)
+                                    else [node.module] if isinstance(node, ast.ImportFrom) and not node.level else [])
+                for name in absolute_modules:
+                    if name and name.startswith("estudio.") and name.removeprefix("estudio.") not in modules:
+                        raise ValueError(f"Unknown canonical module: {source}:{node.lineno}: {name}")
             if isinstance(node, ast.Import):
                 targets = [alias.name for alias in node.names]
                 if qualified and any(target.split(".")[0] in modules for target in targets):

@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / 'src'))
 from estudio import app
 from estudio.desktop_qt.launch import requested_page, activation_request
 from estudio.desktop_qt.single_instance import ActivationRouter, endpoint_name
-from estudio.infrastructure.file_lock import try_file_lock
+from estudio.infrastructure.storage.file_lock import try_file_lock
 from estudio.desktop_qt import desktop_integration
 
 
@@ -93,7 +93,7 @@ class NativeEntryTests(unittest.TestCase):
 
     def test_isolated_cli_cannot_modify_external_registrations(self):
         from estudio import registrar_mcp
-        from estudio import linux_desktop
+        from estudio.infrastructure.system import linux_desktop
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {'AGENTE_CLASES_DATOS': tmp}):
             with patch.object(registrar_mcp, 'registrar') as mcp, patch.object(linux_desktop, 'install') as install, patch.object(linux_desktop, 'uninstall') as uninstall, patch.object(desktop_integration.LoginRegistration, 'set') as login:
                 for flag in ('--registrar-mcp', '--quitar-mcp', '--integrar', '--quitar-integracion', '--quitar-inicio'):
@@ -227,7 +227,7 @@ class SingleInstanceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             lock = Path(tmp) / 'data' / '.recording.lock'
             script = (
-                'import sys,time; from estudio.infrastructure.file_lock import try_file_lock\n'
+                'import sys,time; from estudio.infrastructure.storage.file_lock import try_file_lock\n'
                 'with try_file_lock(sys.argv[1]) as acquired:\n'
                 ' print(acquired, flush=True)\n'
                 ' time.sleep(60)\n'
