@@ -1,24 +1,22 @@
 """Qt composition adapter. All engine and database operations run outside the GUI thread."""
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
-from pathlib import Path
 import time
-import os
 import sys
-
-from PySide6.QtCore import QObject, Property, Signal, Slot, QTimer, Qt, QTimeZone, QLocale, QUrl
-from PySide6.QtWidgets import QApplication, QFileDialog
+from PySide6.QtCore import QObject, Property, Signal, Slot, QTimer, Qt, QTimeZone, QLocale
+from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QPalette
 
-from . import appearance, profile, diagnostics, system_accent, desktop_integration
-from estudio.application import transcripts as transcript_model
-from estudio.presentation.desktop.models import classes as classes_model
+from . import appearance, system_accent, desktop_integration
 from estudio.presentation.desktop.models import dashboard as dashboard_model
-from estudio.presentation.desktop.models import documents as documents_model
-from estudio.presentation.desktop.models import statistics as statistics_model
-from estudio.application import summary_policy
-from estudio.domain import academics
-from estudio.application.academics import import_schedule
+
+from .controllers import snapshots as snapshots_actions
+from .controllers import preferences as preferences_actions
+from .controllers import academics as academics_actions
+from .controllers import recording as recording_actions
+from .controllers import library as library_actions
+from .controllers import documents as documents_actions
+from .controllers import maintenance as maintenance_actions
+from .controllers import integrations as integrations_actions
 
 
 class DesktopController(QObject):
@@ -145,19 +143,7 @@ class DesktopController(QObject):
 
     @Slot(str, 'QVariant')
     def setDesktopPreference(self, key, value):
-        if key == "mcp" and isinstance(value, bool):
-            self.setMcpIntegration(value)
-            return
-        def work():
-            cfg = self.config.cargar()
-            if key == "login":
-                if self._login_registration is None or not isinstance(value, bool):
-                    raise ValueError("Inicio con el sistema no disponible.")
-                self._login_registration.set(value)
-            else:
-                desktop_integration.save_preference(cfg, key, value)
-                self.config.guardar(cfg)
-        self._action(work)
+        return preferences_actions.set_desktop_preference(self, key, value)
 
     @Property(float, notify=audioLevelChanged)
     def audioLevel(self):
@@ -285,106 +271,10 @@ class DesktopController(QObject):
         self.accelerationProgressChanged.emit()
 
     def _read_settings(self):
-        cfg = self.config.cargar()
-        a = cfg["ajustes"]
-        status = self.chat.status()
-        avatar = profile.avatar_path(getattr(self.config, "RUTA_DATOS", "."), cfg.get("perfil", {}).get("jornada_avatar"))
-        account_id = a.get("chatgpt_account_id") or status.get("active")
-        account = next((item for item in status.get("accounts", []) if item.get("id") == account_id), {})
-        provider_name = {"chatgpt": "ChatGPT", "claude": "Claude", "gemini": "Gemini", "openai": "Compatible con OpenAI"}.get(a.get("proveedor", "claude"), "Sin configurar")
-        if a.get("proveedor") == "chatgpt":
-            provider_info = "Cuenta autorizada" if account.get("connected") else "Cuenta sin autorizar"
-            if account.get("label"):
-                provider_info += " · " + account["label"].rsplit(" · ", 1)[0]
-            if status.get("paused") and account_id == status.get("active"):
-                provider_info = "Uso en pausa · " + provider_info
-        elif self.config.resumen_en_pc(cfg):
-            provider_info = "Configurado · conexión no verificada"
-        else:
-            provider_info = "Sin resúmenes locales"
-        # Run hardware detection on the worker, never on the GUI thread.
-        try:
-            hardware = self.session.hardware_status() if hasattr(self.session, "hardware_status") else {}
-        except Exception as error:
-            hardware = {"error": "No se pudo comprobar la aceleración."}
-            self.session.log(f"No se pudo comprobar la aceleración: {error}")
-        from estudio.infrastructure.transcription.models import model_storage
-        try:
-            storage = model_storage.inventory(self.config.RUTA_DATOS, a, self._loaded_model_name())
-        except (OSError, ValueError) as error:
-            storage = {"error": str(error), "models": [], "path": ""}
-        try:
-            storage["accelerators"] = model_storage.accelerator_inventory(self.config.RUTA_DATOS, a, *self._accelerator_state())
-        except (OSError, ValueError) as error:
-            storage["acceleratorError"] = str(error)
-        from estudio.infrastructure.system import update_cache
-        try:
-            update_storage = update_cache.inventory(self.config.RUTA_DATOS)
-        except (OSError, ValueError) as error:
-            update_storage = {"error": str(error)}
-        from estudio import registrar_mcp
-        isolated = bool(os.environ.get("AGENTE_CLASES_DATOS"))
-        mcp = {"available": 0, "registered": 0, "matching": 0, "invalid": 0} if isolated else registrar_mcp.status()
-        mcp["isolated"] = isolated
-        return {"storage": storage, "updateStorage": update_storage, "mcp": mcp, "hardware": hardware, "avatarUrl": QUrl.fromLocalFile(str(avatar.resolve())).toString() if avatar else "", "providerName": provider_name, "providerInfo": provider_info,
-                "name": cfg.get("perfil", {}).get("nombre", ""), "studies": cfg.get("perfil", {}).get("estudios", ""),
-                "model": a.get("modelo_whisper", "auto"), "device": a.get("dispositivo", "auto"), "saveAudio": bool(a.get("guardar_audio")),
-                "provider": a.get("proveedor", "claude"), "mode": a.get("resumen_modo", ""), "chatModel": a.get("modelo_chatgpt", ""),
-                "claudeModel": a.get("modelo_resumen", ""), "geminiModel": a.get("modelo_gemini", ""), "openaiModel": a.get("modelo_openai", ""),
-                "baseUrl": a.get("openai_base_url", ""), "hubUrl": a.get("url_hub", ""), "chat": status,
-                "devices": [{"value": k, "label": v} for k, v in self.device_choices],
-                "localSummaries": self.config.resumen_en_pc(cfg), "keySaved": bool(self.config.api_key(cfg)), "microphone": a.get("microfono") if isinstance(a.get("microfono"), str) else "",
-                "startMargin": a.get("margen_inicio_min", 5), "breakMargin": a.get("margen_descanso_min", 15), "endMargin": a.get("margen_fin_min", 10)}
+        return snapshots_actions.read_settings(self)
 
     def _collect(self, *, full=False, settings=False, detail_id=None, note=""):
-        state = self.session.snapshot()
-        state["logs"] = self.session.recent_logs()[-200:]
-        state["logEntries"] = diagnostics.entries(state["logs"])
-        motor = self.session.motor
-        state["classId"] = (getattr(motor, "clase_id", None) or "") if state.get("active") else ""
-        state["modelReady"] = getattr(getattr(motor, "transcriptor", None), "modelo", None) is not None and not getattr(motor, "model_load_failed", False)
-        preparation = getattr(getattr(motor, "transcriptor", None), "preparation", {})
-        state["modelPreparation"] = preparation if isinstance(preparation, dict) else {}
-        state["modelDescription"] = str(getattr(getattr(motor, "transcriptor", None), "descripcion", "")) if state["modelReady"] else ""
-        state["transcriptionFailed"] = bool(getattr(motor, "transcription_failed", False))
-        state["meterIntervalMs"] = getattr(self._meter, "meter_interval_ms", 0)
-        # Audio has its own lightweight sampling signal.
-        state.pop("level", None)
-        state["subject"] = state.get("subject") or ""
-        state["mode"] = getattr(self.session.motor, "modo", None) or ""
-        result = {"state": state}
-        if full:
-            records = self.repo.listar()
-            cfg = self.config.cargar()
-            result["desktop"] = desktop_integration.preferences(cfg)
-            if self._login_registration is not None:
-                try:
-                    result["desktop"]["loginEnabled"] = self._login_registration.enabled()
-                except OSError:
-                    result["desktop"]["loginSupported"] = False
-            result["model"] = dashboard_model.dashboard(cfg, records, set(self.repo.leer_estado().get("hechos", [])), zone=self._zone, capturing_id=state["classId"])
-            if self._accent_cache is not None:
-                result["linuxAccent"] = self._accent_cache.read()
-            result["refreshed"] = time.monotonic()
-        if settings:
-            result["settings"] = self._read_settings()
-        if detail_id:
-            try:
-                r = self.repo.leer(detail_id)
-            except FileNotFoundError:
-                result["clearDetail"] = detail_id
-                return result
-            document = documents_model.class_document(r)
-            result["detail"] = {"id": detail_id, "title": (r.get("resumen") or {}).get("titulo") or r.get("nombre_asignatura") or "Clase",
-                                "subject": r.get("nombre_asignatura", ""), "subjectId": r.get("asignatura", ""), "date": r.get("fecha", ""),
-                                **classes_model.class_state(r, state["classId"]),
-                                "summary": document, "summaryHtml": documents_model.printable_html(document) if document else "",
-                                "summarySections": documents_model.summary_sections(r), "transcript": documents_model.transcription_text(r),
-                                "segments": transcript_model.transcription_segments(r), "error": r.get("error_resumen") or ""}
-            result["detailRefreshed"] = time.monotonic()
-        if note:
-            result["note"] = note
-        return result
+        return snapshots_actions.collect(self, full=full, settings=settings, detail_id=detail_id, note=note)
 
     @Slot(str, object, object)
     def _receive(self, kind, result, error):
@@ -524,169 +414,66 @@ class DesktopController(QObject):
 
     @Slot(str)
     def setSkyCity(self, city):
-        from .sky import CITIES
-        if city != "auto" and city not in CITIES:
-            return
-        def work():
-            cfg = self.config.cargar()
-            cfg["ajustes"]["jornada_sky_city"] = city
-            cfg["ajustes"].pop("jornada_sky_ip", None)
-            self.config.guardar(cfg)
-        self._action(work)
+        return preferences_actions.set_sky_city(self, city)
 
     @Slot()
     def detectSkyLocation(self):
-        from .sky import lookup_ip_location
-        def work():
-            location = lookup_ip_location()
-            cfg = self.config.cargar()
-            cfg["ajustes"]["jornada_sky_ip"] = location
-            cfg["ajustes"]["jornada_sky_city"] = "ip"
-            self.config.guardar(cfg)
-            return "Ubicación aproximada: " + location["city"]
-        self._action(work)
+        return preferences_actions.detect_sky_location(self)
 
     @Slot(str, str)
     def setAppearance(self, theme, accent):
-        if accent == "system" and not self._theme.get("systemAccentAvailable") and self._model.get("appearance", {}).get("accent") != "system":
-            self.message.emit("No se puede obtener el color de acento del sistema.", True)
-            return
-        def work():
-            cfg = self.config.cargar()
-            appearance.save_preferences(cfg, theme, accent)
-            self.config.guardar(cfg)
-        self._action(work)
+        return preferences_actions.set_appearance(self, theme, accent)
 
     @Slot(str, 'QVariant')
     def setSkyPreference(self, key, value):
-        def work():
-            cfg = self.config.cargar()
-            appearance.save_sky_preference(cfg, key, value)
-            self.config.guardar(cfg)
-        self._action(work)
+        return preferences_actions.set_sky_preference(self, key, value)
 
     @Slot(str)
     def setStatusPanel(self, mode):
-        def work():
-            cfg = self.config.cargar()
-            appearance.save_status_panel(cfg, mode)
-            self.config.guardar(cfg)
-        self._action(work)
+        return preferences_actions.set_status_panel(self, mode)
 
     @Slot(str)
     def setStatisticsRange(self, mode):
-        def work():
-            cfg = self.config.cargar()
-            statistics_model.save_statistics_range(cfg, mode)
-            self.config.guardar(cfg)
-        self._action(work)
+        return preferences_actions.set_statistics_range(self, mode)
 
     @Slot(bool)
     def setAutoSummaries(self, enabled):
-        def work():
-            cfg = self.config.cargar()
-            summary_policy.set_automatic_summaries(cfg, enabled)
-            self.config.guardar(cfg)
-        self._action(work, note="Resúmenes automáticos activados." if enabled else "Resúmenes automáticos desactivados.")
+        return preferences_actions.set_auto_summaries(self, enabled)
 
     @Slot(bool)
     def setAutoStart(self, enabled):
-        if not enabled:
-            self._auto_pending = False
-        def edit(cfg):
-            if enabled and not cfg.get("horario"):
-                raise ValueError("Configura el horario antes de activar la escucha al abrir Estudio.")
-            cfg["ajustes"]["jornada_auto_listen"] = enabled
-        def work():
-            cfg = self.config.cargar()
-            edit(cfg)
-            self.config.guardar(cfg)
-        self._action(work, note="Preferencia de inicio guardada.")
+        return preferences_actions.set_auto_start(self, enabled)
 
     def _require_recording_ready(self):
-        motor = self.session.motor
-        if getattr(motor, "cargando_modelo", False) or getattr(motor, "model_load_failed", False) or getattr(getattr(motor, "transcriptor", None), "modelo", None) is None:
-            raise RuntimeError("Whisper todavía no está preparado. Revisa Grabaciones.")
+        return recording_actions.require_recording_ready(self)
 
     @Slot()
     def retryModel(self):
-        def work():
-            motor = self.session.motor
-            if motor.activo or motor.transcribiendo() or motor.cargando_modelo:
-                return
-            motor.precargar()
-        self._action(work)
+        return recording_actions.retry_model(self)
 
     @Slot(str, str)
     def createSubjectAndRecord(self, name, color):
-        self._auto_pending = False
-        def work():
-            self._require_recording_ready()
-            subject_id = ""
-            def edit(cfg):
-                nonlocal subject_id
-                subject_id = academics.add_subject(cfg, name, color)
-            self._edit_config(edit)
-            try:
-                self.session.start_recording("manual", subject_id)
-            except Exception as exc:
-                raise RuntimeError(f"Asignatura creada, pero no se pudo iniciar la grabación: {exc}") from exc
-        self._action(work, note="Asignatura creada. Grabación iniciada.")
+        return recording_actions.create_subject_and_record(self, name, color)
 
     @Slot()
     def chooseAvatar(self):
-        if self.busy:
-            return
-        source, _ = QFileDialog.getOpenFileName(None, "Elegir foto de perfil", "", "Imágenes (*.png *.jpg *.jpeg *.webp *.bmp)")
-        if not source:
-            return
-        def work():
-            cfg = self.config.cargar()
-            root = self.config.RUTA_DATOS
-            old = profile.avatar_path(root, cfg.get("perfil", {}).get("jornada_avatar"))
-            name = profile.create_avatar(root, source)
-            cfg.setdefault("perfil", {})["jornada_avatar"] = name
-            try:
-                self.config.guardar(cfg)
-            except Exception:
-                (Path(root) / name).unlink(missing_ok=True)
-                raise
-            if old:
-                try:
-                    old.unlink(missing_ok=True)
-                except OSError:
-                    pass
-        self._action(work, refresh_settings=True, note="Foto de perfil actualizada.")
+        return preferences_actions.choose_avatar(self)
 
     @Slot()
     def removeAvatar(self):
-        def work():
-            cfg = self.config.cargar()
-            root = self.config.RUTA_DATOS
-            old = profile.avatar_path(root, cfg.get("perfil", {}).pop("jornada_avatar", None))
-            self.config.guardar(cfg)
-            if old:
-                try:
-                    old.unlink(missing_ok=True)
-                except OSError:
-                    pass
-        self._action(work, refresh_settings=True, note="Foto eliminada.")
+        return preferences_actions.remove_avatar(self)
 
     @Slot(str)
     def startRecording(self, subject):
-        self._auto_pending = False
-        def work():
-            self._require_recording_ready()
-            self.session.start_recording("manual" if subject else "auto", subject or None)
-        self._action(work)
+        return recording_actions.start_recording(self, subject)
 
     @Slot()
     def stopRecording(self):
-        self._action(self.session.stop_recording)
+        return recording_actions.stop_recording(self)
 
     @Slot(str)
     def changeSubject(self, subject):
-        self._action(lambda: self.session.change_subject(subject))
+        return recording_actions.change_subject(self, subject)
 
     @Slot()
     def refresh(self):
@@ -694,526 +481,216 @@ class DesktopController(QObject):
 
     @Slot()
     def microphones(self):
-        self._load_microphones(False)
+        return recording_actions.microphones(self)
 
     @Slot()
     def refreshMicrophones(self):
-        self._load_microphones(True)
+        return recording_actions.refresh_microphones(self)
 
     def _load_microphones(self, refresh):
-        def work():
-            result = self._collect(settings=True)
-            info = self.session.microphones(refresh)
-            result["settings"]["microphones"] = [""] + info["devices"]
-            result["settings"]["microphone"] = info["selected"] or ""
-            return result
-        self._submit("action", work, action=True)
+        return recording_actions.load_microphones(self, refresh)
 
     @Slot()
     def testMicrophone(self):
-        if self.busy or self._snapshot.get("active") or self._snapshot.get("draining"):
-            return
-        from PySide6.QtWidgets import QMessageBox
-        if QMessageBox.question(None, "Probar micrófono", "Se activará temporalmente el micrófono. No se guardará ni transcribirá audio. ¿Continuar?") != QMessageBox.StandardButton.Yes:
-            return
-        self._auto_pending = False
-        self._timer.stop()
-        self._mic_testing = True
-        self.busyChanged.emit()
-        try:
-            from .microphone_test import run_microphone_test
-            run_microphone_test(self.config.cargar()["ajustes"].get("microfono"))
-        except Exception as error:
-            self.message.emit(f"No se pudo probar el micrófono: {error}", True)
-        finally:
-            self._mic_testing = False
-            self.busyChanged.emit()
-            if not self._closed:
-                self._timer.start()
+        return recording_actions.test_microphone(self)
 
     @Slot(str)
     def selectMicrophone(self, name):
-        self._action(lambda: self.session.select_microphone(name or None), refresh_settings=True, note="Micrófono guardado.")
+        return recording_actions.select_microphone(self, name)
 
     @Slot(str)
     def openClass(self, class_id):
-        if self.busy:
-            return
-        self._detail_id = class_id
-        self._detail = {}
-        self._last_detail = 0.0
-        self.detailChanged.emit()
-        if not self._submit("open_detail", lambda: self._collect(detail_id=class_id), action=True):
-            self.closeClass()
+        return library_actions.open_class(self, class_id)
 
     @Slot()
     def closeClass(self):
-        self._last_detail = 0.0
-        self._detail_id = ""
-        self._detail = {}
-        self.detailChanged.emit()
+        return library_actions.close_class(self)
 
     @Slot(str, bool)
     def setTask(self, key, done):
-        def work():
-            cid, sep, index = key.rpartition("~")
-            if not sep or not index.isdigit() or int(index) >= len((self.repo.leer(cid).get("resumen") or {}).get("destacados", [])):
-                raise ValueError("La tarea ya no existe.")
-            self.repo.marcar_hecho(key, done)
-        self._action(work, detail_id=self._detail_id)
+        return library_actions.set_task(self, key, done)
 
     def _idle_class(self, cid):
-        return self.session.require_idle_class(cid)
+        return library_actions.idle_class(self, cid)
 
     @Slot(str, str)
     def moveClass(self, cid, subject):
-        def work():
-            self._idle_class(cid)
-            target = next((s for s in self.config.cargar()["asignaturas"] if s["id"] == subject), None)
-            if target is None:
-                raise ValueError("Selecciona una asignatura válida.")
-            self.repo.actualizar(cid, asignatura=target["id"], nombre_asignatura=target["nombre"])
-        self._action(work, detail_id=cid, note="Clase movida.")
+        return library_actions.move_class(self, cid, subject)
 
     @Slot(str)
     def deleteClass(self, cid):
-        if self.busy or self._summary_running:
-            self.message.emit("Espera a que termine la operación en curso.", True)
-            return
-        def work():
-            self._idle_class(cid)
-            self.repo.eliminar(cid)
-            return {**self._collect(full=True, note="Clase eliminada."), "clearDetail": cid}
-        self._submit("action", work, action=True)
+        return library_actions.delete_class(self, cid)
 
     @Slot(str)
     def generateSummary(self, cid):
-        if self.busy or self._summary_running:
-            self.message.emit("Ya hay una operación en curso.", True)
-            return
-        self._summary_running = True
-        self._summary_target_id = cid
-        self._last_model = self._last_detail = 0.0
-        self.busyChanged.emit()
-        def work():
-            self.session.generate_manual_summary(cid)
-        def done(f):
-            self.resultReady.emit("summary", None, f.exception())
-        self._summary_executor.submit(work).add_done_callback(done)
+        return library_actions.generate_summary(self, cid)
 
     @Slot(str, result="QVariantMap")
     def reportDraft(self, message):
-        from PySide6.QtCore import qVersion
-        from estudio.version import VERSION
-        try:
-            return diagnostics.draft(message, VERSION, qVersion(), model=self._settings.get("model"), device=self._settings.get("device"))
-        except ValueError as exc:
-            self.message.emit(str(exc), True)
-            return {}
+        return documents_actions.report_draft(self, message)
 
     @Slot(str, str)
     def openIssue(self, title, body):
-        from PySide6.QtGui import QDesktopServices
-        if not QDesktopServices.openUrl(QUrl(diagnostics.issue_url(title, body))):
-            self.message.emit("No se pudo abrir el navegador.", True)
+        return documents_actions.open_issue(self, title, body)
 
     @Slot(str)
     def copyText(self, text):
-        QApplication.clipboard().setText(text)
-        self.message.emit("Copiado al portapapeles.", False)
+        return documents_actions.copy_text(self, text)
 
     @Slot(str, str)
     def exportText(self, text, suffix):
-        if not text:
-            return
-        extension = ".md" if suffix == "md" else ".txt"
-        path, _ = QFileDialog.getSaveFileName(None, "Guardar clase", "clase" + extension, "Markdown (*.md)" if suffix == "md" else "Texto (*.txt)")
-        if path:
-            try:
-                Path(path).write_text(text, encoding="utf-8")
-                self.message.emit("Archivo guardado.", False)
-            except OSError as exc:
-                self.message.emit(str(exc), True)
+        return documents_actions.export_text(self, text, suffix)
 
     @Slot(str, bool)
     def exportPdf(self, text, is_markdown):
-        if not text:
-            return
-        from PySide6.QtGui import QTextDocument, QPageSize, QPageLayout
-        from PySide6.QtCore import QMarginsF
-        from PySide6.QtPrintSupport import QPrinter
-        path, _ = QFileDialog.getSaveFileName(None, "Guardar clase en PDF", "clase.pdf", "PDF (*.pdf)")
-        if not path:
-            return
-        if not path.lower().endswith(".pdf"):
-            path += ".pdf"
-        try:
-            printer = QPrinter(QPrinter.PrinterMode.HighResolution)
-            printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
-            printer.setOutputFileName(path)
-            printer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
-            printer.setPageMargins(QMarginsF(18, 18, 18, 18), QPageLayout.Unit.Millimeter)
-            document = QTextDocument()
-            if is_markdown:
-                document.setHtml(documents_model.printable_html(text))
-            else:
-                document.setPlainText(text)
-            document.print_(printer)
-            if not Path(path).is_file() or not Path(path).stat().st_size:
-                raise OSError("No se pudo escribir el PDF.")
-            self.message.emit("PDF guardado.", False)
-        except Exception as exc:
-            self.message.emit(str(exc), True)
+        return documents_actions.export_pdf(self, text, is_markdown)
 
     @Slot(str)
     def importSchedule(self, raw):
-        def work():
-            count = 0
-            def edit(cfg):
-                nonlocal count
-                count = import_schedule(cfg, raw)
-            self._edit_config(edit)
-            return f"Horario importado: {count} franjas nuevas."
-        self._action(work)
+        return academics_actions.import_schedule_action(self, raw)
 
     def _edit_config(self, edit):
-        if self._summary_running:
-            raise RuntimeError("Espera a que termine el resumen en curso.")
-        state = self.session.snapshot()
-        if state["active"] or state["draining"]:
-            raise RuntimeError("Detén la escucha antes de modificar la configuración.")
-        cfg = self.config.cargar()
-        edit(cfg)
-        self.config.guardar(cfg)
-        self.session.cfg = cfg
-        self.session.motor.cfg = cfg
+        return preferences_actions.edit_config(self, edit)
 
     @Slot(str, str, str)
     def saveSubject(self, sid, name, color):
-        self._action(lambda: self._edit_config(lambda cfg: academics.add_subject(cfg, name, color, sid)), note="Asignatura guardada.")
+        return academics_actions.save_subject(self, sid, name, color)
 
     @Slot(str)
     def removeSubject(self, sid):
-        self._action(lambda: self._edit_config(lambda cfg: academics.remove_subject(cfg, sid, self.repo.listar())), note="Asignatura eliminada.")
+        return academics_actions.remove_subject(self, sid)
 
     @Slot(int, str, str, str, str, str)
     def saveSlot(self, index, day, start, end, subject, room):
-        self._action(lambda: self._edit_config(lambda cfg: academics.save_slot(cfg, index, day, start, end, subject, room)), note="Horario guardado.")
+        return academics_actions.save_slot(self, index, day, start, end, subject, room)
 
     @Slot(int)
     def removeSlot(self, index):
-        self._action(lambda: self._edit_config(lambda cfg: academics.remove_slot(cfg, index)), note="Franja eliminada.")
+        return academics_actions.remove_slot(self, index)
 
     @Slot(str, str)
     def saveProfile(self, name, studies):
-        def edit(cfg):
-            cfg["perfil"].update(nombre=name.strip()[:120], estudios=studies.strip()[:160])
-        self._action(lambda: self._edit_config(edit), refresh_settings=True, note="Perfil guardado.")
+        return preferences_actions.save_profile(self, name, studies)
 
     def _loaded_model_name(self):
-        engine = getattr(self.session.motor, "transcriptor", None)
-        return getattr(getattr(engine, "active", engine), "nombre_modelo", "") or ""
+        return maintenance_actions.loaded_model_name(self)
 
     def _accelerator_state(self):
-        engine = getattr(self.session.motor, "transcriptor", None)
-        active = getattr(engine, "active", None)
-        active_name = ""
-        if active is not None:
-            if active is getattr(engine, "vulkan", None):
-                active_name = "vulkan"
-            elif active is getattr(engine, "openvino", None):
-                active_name = "openvino"
-        return getattr(engine, "settings", None), active_name
+        return maintenance_actions.accelerator_state(self)
 
     @Slot(bool)
     def setMcpIntegration(self, enabled):
-        def work():
-            from estudio import registrar_mcp
-            if os.environ.get("AGENTE_CLASES_DATOS"):
-                raise RuntimeError("Integración externa desactivada en instancias aisladas.")
-            before = registrar_mcp.status()
-            if before["invalid"] or (enabled and not before["available"]):
-                raise RuntimeError("No se puede modificar la configuración de Claude Desktop. Consulta el registro.")
-            registrar_mcp.registrar(log=self.session.log, quitar=not enabled)
-            after = registrar_mcp.status()
-            if after["invalid"] or (enabled and after["matching"] != after["available"]) or (not enabled and after["registered"]):
-                raise RuntimeError("No se pudo completar la integración MCP.")
-            return "Integración MCP actualizada. Reinicia Claude Desktop si está abierto."
-        self._action(work, refresh_settings=True)
+        return integrations_actions.set_mcp_integration(self, enabled)
 
     @Slot()
     def cleanTestStartups(self):
-        def work():
-            if os.environ.get("AGENTE_CLASES_DATOS"):
-                raise RuntimeError("La limpieza del inicio no está disponible en una instancia aislada.")
-            from estudio.infrastructure.system.login_registration import cleanup_test_startups
-            removed = cleanup_test_startups()
-            return f"Entradas de prueba eliminadas: {len(removed)}."
-        self._action(work, refresh_settings=True)
+        return integrations_actions.clean_test_startups(self)
 
     @Slot()
     def refreshModelStorage(self):
-        self._action(lambda: None, refresh_settings=True)
+        return maintenance_actions.refresh_model_storage(self)
 
     @Slot()
     def chooseModelStorage(self):
-        selected = QFileDialog.getExistingDirectory(None, "Carpeta para los modelos de Estudio")
-        if not selected:
-            return
-        self._change_model_storage(selected)
+        return maintenance_actions.choose_model_storage(self)
 
     @Slot()
     def resetModelStorage(self):
-        self._change_model_storage("")
+        return maintenance_actions.reset_model_storage(self)
 
     @Slot()
     def migrateModelStorage(self):
-        selected = QFileDialog.getExistingDirectory(None, "Nueva ubicación para copiar los modelos de Estudio")
-        if selected:
-            self._change_model_storage(selected, copy_models=True)
+        return maintenance_actions.migrate_model_storage(self)
 
     def _change_model_storage(self, parent, copy_models=False):
-        def work():
-            from estudio.infrastructure.transcription.models.model_storage import private_cache, import_cache
-            self.session._begin_maintenance()
-            try:
-                cfg = self.config.cargar()
-                source = private_cache(self.config.RUTA_DATOS, cfg["ajustes"])
-                cfg["ajustes"]["whisper_cache_parent"] = parent
-                private_cache(self.config.RUTA_DATOS, cfg["ajustes"], create=True)
-                if copy_models and source.is_dir():
-                    result = import_cache(self.config.RUTA_DATOS, cfg["ajustes"], source, report=self.accelerationProgressEvent.emit)
-                    if result["incomplete"]:
-                        raise RuntimeError("Hay modelos incompletos en el origen. Los originales se conservan; no se ha cambiado la ubicación.")
-                self.config.guardar(cfg)
-                return "Ubicación guardada. Los archivos anteriores se conservan; reinicia Estudio."
-            finally:
-                self.accelerationProgressEvent.emit("")
-                self.session._end_maintenance()
-        self._action(work, refresh_settings=True)
+        return maintenance_actions.change_model_storage(self, parent, copy_models)
 
     @Slot()
     def importStoredModels(self):
-        selected = QFileDialog.getExistingDirectory(None, "Selecciona una caché hub de Hugging Face de confianza")
-        if not selected:
-            return
-        def work():
-            from estudio.infrastructure.transcription.models.model_storage import import_cache
-            self.session._begin_maintenance()
-            try:
-                result = import_cache(self.config.RUTA_DATOS, self.config.cargar()["ajustes"], selected, report=self.accelerationProgressEvent.emit)
-                return f"Copiados: {result['copied']} · Ya disponibles: {result['skipped']} · Incompletos: {result['incomplete']}."
-            finally:
-                self.accelerationProgressEvent.emit("")
-                self.session._end_maintenance()
-        self._action(work, refresh_settings=True)
+        return maintenance_actions.import_stored_models(self)
 
     @Slot()
     def pruneStoredBlobs(self):
-        def work():
-            from estudio.infrastructure.transcription.models.model_storage import prune_shared_blobs
-            self.session._begin_maintenance()
-            try:
-                count = prune_shared_blobs(self.config.RUTA_DATOS, self.config.cargar()["ajustes"])
-                return f"Archivos compartidos huérfanos eliminados: {count}."
-            finally:
-                self.session._end_maintenance()
-        self._action(work, refresh_settings=True)
+        return maintenance_actions.prune_stored_blobs(self)
 
     @Slot(str)
     def removeAcceleratorModel(self, model_id):
-        def work():
-            from estudio.infrastructure.transcription.models.model_storage import remove_accelerator_model
-            self.session._begin_maintenance()
-            try:
-                remove_accelerator_model(self.config.RUTA_DATOS, self.config.cargar()["ajustes"], model_id, *self._accelerator_state())
-                return "Archivos de modelo eliminados. Se conservan el motor y sus bibliotecas."
-            finally:
-                self.session._end_maintenance()
-        self._action(work, refresh_settings=True)
+        return maintenance_actions.remove_accelerator_model(self, model_id)
 
     @Slot()
     def inspectStorage(self):
-        if self.busy:
-            self.message.emit("Estudio está ocupado. Espera un momento.", True)
-            return
-        def work():
-            from estudio.infrastructure.transcription.models.model_storage import storage_overview
-            return {**self._collect(full=True), "storageOverview": storage_overview(self.config.RUTA_DATOS, self.config.cargar()["ajustes"])}
-        self._submit("action", work, action=True)
+        return maintenance_actions.inspect_storage(self)
 
     @Slot()
     def cleanUpdateStorage(self):
-        def work():
-            from estudio.infrastructure.system.update_cache import clean
-            count = clean(self.config.RUTA_DATOS)
-            return f"Archivos de actualización eliminados: {count}."
-        self._action(work, refresh_settings=True)
+        return maintenance_actions.clean_update_storage(self)
 
     @Slot(str)
     def downloadStoredModel(self, name):
-        def work():
-            from estudio.infrastructure.transcription.models.model_download import prepare_model, MODEL_REPOSITORIES
-            if name not in MODEL_REPOSITORIES:
-                raise ValueError("Modelo no reconocido.")
-            self.session._begin_maintenance()
-            try:
-                prepare_model(name, lambda phase, text, percent: self.accelerationProgressEvent.emit(text + (f" · {percent}%" if percent is not None else "")), self.session.log)
-                return "Modelo descargado y comprobado."
-            finally:
-                self.accelerationProgressEvent.emit("")
-                self.session._end_maintenance()
-        self._action(work, refresh_settings=True)
+        return maintenance_actions.download_stored_model(self, name)
 
     @Slot()
     def cleanIncompleteModels(self):
-        def work():
-            from estudio.infrastructure.transcription.models.model_storage import clean_incomplete
-            self.session._begin_maintenance()
-            try:
-                count = clean_incomplete(self.config.RUTA_DATOS, self.config.cargar()["ajustes"])
-                return f"Descargas incompletas eliminadas: {count}."
-            finally:
-                self.session._end_maintenance()
-        self._action(work, refresh_settings=True)
+        return maintenance_actions.clean_incomplete_models(self)
 
     @Slot(str)
     def removeStoredModel(self, repo):
-        def work():
-            from estudio.infrastructure.transcription.models.model_storage import remove_model
-            self.session._begin_maintenance()
-            try:
-                remove_model(self.config.RUTA_DATOS, self.config.cargar()["ajustes"], repo, self._loaded_model_name())
-                return "Modelo eliminado de la caché propia."
-            finally:
-                self.session._end_maintenance()
-        self._action(work, refresh_settings=True)
+        return maintenance_actions.remove_stored_model(self, repo)
 
     @Slot(str, str, bool, int, int, int)
     def saveRecordingSettings(self, model, device, save_audio, start, pause, end):
-        def work():
-            if any(not 0 <= x <= 120 for x in (start, pause, end)):
-                raise ValueError("Los márgenes deben estar entre 0 y 120 minutos.")
-            result = self.session.save_settings(model, device, save_audio)
-            self._edit_config(lambda cfg: cfg["ajustes"].update(margen_inicio_min=start, margen_descanso_min=pause, margen_fin_min=end))
-            return "Ajustes guardados. Reinicia Estudio para aplicar el modelo y dispositivo." if result["restart"] else "Ajustes guardados."
-        self._action(work, refresh_settings=True)
+        return preferences_actions.save_recording_settings(self, model, device, save_audio, start, pause, end)
 
     @Slot(str, str, str, str, str)
     def saveProvider(self, provider, mode, model, base_url, key):
-        from .provider_settings import apply_provider
-        def edit(cfg):
-            apply_provider(cfg, self.chat, provider, mode, model, base_url, key)
-        self._action(lambda: self._edit_config(edit), refresh_settings=True, note="Proveedor guardado.")
+        return preferences_actions.save_provider(self, provider, mode, model, base_url, key)
 
     @Slot(str)
     def saveHubUrl(self, url):
-        def edit(cfg):
-            from urllib.parse import urlparse
-            if url.strip() and (urlparse(url).scheme != "https" or not urlparse(url).netloc):
-                raise ValueError("Introduce una URL HTTPS válida.")
-            cfg["ajustes"]["url_hub"] = url.strip()
-        self._action(lambda: self._edit_config(edit), refresh_settings=True, note="Enlace guardado.")
+        return preferences_actions.save_hub_url(self, url)
 
     @Slot(str, str)
     def chatAction(self, action, account):
-        if self.busy:
-            return
-        def work():
-            if self.session.snapshot()["active"] or self.session.snapshot()["draining"] or self._summary_running:
-                raise RuntimeError("Espera a que termine la grabación o el resumen.")
-            if action == "models":
-                models = self.chat.models()
-                output = self._collect(settings=True)
-                output["settings"]["chatModels"] = models
-                return output
-            if action == "connect":
-                status = self.chat.sign_in(account)
-            elif action == "select":
-                status = self.chat.select(account)
-            elif action == "disconnect":
-                status = self.chat.sign_out()
-            elif action == "resume":
-                status = self.chat.resume()
-            else:
-                raise ValueError("Acción no válida.")
-            return self._collect(settings=True, note=status.get("warning") or "Cuenta actualizada. Guarda el proveedor para aplicar la selección.")
-        self._submit("action", work, action=True)
+        return integrations_actions.chat_action(self, action, account)
 
     def release_notes(self, version, notes):
         # Called on the GUI thread; configuration edits use the serialized worker.
-        def work():
-            cfg = self.config.cargar()
-            if cfg["ajustes"].get("ultima_version_vista") == version:
-                return {}
-            previous = cfg["ajustes"].get("ultima_version_vista")
-            cfg["ajustes"]["ultima_version_vista"] = version
-            self.config.guardar(cfg)
-            return {"releaseNotes": (version, notes)} if previous and notes else {}
-        if not self.busy and self._future is None:
-            self._submit("release-notes", work)
+        return integrations_actions.release_notes(self, version, notes)
 
     @Slot()
     def checkUpdates(self):
-        if self.busy:
-            return
-        def collect_update():
-            from estudio.infrastructure.system import updates as actualizacion
-            from estudio.version import VERSION
-            info = actualizacion.buscar(forzar=True)
-            actualizacion.revisar_panel(info)
-            newer = info and actualizacion.es_mas_nueva(info["version"])
-            note = f"Versión {info['version']} disponible en GitHub." if newer else (actualizacion.ultimo_error or "No se pudo consultar la versión.") if info is None else f"Ya tienes la última versión ({VERSION})."
-            return {**self._collect(full=True, note=note), "updateVersion": info["version"] if newer else ""}
-        self._submit("action", collect_update, action=True)
+        return integrations_actions.check_updates(self)
 
     @Slot(str)
     def setUpdateStatus(self, text):
-        self._desktop_update({"updateStatus": text})
+        return integrations_actions.set_update_status(self, text)
 
     @Slot()
     def requestSetup(self):
-        if self.busy or self._snapshot.get("loading") or self._snapshot.get("active") or self._snapshot.get("draining") or self._summary_running or getattr(self.session, "automatic_summary_pending", lambda: False)():
-            self.message.emit("Espera a que terminen las tareas antes de abrir el asistente.", True)
-            return
-        self.setup_after_exit = True
-        self.stopAndExit()
+        return integrations_actions.request_setup(self)
 
     @Slot()
     def requestUpdate(self):
-        if self.busy or self._snapshot.get("loading") or self._snapshot.get("active") or self._snapshot.get("draining") or self._summary_running or getattr(self.session, "automatic_summary_pending", lambda: False)():
-            self.message.emit("Espera a que terminen las grabaciones, transcripciones y resúmenes antes de actualizar.", True)
-            return
-        self.update_after_exit = True
-        self.stopAndExit()
+        return integrations_actions.request_update(self)
 
     def _install_acceleration(self, install, label):
-        if self.busy or self._snapshot.get("loading") or self._snapshot.get("active") or self._snapshot.get("draining"):
-            self.message.emit("Espera a que termine la preparación o grabación.", True)
-            return
-        self._set_acceleration_progress(f"Comprobando {label}…")
-        def work():
-            try:
-                return install(True, self.accelerationProgressEvent.emit)
-            finally:
-                self.accelerationProgressEvent.emit("")
-        self._action(work, refresh_settings=True)
+        return maintenance_actions.run_acceleration_install(self, install, label)
 
     @Slot()
     def installCuda(self):
-        self._install_acceleration(self.session.install_cuda, "CUDA")
+        return maintenance_actions.install_cuda(self)
 
     @Slot()
     def installAcceleration(self):
-        self._install_acceleration(self.session.install_intel, "OpenVINO")
+        return maintenance_actions.install_acceleration(self)
 
     @Slot()
     def installVulkan(self):
-        self._install_acceleration(self.session.install_vulkan, "Vulkan")
+        return maintenance_actions.install_vulkan(self)
 
     @Slot()
     def refreshAcceleration(self):
-        self._action(lambda: None, refresh_settings=True)
+        return maintenance_actions.refresh_acceleration(self)
 
     @Slot()
     def minimizeWindow(self):

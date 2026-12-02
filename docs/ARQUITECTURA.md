@@ -208,3 +208,29 @@ los tests consumen los módulos específicos, no una fachada `data.py`. La edici
 académica y la transformación de segmentos siguen en dominio y aplicación.
 El contrato de propiedades, señales y slots del controlador permanece intacto;
 su división y la modularización de QML se realizan en intervenciones posteriores.
+
+### Controlador Qt y operaciones especializadas (29a)
+
+`presentation/desktop/controller.py` sigue siendo el único `QObject` de esta
+frontera con QML. Conserva las señales, los decoradores `Property` y `Slot`,
+la firma de inicialización, la propiedad del estado, los temporizadores y los
+trabajadores serializados. Las operaciones se extraen a `controllers/`:
+
+- `snapshots.py`: captura del estado y proyección de ajustes y detalle.
+- `preferences.py`: preferencias de apariencia, perfil, grabación y proveedor.
+- `academics.py`: edición e importación de asignaturas y horario.
+- `recording.py`: grabación, preparación y micrófonos.
+- `library.py`: detalle de clases, tareas y trabajos de resumen.
+- `documents.py`: exportación, portapapeles y diagnóstico.
+- `maintenance.py`: almacenamiento de modelos y aceleradores.
+- `integrations.py`: cuentas, MCP y actualizaciones.
+
+Los slots conservan sus firmas y delegan explícitamente al módulo correspondiente.
+Los módulos reciben el controlador como contexto de presentación y no crean
+otro `QObject`, no importan la clase del controlador ni duplican su estado.
+Las operaciones siguen usando las mismas colas, restricciones y señales; los
+modelos de presentación y las reglas académicas siguen en sus capas respectivas.
+Esta división organiza la implementación, no constituye una nueva capa de
+aplicación ni elimina todas las dependencias dinámicas del estado de la UI.
+No se alteran los recursos QML. La siguiente intervención modularizará esos
+recursos conservando la frontera registrada por Qt.
