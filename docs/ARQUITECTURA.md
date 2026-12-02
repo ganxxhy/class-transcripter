@@ -278,5 +278,24 @@ a los identificadores de los diálogos de `Main.qml`: solicitan operaciones
 semánticas de navegación, edición y confirmación a la ventana. Se conservan
 los diálogos, las comprobaciones y la propiedad del estado de navegación.
 El calendario, la biblioteca, la transcripción en directo y el arco horario
-mantienen sus bindings y estados locales. Los ajustes y los diálogos se
-mantienen temporalmente en la ventana para una intervención independiente.
+mantienen sus bindings y estados locales.
+
+### Ajustes y confirmaciones del escritorio (fase 30a3)
+
+`pages/SettingsPage.qml` conserva el estado local de los campos, los indicadores
+de cambios pendientes, la navegación por secciones y la previsualización del
+cielo. Recibe explícitamente el contexto visual, el backend, las fuentes y el
+contenedor de desplazamiento de la ventana.
+
+Los ocho componentes nuevos de `widgets/` centralizan los controles de ajustes,
+la identidad visual del perfil y las superficies de diálogo (`JDialog`,
+`PermissionDialog`, `ConfirmationDialog`). Las quince confirmaciones de texto
+migradas mantienen sus títulos, botones y acciones al aceptar. Las instancias
+de los diálogos y sus callbacks siguen siendo responsabilidad de `Main.qml`;
+la página de ajustes solicita dieciséis acciones explícitas a la ventana. La
+consulta de almacenamiento conserva su ciclo de carga y cancelación, y las
+operaciones sensibles conservan la confirmación previa. No se modifica la
+persistencia ni el comportamiento de los servicios Python.
+
+El configurador inicial conserva su propia composición y será modularizado
+por separado.

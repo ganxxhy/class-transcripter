@@ -46,15 +46,20 @@ class SharedResourceTests(unittest.TestCase):
         main = (DESKTOP / 'Main.qml').read_text(encoding='utf-8')
         widgets = {'JButton', 'SoftShadow', 'Card', 'JMenuItem', 'JMenu',
                    'Pill', 'Empty', 'Separator', 'PageTitle', 'TaskRow',
-                   'AutoSummaryControl', 'ScheduleRow', 'ClassRow', 'JTab', 'DayArc', 'Wave'}
+                   'AutoSummaryControl', 'ScheduleRow', 'ClassRow', 'JTab', 'DayArc', 'Wave',
+                   'DesktopSwitch', 'MarginTile', 'Avatar', 'SaveNotice', 'AdvancedOptions',
+                   'JDialog', 'PermissionDialog', 'ConfirmationDialog'}
         pages = {'InitialLoadingPage', 'TasksPage', 'StatisticsPage', 'LogPage',
-                 'HomePage', 'RecordingPage', 'LibraryPage', 'SchedulePage'}
+                 'HomePage', 'RecordingPage', 'LibraryPage', 'SchedulePage', 'SettingsPage'}
         for folder, expected, context in (('widgets', widgets, 'themeWindow'),
                                           ('pages', pages, 'windowContext')):
             self.assertEqual({p.stem for p in (DESKTOP / folder).glob('*.qml')}, expected)
             for name in expected:
                 source = (DESKTOP / folder / f'{name}.qml').read_text(encoding='utf-8')
-                self.assertIn(f'required property var {context}', source)
+                if name in ('PermissionDialog', 'ConfirmationDialog'):
+                    self.assertRegex(source, r'(?m)^JDialog \{')
+                else:
+                    self.assertIn(f'required property var {context}', source)
                 self.assertNotRegex(source, r'\b(?:win|backend|uiFont|displayFont|monoFont)\b')
                 self.assertNotIn('Main.qml', source)
                 consumers = main if folder == 'pages' else main + '\n'.join(
@@ -95,6 +100,29 @@ class SharedResourceTests(unittest.TestCase):
         self.assertIn('if (!dash.subjects.length) { subjectDialogFor(null); return }', main)
         self.assertIn('slotEnd.text = minute===1380 ? "23:59"', main)
         self.assertIn('scroll.contentY = 0', main)
+
+
+    def test_settings_keeps_confirmation_and_preview_contracts(self):
+        main = (DESKTOP / 'Main.qml').read_text(encoding='utf-8')
+        settings = (DESKTOP / 'pages/SettingsPage.qml').read_text(encoding='utf-8')
+        self.assertIn('property alias cardPreview: mainSkyOptions', settings)
+        self.assertIn('var flick = prefs.pageScroll', settings)
+        self.assertIn('pageScroll: scroll', main)
+        self.assertNotRegex(settings, r'\b[a-zA-Z]+Dialog\b')
+        requests = set(re.findall(r'windowContext\.(request\w+)\(', settings))
+        self.assertEqual(len(requests), 16)
+        for request in requests:
+            self.assertRegex(main, rf'function {request}\([^)]*\) \{{[^\n]*\.open\(\)')
+        for method in ('removeStoredModel', 'downloadStoredModel', 'pruneStoredBlobs',
+                       'removeAcceleratorModel', 'cleanUpdateStorage', 'detectSkyLocation',
+                       'cleanTestStartups', 'installCuda', 'installAcceleration', 'installVulkan'):
+            self.assertNotIn(f'pageBackend.{method}(', settings)
+            self.assertIn(f'onAccepted: backend.{method}(', main)
+        self.assertIn('onAccepted: backend.stopAndExit()', main)
+        self.assertIn('onAccepted: backend.chatAction("disconnect","")', main)
+        confirmation = (DESKTOP / 'widgets/ConfirmationDialog.qml').read_text(encoding='utf-8')
+        self.assertIn('text: confirmation.message', confirmation)
+        self.assertNotIn('onAccepted:', confirmation)
 
 
 @unittest.skipUnless(importlib.util.find_spec('PySide6'), 'PySide6 not installed')

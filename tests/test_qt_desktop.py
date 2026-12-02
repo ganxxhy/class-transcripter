@@ -57,9 +57,9 @@ class DataTests(unittest.TestCase):
         base = ROOT / "src/estudio" / "presentation/desktop"
         for name in ("Main.qml", "Setup.qml"):
             qml = (base / name).read_text(encoding="utf-8")
-            dialog = qml.split("component JDialog : Dialog", 1)[1].split("    component ", 1)[0]
-            self.assertIn("border.width: 0; SoftShadow {}", dialog)
-            self.assertIn("win.modalDepth", dialog)
+            dialog = ((base / "widgets/JDialog.qml").read_text(encoding="utf-8") if name == "Main.qml" else qml.split("component JDialog : Dialog", 1)[1].split("    component ", 1)[0])
+            self.assertIn("border.width: 0; SoftShadow {", dialog)
+            self.assertIn("panel.themeWindow.modalDepth" if name == "Main.qml" else "win.modalDepth", dialog)
             self.assertIn("layer.effect: MultiEffect", qml)
             self.assertIn("GraphicsInfo.api !== GraphicsInfo.Software", qml)
         qml = (base / "Main.qml").read_text(encoding="utf-8")
@@ -85,18 +85,19 @@ class DataTests(unittest.TestCase):
         library = (ROOT / "src/estudio/presentation/desktop/pages/LibraryPage.qml").read_text(encoding="utf-8")
         self.assertIn('visible: library.showingDetail && !library.detailLoading', library)
         self.assertIn('visible: library.detailLoading', library)
+        qml = (ROOT / "src/estudio/presentation/desktop/pages/SettingsPage.qml").read_text(encoding="utf-8")
         for category in ("profile", "capture", "provider", "hub"):
             self.assertIn(f'objectName: "{category}SaveNotice"; pending: prefs.{category}Dirty', qml)
         self.assertIn("pendingChanges: prefs.providerDirty || prefs.hubDirty", qml)
-        self.assertIn("Tienes cambios sin guardar", qml)
-        notice = qml.split("component SaveNotice : Rectangle", 1)[1].split("component AdvancedOptions", 1)[0]
+        notice = (ROOT / "src/estudio/presentation/desktop/widgets/SaveNotice.qml").read_text(encoding="utf-8")
+        self.assertIn("Tienes cambios sin guardar", notice)
         self.assertIn('noticeIcon: pending ? "circle-alert" : "check"', notice)
         self.assertIn('tint: notice.noticeColor', notice)
-        self.assertNotIn("win.accent", notice)
-        self.assertNotIn("win.blue", notice)
+        self.assertNotIn("notice.themeWindow.accent", notice)
+        self.assertNotIn("notice.themeWindow.blue", notice)
         self.assertIn("pendingChanges ? card.themeWindow.blend(card.themeWindow.surface, card.themeWindow.warningColor", (ROOT / "src/estudio/presentation/desktop/widgets/Card.qml").read_text(encoding="utf-8"))
         self.assertTrue((ROOT / "src/estudio/presentation/desktop/icons/circle-alert.svg").is_file())
-        self.assertIn('confirmation=message; confirmationTimer.restart()', qml)
+        self.assertIn('confirmation=message; confirmationTimer.restart()', notice)
         # Never clear a key when submitting a save that can still fail.
         provider_save = qml.split('objectName: "saveProviderButton"', 1)[1].split("\n", 1)[0]
         self.assertNotIn('apiKey.text=""', provider_save)
@@ -308,8 +309,8 @@ class DataTests(unittest.TestCase):
             field = (path / "controls/JField.qml").read_text(encoding="utf-8")
             self.assertIn("border.width: field.activeFocus ? 2 : 1", field)
         main = (path / "Main.qml").read_text(encoding="utf-8")
-        advanced = main.split("component AdvancedOptions : Rectangle", 1)[1].split("    component ", 1)[0]
-        self.assertIn("color: win.disclosureColor; border.width: 0", advanced)
+        advanced = (path / "widgets/AdvancedOptions.qml").read_text(encoding="utf-8")
+        self.assertIn("color: advanced.themeWindow.disclosureColor; border.width: 0", advanced)
         prefs = (path / "SkyPreferences.qml").read_text(encoding="utf-8")
         self.assertIn("border.width: picker.visualFocus ? 2 : 0", prefs)
         self.assertIn("color: options.colors.menu; border.width: 0", prefs)
@@ -403,7 +404,8 @@ class DataTests(unittest.TestCase):
             self.assertIn('symbol === "github" ? 22 : 16', button)
             self.assertIn('Layout.preferredWidth: action.symbolSize; Layout.preferredHeight: action.symbolSize', button)
             self.assertIn(f'down ? {context}.secondaryPressed : hovered ? {context}.secondaryHover', button)
-            self.assertIn('color: win.disclosureColor; border.width: 0', qml)
+            disclosure = (path / 'widgets/AdvancedOptions.qml').read_text(encoding='utf-8') if name == 'Main.qml' else qml
+            self.assertIn('color: advanced.themeWindow.disclosureColor; border.width: 0' if name == 'Main.qml' else 'color: win.disclosureColor; border.width: 0', disclosure)
             self.assertIn('combo.hovered ? combo.themeWindow.hoverColor : combo.themeWindow.controlColor',
                           (path / 'controls/JCombo.qml').read_text(encoding='utf-8'))
         main = (path / "pages/StatisticsPage.qml").read_text(encoding="utf-8")
@@ -511,7 +513,8 @@ class DataTests(unittest.TestCase):
         self.assertRegex(source, r'objectName: "weatherRealOption"; text: "Meteorología real · En desarrollo"\s+enabled: false; checked: false')
         for file in ('Main.qml', 'Setup.qml'):
             qml = (path / file).read_text(encoding='utf-8')
-            self.assertIn('SkyPreferences {', qml)
+            preferences = (path / 'pages/SettingsPage.qml').read_text(encoding='utf-8') if file == 'Main.qml' else qml
+            self.assertIn('SkyPreferences {', preferences)
             self.assertIn('SkyScene {', qml)
 
     def test_native_title_bar_follows_theme_and_accent_with_contrast(self):
@@ -1000,10 +1003,12 @@ class DataTests(unittest.TestCase):
         footer = source.split('id: activityBar', 1)[1].split('id: mainScene', 1)[0]
         self.assertIn('implicitHeight: 28', footer)
         self.assertNotIn('layer.effect', footer)
-        self.assertIn('parent.height-activityBar.height',source)
+        dialog = (ROOT / 'src/estudio/presentation/desktop/widgets/JDialog.qml').read_text(encoding='utf-8')
+        self.assertIn('parent.height-panel.statusBarHeight',dialog)
+        self.assertIn('statusBarHeight: activityBar.height',source)
         self.assertIn('blurMax: 28; blur: .82',source)
         self.assertIn('layer.smooth: true',source)
-        self.assertIn('#99152237',source)
+        self.assertIn('#99152237',dialog)
         self.assertIn('c.createLinearGradient',stats)
         self.assertIn('c.lineTo(d.px(k),d.py(days[k].seconds))',stats)
         self.assertNotIn('var barWidth',stats)
@@ -1652,6 +1657,33 @@ class QtSmokeTests(unittest.TestCase):
                     self.assertTrue(section.setProperty("expanded", True))
                     QTest.qWait(20)
                     section.setProperty("expanded", False)
+                settings_page = window.findChild(QObject, "settingsPageView")
+                self.assertIsNotNone(settings_page)
+                self.assertTrue(settings_page.property("loaded"))
+                depth = window.property("modalDepth")
+                from unittest.mock import patch
+                from estudio.presentation.desktop.controllers import preferences as preference_actions
+                location_button = window.findChild(QObject, "requestIpLocationButton")
+                self.assertIsNotNone(location_button)
+                with patch.object(preference_actions, "detect_sky_location") as detect:
+                    self.assertTrue(QMetaObject.invokeMethod(location_button, "clicked"))
+                    QTest.qWait(100)
+                    confirmation = window.findChild(QObject, "ipLocationDialog")
+                    self.assertIsNotNone(confirmation)
+                    self.assertTrue(confirmation.property("visible"))
+                    self.assertIn("ipapi.co", confirmation.property("message"))
+                    self.assertEqual(window.property("modalDepth"), depth + 1)
+                    detect.assert_not_called()
+                    QMetaObject.invokeMethod(confirmation, "reject")
+                    QTest.qWait(200)
+                    self.assertEqual(window.property("modalDepth"), depth)
+                    detect.assert_not_called()
+                    self.assertTrue(QMetaObject.invokeMethod(location_button, "clicked"))
+                    QTest.qWait(100)
+                    QMetaObject.invokeMethod(confirmation, "accept")
+                    QTest.qWait(200)
+                    detect.assert_called_once_with(controller)
+                    self.assertEqual(window.property("modalDepth"), depth)
                 controller.storageOverviewReady.emit({"totalSize": "1.0 MiB", "path": "test", "categories": [{"name": "Vulkan", "size": "1.0 MiB"}]})
                 QTest.qWait(30)
                 overview = window.findChild(QObject, "storageOverviewDialog")
