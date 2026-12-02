@@ -762,7 +762,7 @@ function setReleaseDownloads(release){
   target.release.href=releaseUrl;
   const name=target.filename(version);
   const asset=release.assets.find(a=>a.name===name&&a.state==='uploaded'&&Number.isFinite(a.size)&&a.size>0);
-  if(!asset||asset.browser_download_url!==`${releaseUrl}/${name}`)continue;
+  if(!asset||asset.browser_download_url!==`https://github.com/ganxxhy/class-transcripter/releases/download/${release.tag_name}/${name}`)continue;
   target.link.href=asset.browser_download_url;
   target.link.setAttribute('download',name);
   target.meta.textContent=`v${version} · ${humanSize(asset.size)} · ${target.platform}`;
