@@ -1,0 +1,115 @@
+"""Check shared QML resource boundaries and the real inline adapter contract."""
+import importlib.util
+import os
+from pathlib import Path
+import re
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+DESKTOP = ROOT / 'src/estudio/presentation/desktop'
+CONTROLS = {'JIcon', 'Small', 'Body', 'Head', 'JField', 'JArea', 'JCheck',
+            'JCombo', 'JSpin', 'Section', 'SkeletonBlock'}
+sys.path.insert(0, str(ROOT / 'src'))
+
+
+def adapters(filename):
+    source = (DESKTOP / filename).read_text(encoding='utf-8')
+    return re.findall(r'^    component (\w+) : Shared\.\1 \{[^\n]+\}$', source, re.M)
+
+
+class SharedResourceTests(unittest.TestCase):
+    def test_both_windows_use_the_same_explicit_adapters(self):
+        for filename in ('Main.qml', 'Setup.qml'):
+            source = (DESKTOP / filename).read_text(encoding='utf-8')
+            self.assertIn('import "controls" as Shared', source)
+            self.assertEqual(set(adapters(filename)), CONTROLS)
+            for name in CONTROLS:
+                extra = '; headingFont: displayFont' if name == 'Head' else ''
+                self.assertIn(f'component {name} : Shared.{name} {{ themeWindow: win{extra} }}', source)
+                self.assertNotRegex(source, rf'component {name} : (?!Shared\.)')
+
+    def test_resources_are_packaged_and_do_not_use_window_ids(self):
+        self.assertEqual({p.stem for p in (DESKTOP / 'controls').glob('*.qml')}, CONTROLS)
+        for name in CONTROLS:
+            source = (DESKTOP / 'controls' / f'{name}.qml').read_text(encoding='utf-8')
+            self.assertIn('required property var themeWindow', source)
+            self.assertNotRegex(source, r'\b(?:win|backend|setup)\.')
+        package = (ROOT / 'pyproject.toml').read_text(encoding='utf-8')
+        self.assertIn('presentation/desktop/controls/*.qml', package)
+        workflow = (ROOT / '.github/workflows/compilar.yml').read_text(encoding='utf-8')
+        for sep in (';', ':'):
+            self.assertIn(f'src/estudio/presentation/desktop/controls{sep}estudio/presentation/desktop/controls', workflow)
+
+
+@unittest.skipUnless(importlib.util.find_spec('PySide6'), 'PySide6 not installed')
+class SharedControlSmokeTests(unittest.TestCase):
+    def test_inline_adapters_and_live_theme_binding(self):
+        os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+        os.environ.setdefault('QT_QUICK_BACKEND', 'software')
+        from PySide6.QtCore import QUrl, QObject
+        from PySide6.QtGui import QColor
+        from PySide6.QtQml import QQmlComponent, QQmlEngine
+        from PySide6.QtQuickControls2 import QQuickStyle
+        from PySide6.QtWidgets import QApplication
+        from estudio.presentation.desktop.icon_provider import IconProvider
+        from shiboken6 import delete
+
+        QQuickStyle.setStyle('Basic')
+        app = QApplication.instance() or QApplication([])
+        engine = QQmlEngine()
+        engine.addImageProvider('jornada-icons', IconProvider())
+        engine.rootContext().setContextProperty('displayFont', 'Sans Serif')
+        for filename in ('Main.qml', 'Setup.qml'):
+            with self.subTest(window=filename):
+                text = (DESKTOP / filename).read_text(encoding='utf-8')
+                wrappers = '\n'.join(re.findall(r'^    component \w+ : Shared\.\w+ \{[^\n]+\}$', text, re.M))
+                properties = '\n'.join('    property color '+name+': "#446688"' for name in (
+                    'ink', 'mute', 'blue', 'accent', 'accentForeground', 'surface', 'paper',
+                    'disabledColor', 'inputBorder', 'hoverColor', 'pressedColor', 'controlColor',
+                    'controlInk', 'line'))
+                fixture = '''import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "controls" as Shared
+ApplicationWindow {
+    id: win
+    width: 600; height: 600; visible: false
+    property var theme: ({menu: "#ffffff", menuHover: "#cccccc", menuSelected: "#aaaaaa"})
+    function blend(a,b,t) { return Qt.rgba(a.r+(b.r-a.r)*t,a.g+(b.g-a.g)*t,a.b+(b.b-a.b)*t,1) }
+''' + properties + '\n' + wrappers + '''
+    ColumnLayout {
+        JIcon { symbol: "home" }
+        Small { text: "Small" }
+        Body { objectName: "body"; text: "Body" }
+        Head { text: "Head" }
+        JField { text: "Field" }
+        JArea { text: "Area" }
+        JCheck { text: "Check" }
+        JCombo { model: ["One", "Two"] }
+        JSpin { value: 1 }
+        Section { label: "Section" }
+        SkeletonBlock {}
+    }
+}
+'''
+                component = QQmlComponent(engine)
+                component.setData(fixture.encode('utf-8'), QUrl.fromLocalFile(str(DESKTOP / 'SharedControlFixture.qml')))
+                root = component.create()
+                self.assertIsNotNone(root, '\n'.join(error.toString() for error in component.errors()))
+                try:
+                    app.processEvents()
+                    body = root.findChild(QObject, 'body')
+                    self.assertIsNotNone(body)
+                    self.assertEqual(body.property('color'), QColor('#446688'))
+                    root.setProperty('ink', QColor('#aabbcc'))
+                    app.processEvents()
+                    self.assertEqual(body.property('color'), QColor('#aabbcc'))
+                finally:
+                    delete(root)
+                    delete(component)
+        delete(engine)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

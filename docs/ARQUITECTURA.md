@@ -234,3 +234,15 @@ Esta división organiza la implementación, no constituye una nueva capa de
 aplicación ni elimina todas las dependencias dinámicas del estado de la UI.
 No se alteran los recursos QML. La siguiente intervención modularizará esos
 recursos conservando la frontera registrada por Qt.
+
+### Componentes QML compartidos (fase 30)
+
+Los controles visuales comunes a `Main.qml` y `Setup.qml` residen en
+`presentation/desktop/controls/`. Cada control recibe explícitamente `themeWindow`
+para mantener los bindings dinámicos de la ventana que lo utiliza; `Head` recibe
+además `headingFont`. Las declaraciones inline de ambos puntos de entrada son
+adaptadores finos que inyectan ese contexto, sin duplicar la implementación.
+`Section` compone los controles compartidos y `JCombo` reutiliza `Chevron.qml`.
+El conjunto se incluye en el wheel y en los empaquetados Windows y Linux.
+Las páginas, los diálogos y los controles con diferencias entre ventanas se
+mantienen en sus lugares originales hasta intervenciones posteriores.

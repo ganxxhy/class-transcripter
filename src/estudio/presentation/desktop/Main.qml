@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Window
 import QtQuick.Effects
+import "controls" as Shared
 
 ApplicationWindow {
     id: win
@@ -321,37 +322,10 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+2"; onActivated: navigate("Grabaciones") }
     Shortcut { sequence: "Ctrl+Q"; onActivated: quitDialog.open() }
 
-    component JIcon : Image {
-        property string symbol: "home"
-        property color tint: win.blue
-        source: symbol ? "image://jornada-icons/"+symbol+"/"+String(tint).slice(1) : ""
-        readonly property int rasterSize: symbol === "github" ? 32 : 22
-        sourceSize: Qt.size(rasterSize, rasterSize)
-        fillMode: Image.PreserveAspectFit
-        width: 19
-        height: 19
-        Accessible.ignored: true
-    }
-    component Small : Label {
-        color: win.mute
-        font.pixelSize: 12
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText
-    }
-    component Body : Label {
-        color: win.ink
-        font.pixelSize: 14
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText
-    }
-    component Head : Label {
-        color: win.ink
-        font.family: displayFont
-        font.pixelSize: 23
-        font.weight: Font.DemiBold
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText
-    }
+    component JIcon : Shared.JIcon { themeWindow: win }
+    component Small : Shared.Small { themeWindow: win }
+    component Body : Shared.Body { themeWindow: win }
+    component Head : Shared.Head { themeWindow: win; headingFont: displayFont }
     component JButton : Button {
         id: action
         property bool primary: false
@@ -382,37 +356,9 @@ ApplicationWindow {
         }
         opacity: enabled ? 1 : .65
     }
-    component JField : TextField {
-        id: field
-        color: win.ink; placeholderTextColor: win.mute
-        selectionColor: win.accent; selectedTextColor: win.accentForeground
-        leftPadding: 12; rightPadding: 12; topPadding: 8; bottomPadding: 8
-        opacity: enabled ? 1 : .55
-        background: Rectangle { implicitHeight: 40; radius: 11; color: field.enabled ? win.surface : win.disabledColor; border.color: field.activeFocus ? win.blue : win.inputBorder; border.width: field.activeFocus ? 2 : 1 }
-    }
-    component JArea : TextArea {
-        id: area
-        color: win.ink; placeholderTextColor: win.mute
-        selectionColor: win.accent; selectedTextColor: win.accentForeground
-        padding: 12
-        opacity: enabled ? 1 : .55
-        background: Rectangle { radius: 11; color: win.paper; border.color: area.activeFocus ? win.blue : win.inputBorder; border.width: area.activeFocus ? 2 : 1 }
-    }
-    component JCheck : CheckBox {
-        id: check
-        spacing: 9; padding: 4; implicitHeight: 30
-        indicator: Rectangle {
-            x: check.leftPadding; y: (check.height-height)/2; width: 21; height: 21; radius: 7
-            color: !check.enabled ? win.disabledColor : check.checked ? win.accent : win.surface
-            border.color: check.activeFocus ? win.blue : check.checked ? win.accent : win.inputBorder
-            border.width: check.activeFocus ? 2 : 1
-            opacity: check.enabled ? 1 : 0.75
-            Text { anchors.centerIn: parent; text: check.checked ? "✓" : ""; color: check.enabled ? win.accentForeground : win.mute; font.pixelSize: 16; font.bold: true }
-        }
-        contentItem: Label { text: check.text; color: check.enabled ? win.ink : win.mute; font: check.font; leftPadding: check.indicator.width+check.spacing; verticalAlignment: Text.AlignVCenter; opacity: check.enabled ? 1 : 0.8 }
-        opacity: enabled ? 1 : .55
-        background: Rectangle { radius: 9; color: check.enabled && check.hovered ? win.hoverColor : "transparent" }
-    }
+    component JField : Shared.JField { themeWindow: win }
+    component JArea : Shared.JArea { themeWindow: win }
+    component JCheck : Shared.JCheck { themeWindow: win }
     component DesktopSwitch : Switch {
         id: desktopSwitch
         property string preference: ""
@@ -479,85 +425,8 @@ ApplicationWindow {
             text: !dash.autoSummaries ? "Desactivado · Solo se generan resúmenes cuando los solicitas." : !cfg.localSummaries ? "Activado · Requiere configurar un proveedor de IA." : "Activado · Se generan al finalizar las nuevas transcripciones y pueden consumir tokens o cuota del proveedor."
         }
     }
-    component JCombo : ComboBox {
-        id: combo
-        property var disabledIndexes: []
-        function optionAvailable(i) { return disabledIndexes.indexOf(i) === -1 }
-        implicitHeight: 40; leftPadding: 12; rightPadding: 34
-        contentItem: Label { text: combo.displayText; font: combo.font; color: combo.enabled && combo.optionAvailable(combo.currentIndex) ? win.ink : win.mute; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
-        indicator: Chevron {
-            x: combo.width-width-13; y: (combo.height-height)/2
-            strokeColor: win.mute
-        }
-        opacity: enabled ? 1 : .55
-        background: Rectangle {
-            radius: 11
-            color: !combo.enabled ? win.disabledColor : combo.down || combo.popup.visible ? win.pressedColor : combo.hovered ? win.hoverColor : win.controlColor
-            // No persistent outline; retain the keyboard-only focus indicator.
-            border.color: win.controlInk; border.width: combo.visualFocus ? 2 : 0
-        }
-        delegate: ItemDelegate {
-            id: option
-            required property int index
-            width: ListView.view ? ListView.view.width : combo.width-8
-            enabled: combo.optionAvailable(index)
-            opacity: enabled ? 1 : .55
-            text: combo.textAt(index); implicitHeight: 36; highlighted: enabled && combo.highlightedIndex===index
-            contentItem: Label { text: option.text; color: option.enabled ? win.ink : win.mute; font: combo.font; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter }
-            background: Rectangle {
-                radius: 0
-                topLeftRadius: option.index === 0 ? 9 : 0
-                topRightRadius: topLeftRadius
-                bottomLeftRadius: option.index === combo.count - 1 ? 9 : 0
-                bottomRightRadius: bottomLeftRadius
-                color: !option.enabled ? "transparent" : option.highlighted || option.hovered ? win.theme.menuHover : option.index === combo.currentIndex ? win.theme.menuSelected : "transparent"
-            }
-        }
-        popup: Popup {
-            popupType: Popup.Item
-            y: combo.height+4; width: combo.width; padding: 4
-            height: Math.min(280, list.contentHeight+8, win.height-50)
-            contentItem: ListView { id: list; clip: true; model: combo.popup.visible ? combo.delegateModel : null; currentIndex: combo.highlightedIndex; ScrollIndicator.vertical: ScrollIndicator {} }
-            background: Rectangle { radius: 13; color: win.theme.menu; border.width: 0 }
-        }
-    }
-    component JSpin : SpinBox {
-        id: spin
-        implicitWidth: 168; implicitHeight: 40
-        leftPadding: 40; rightPadding: 40; topPadding: 2; bottomPadding: 2
-        opacity: enabled ? 1 : .55
-        background: Item {
-            // Only the editable number is outlined, like other text fields.
-            Rectangle {
-                x: spin.leftPadding; y: 2
-                width: Math.max(0, parent.width-spin.leftPadding-spin.rightPadding)
-                height: parent.height-4; radius: 9
-                color: spin.enabled ? win.surface : win.disabledColor
-                border.color: spin.activeFocus ? win.blue : win.inputBorder
-                border.width: spin.activeFocus ? 2 : 1
-            }
-        }
-        contentItem: TextInput {
-            text: spin.textFromValue(spin.value,spin.locale); color: win.ink
-            selectionColor: win.accent; selectedTextColor: win.accentForeground
-            horizontalAlignment: Qt.AlignHCenter; verticalAlignment: Qt.AlignVCenter
-            readOnly: !spin.editable; validator: spin.validator
-            inputMethodHints: Qt.ImhFormattedNumbersOnly
-            font: spin.font; clip: true
-        }
-        up.indicator: Rectangle {
-            x: spin.width-width; y: 2; width: 34; height: spin.height-4; radius: 9
-            color: spin.up.pressed ? win.pressedColor : spin.up.hovered ? win.hoverColor : win.controlColor
-            opacity: spin.enabled && spin.value < spin.to ? 1 : .45
-            Text { anchors.centerIn: parent; text: "+"; color: win.controlInk; font.pixelSize: 20; font.weight: Font.DemiBold }
-        }
-        down.indicator: Rectangle {
-            x: 0; y: 2; width: 34; height: spin.height-4; radius: 9
-            color: spin.down.pressed ? win.pressedColor : spin.down.hovered ? win.hoverColor : win.controlColor
-            opacity: spin.enabled && spin.value > spin.from ? 1 : .45
-            Text { anchors.centerIn: parent; text: "−"; color: win.controlInk; font.pixelSize: 20; font.weight: Font.DemiBold }
-        }
-    }
+    component JCombo : Shared.JCombo { themeWindow: win }
+    component JSpin : Shared.JSpin { themeWindow: win }
     component MarginTile : Rectangle {
         id: tile
         property string label: ""
@@ -729,15 +598,7 @@ ApplicationWindow {
             ColumnLayout { id: advancedBody; Layout.fillWidth: true; spacing: 10; visible: advanced.expanded }
         }
     }
-    component Section : RowLayout {
-        property string symbol: "book"
-        property string label: ""
-        property string caption: ""
-        spacing: 8
-        JIcon { symbol: parent.symbol; Layout.preferredWidth: 19; Layout.preferredHeight: 19 }
-        Body { text: parent.label; font.weight: Font.Bold; Layout.fillWidth: true }
-        Small { text: parent.caption; visible: text !== "" }
-    }
+    component Section : Shared.Section { themeWindow: win }
     component Pill : Rectangle {
         property string label: ""
         property color tint: "#54657B"
@@ -755,36 +616,7 @@ ApplicationWindow {
         color: win.paper
         Body { id: emptyText; anchors.fill: parent; anchors.margins: 12; text: parent.label; color: win.mute; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
     }
-    component SkeletonBlock : Rectangle {
-        id: skeleton
-        property int lines: 4
-        Layout.fillWidth: true
-        implicitHeight: 20 + lines*30
-        radius: 14
-        color: win.paper
-        // Keep the panel background stable; only the placeholder lines pulse.
-        property real pulse: 0
-        SequentialAnimation on pulse {
-            loops: Animation.Infinite
-            running: skeleton.visible && win.visible && win.visibility !== Window.Minimized
-            NumberAnimation { from: 0; to: 1; duration: 1050; easing.type: Easing.InOutSine }
-            NumberAnimation { from: 1; to: 0; duration: 1050; easing.type: Easing.InOutSine }
-        }
-        Column {
-            id: skeletonColumnBody
-            anchors.fill: parent; anchors.margins: 16; spacing: 12
-            Repeater {
-                model: skeleton.lines
-                Rectangle {
-                    required property int index
-                    width: index === skeleton.lines - 1 ? skeletonColumnBody.width*0.58 : skeletonColumnBody.width
-                    height: index === 0 ? 16 : 12
-                    radius: 6
-                    color: win.blend(win.paper, win.line, 0.32 + skeleton.pulse * 0.15)
-                }
-            }
-        }
-    }
+    component SkeletonBlock : Shared.SkeletonBlock { themeWindow: win }
     component Separator : Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: win.line }
     component PageTitle : ColumnLayout {
         id: heading

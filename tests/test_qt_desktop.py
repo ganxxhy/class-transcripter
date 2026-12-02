@@ -63,7 +63,7 @@ class DataTests(unittest.TestCase):
             self.assertIn("layer.effect: MultiEffect", qml)
             self.assertIn("GraphicsInfo.api !== GraphicsInfo.Software", qml)
         qml = (base / "Main.qml").read_text(encoding="utf-8")
-        skeleton = qml.split("component SkeletonBlock", 1)[1].split("component Separator", 1)[0]
+        skeleton = (base / "controls/SkeletonBlock.qml").read_text(encoding="utf-8")
         self.assertIn("SequentialAnimation on pulse", skeleton)
         self.assertNotIn("SequentialAnimation on opacity", skeleton)
         for name in ("startupSkeleton", "liveTranscriptSkeleton", "detailLoadingSkeleton", "storageSkeleton", "classSkeleton"):
@@ -278,7 +278,9 @@ class DataTests(unittest.TestCase):
         path = ROOT / 'src/estudio' / 'presentation/desktop'
         for file in ('Main.qml', 'Setup.qml', 'SkyPreferences.qml'):
             source = (path / file).read_text(encoding='utf-8')
-            self.assertIn('indicator: Chevron {', source)
+            if file != 'SkyPreferences.qml':
+                source += (path / 'controls/JCombo.qml').read_text(encoding='utf-8')
+            self.assertRegex(source, r'indicator: (?:Desktop\.)?Chevron \{')
             self.assertNotRegex(source, r'indicator: Text\s*\{[^}]*[⌄⌃▼▾]')
         arrow = (path / 'Chevron.qml').read_text(encoding='utf-8')
         self.assertIn('onStrokeColorChanged: requestPaint()', arrow)
@@ -293,11 +295,13 @@ class DataTests(unittest.TestCase):
         path = ROOT / "src/estudio" / "presentation/desktop"
         for file in ("Main.qml", "Setup.qml"):
             source = (path / file).read_text(encoding="utf-8")
-            combo = source.split("component JCombo : ComboBox", 1)[1].split("    component ", 1)[0]
+            self.assertIn("component JCombo : Shared.JCombo { themeWindow: win }", source)
+            self.assertIn("component JField : Shared.JField { themeWindow: win }", source)
+            combo = (path / "controls/JCombo.qml").read_text(encoding="utf-8")
             self.assertIn("border.width: combo.visualFocus ? 2 : 0", combo)
-            self.assertIn("win.hoverColor", combo)
-            self.assertIn("color: win.theme.menu; border.width: 0", combo)
-            field = source.split("component JField : TextField", 1)[1].split("    component ", 1)[0]
+            self.assertIn("combo.themeWindow.hoverColor", combo)
+            self.assertIn("color: combo.themeWindow.theme.menu; border.width: 0", combo)
+            field = (path / "controls/JField.qml").read_text(encoding="utf-8")
             self.assertIn("border.width: field.activeFocus ? 2 : 1", field)
         main = (path / "Main.qml").read_text(encoding="utf-8")
         advanced = main.split("component AdvancedOptions : Rectangle", 1)[1].split("    component ", 1)[0]
@@ -310,8 +314,7 @@ class DataTests(unittest.TestCase):
 
     def test_dropdown_popup_has_contrasting_surface_and_only_outer_row_corners(self):
         path = ROOT / "src/estudio" / "presentation/desktop"
-        for file, control, palette_ref in (("Main.qml", "combo", "win.theme"),
-                                           ("Setup.qml", "combo", "win.theme"),
+        for file, control, palette_ref in (("controls/JCombo.qml", "combo", "combo.themeWindow.theme"),
                                            ("SkyPreferences.qml", "picker", "options.colors")):
             source = (path / file).read_text(encoding="utf-8")
             self.assertIn("topLeftRadius: option.index === 0 ? 9 : 0", source)
@@ -370,7 +373,8 @@ class DataTests(unittest.TestCase):
         path = ROOT / "src/estudio" / "presentation/desktop"
         for name in ("Main.qml", "Setup.qml"):
             qml = (path / name).read_text(encoding="utf-8")
-            icon = qml.split("component JIcon : Image", 1)[1].split("component Small", 1)[0]
+            self.assertIn("component JIcon : Shared.JIcon { themeWindow: win }", qml)
+            icon = (path / "controls/JIcon.qml").read_text(encoding="utf-8")
             self.assertIn("sourceSize: Qt.size(rasterSize, rasterSize)", icon)
             self.assertNotIn("sourceSize.height: sourceSize.width", icon)
         asset = (path / "icons" / "github.svg").read_text(encoding="utf-8")
@@ -393,7 +397,8 @@ class DataTests(unittest.TestCase):
             self.assertIn('Layout.preferredWidth: action.symbolSize; Layout.preferredHeight: action.symbolSize', qml)
             self.assertIn('down ? win.secondaryPressed : hovered ? win.secondaryHover', qml)
             self.assertIn('color: win.disclosureColor; border.width: 0', qml)
-            self.assertIn('combo.hovered ? win.hoverColor : win.controlColor', qml)
+            self.assertIn('combo.hovered ? combo.themeWindow.hoverColor : combo.themeWindow.controlColor',
+                          (path / 'controls/JCombo.qml').read_text(encoding='utf-8'))
         main = (path / "Main.qml").read_text(encoding="utf-8")
         for name in ("statsCalendarCard", "statsInsightsCard"):
             card = main.split('objectName: "'+name+'"', 1)[1].split('Section {', 1)[0]
