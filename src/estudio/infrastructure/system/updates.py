@@ -22,6 +22,7 @@ import urllib.request
 
 from estudio.config import settings as config
 from estudio.version import VERSION
+from estudio.versioning import is_stable, release_numbers
 
 REPO = "ganxxhy/class-transcripter"
 API = f"https://api.github.com/repos/{REPO}/releases"
@@ -34,16 +35,12 @@ ES_LINUX = sys.platform.startswith("linux")
 SUFIJO_ASSET = "-x86_64.appimage" if ES_LINUX else "-instalador.exe"
 
 
-def _tupla(v):
-    """'v1.2.10' -> (1, 2, 10). Lo que no sea número cuenta como 0."""
-    partes = re.findall(r"\d+", str(v).split("-")[0])
-    return tuple(int(p) for p in (partes + ["0", "0", "0"])[:3])
-
-
-def es_mas_nueva(remota, local=VERSION):
-    if str(local).endswith("-dev") or str(local).startswith("0.0."):
-        return False  # desde el código fuente o una compilación de prueba (CI) no se actualiza
-    return _tupla(remota) > _tupla(local)
+def es_mas_nueva(remota, local=None):
+    local = VERSION if local is None else local
+    remote = str(remota).removeprefix("v")
+    if not is_stable(local) or not is_stable(remote):
+        return False
+    return release_numbers(remote) > release_numbers(local)
 
 
 def _get(url):
@@ -68,7 +65,7 @@ def _resumen(release):
 
 def _manifest_info(data):
     version = data["version"]
-    if data["schema"] != 1 or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+    if data["schema"] != 1 or not is_stable(version):
         raise ValueError("Manifiesto inválido")
     asset = data["linux" if ES_LINUX else "windows"]
     name = f"Estudio-{version}-x86_64.AppImage" if ES_LINUX else f"Estudio-{version}-instalador.exe"
@@ -101,7 +98,10 @@ def buscar(forzar=False):
     except Exception as ex:
         _registrar_error(ex)
         try:
-            info = _resumen(_get(API + "/latest"))
+            release = _get(API + "/latest")
+            info = _resumen(release)
+            if release.get("draft") or release.get("prerelease") or not is_stable(info["version"]):
+                raise ValueError("Expected a stable release")
         except Exception as error:
             _registrar_error(error)
             ultimo_error = "No se pudo consultar GitHub. Inténtalo más tarde."
@@ -308,7 +308,7 @@ def _abrir_en_el_navegador(info):
 
 def comprobar_y_avisar(forzar=False, *, show_window):
     """--buscar-actualizacion: abre la ventana solo si hay algo nuevo que no se haya saltado."""
-    if VERSION.endswith("-dev") or VERSION.startswith("0.0."):
+    if not is_stable(VERSION):
         return False
     info = buscar(forzar=forzar)
     revisar_panel(info)
@@ -324,8 +324,10 @@ def comprobar_y_avisar(forzar=False, *, show_window):
 
 def novedades_si_toca(*, show_window):
     """--novedades: tras actualizar, enseña una vez qué ha cambiado en esta versión."""
+    if not is_stable(VERSION):
+        return
     vista = _ajuste("ultima_version_vista")
-    if VERSION.endswith("-dev") or vista == VERSION:
+    if vista == VERSION:
         return
     _ajuste("ultima_version_vista", VERSION)
     if not vista:

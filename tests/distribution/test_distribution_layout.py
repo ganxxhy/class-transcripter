@@ -44,13 +44,21 @@ class DistributionLayoutTests(unittest.TestCase):
 
     def test_build_version_guard(self):
         verify = runpy.run_path(str(ROOT / 'tools/check_build_version.py'))['verify']
-        self.assertEqual(verify('1.4.0', '1.4.0', '1.4.0'), '1.4.0')
+        for expected in ('1.4.0', '1.5.0.dev123', '1.5.0rc1'):
+            self.assertEqual(verify(expected, expected, expected), expected)
         for versions in (('', '1.4.0', '1.4.0'), ('v1.4.0', '1.4.0', '1.4.0'),
-                         ('1.4.0', '0.0.0-dev', '1.4.0'), ('1.4.0', '1.4.0', '0.0.0.dev0')):
+                         ('1.4.0', '0.0.0-dev', '1.4.0'), ('1.4.0', '1.4.0', '0.0.0.dev0'),
+                         ('1.5.0.dev123', '1.5.0.dev123', '1.5.0.dev0')):
             with self.subTest(versions=versions), self.assertRaises(SystemExit):
                 verify(*versions)
         workflow = (ROOT / '.github/workflows/compilar.yml').read_text(encoding='utf-8')
         self.assertEqual(workflow.count('run: python tools/check_build_version.py'), 2)
+        self.assertIn('python tools/check_build_version.py --ci-version "$GITHUB_RUN_NUMBER"', workflow)
+        self.assertIn('python tools/check_build_version.py --windows-version', workflow)
+        installer = (PACKAGING / 'windows/installer.iss').read_text(encoding='utf-8')
+        self.assertIn('AppVersion={#Version}', installer)
+        self.assertIn('VersionInfoVersion={#NumericVersion}', installer)
+        self.assertIn('VersionInfoProductTextVersion={#Version}', installer)
 
     def test_native_source_layout(self):
         for folder, source in [('vulkan', 'worker.cpp'), ('windows-launcher', 'launcher.cpp')]:

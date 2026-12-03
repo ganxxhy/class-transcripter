@@ -8,7 +8,11 @@ La [PR #41](https://github.com/ganxxhy/class-transcripter/pull/41) es la revisi�
 
 ## Versionado y comprobación de compilación
 
-La versión de código fuente `0.0.0-dev` se normaliza a `0.0.0.dev0` en los metadatos del wheel (PEP 440). Es intencionada y no representa una release publicada. El workflow escribe `X.Y.Z` en `src/estudio/version.py` antes de instalar y empaquetar una etiqueta `vX.Y.Z`; los builds de prueba emplean `0.0.<número de ejecución>`. La comprobación de metadatos de CI compara la versión instalada, la versión de ejecución y la esperada por el workflow.
+La próxima versión estable prevista es **1.5.0** (todavía no publicada). `src/estudio/version.py` declara `1.5.0.dev0` en el código fuente, con sintaxis canónica PEP 440. Las compilaciones de prueba de CI derivan `1.5.0.dev<N>` de esa versión y del número de ejecución. Las etiquetas estables `vX.Y.Z` conservan exactamente `X.Y.Z`. Las fases alfa (`aN`), beta (`bN`) y candidata (`rcN`) se reconocen como no estables; este workflow no las publica.
+
+El instalador de Windows conserva la versión completa en `AppVersion`, el nombre del archivo y los metadatos de texto, y usa `X.Y.Z.0` en el recurso binario de versión (cuatro componentes numéricos de 16 bits). No se emplea ese recurso para ordenar compilaciones de desarrollo. AppImage conserva el nombre con la versión completa. CI compara la versión instalada, la de ejecución y la esperada. Las compilaciones no estables (incluidas las antiguas `0.0.N`) no consultan ni instalan actualizaciones del canal estable, ni registran sus novedades como vistas. En Ajustes se identifica la compilación.
+
+Tras publicar una versión, el mantenedor debe actualizar el objetivo `X.Y.Z.dev0` para el siguiente ciclo, sin cambiar las etiquetas históricas.
 
 La landing conserva el manifiesto `docs/downloads.json` de descargas estables y lo contrasta con la API de Releases, con un respaldo directo del manifiesto de `main` si falla la API. El workflow independiente actualiza el manifiesto tras publicaciones y periódicamente. No se generan releases desde una PR sin etiqueta.
 

@@ -1,2 +1,2 @@
-"""Versión de la app. GitHub Actions la sobrescribe al compilar (con la etiqueta vX.Y.Z)."""
-VERSION = "0.0.0-dev"
+"""Development target; CI stamps the exact build or stable tag before packaging."""
+VERSION = "1.5.0.dev0"

@@ -125,13 +125,28 @@ class ControllerBoundaryTests(unittest.TestCase):
             integrations.set_mcp_integration(controller, True)
             with self.assertRaisesRegex(RuntimeError, "aisladas"):
                 controller._action.call_args.args[0]()
-        integrations.request_update(controller)
-        controller.stopAndExit.assert_not_called()
-        controller._snapshot = {}
-        controller.session.automatic_summary_pending.return_value = False
-        integrations.request_update(controller)
-        controller.stopAndExit.assert_called_once()
-        self.assertTrue(controller.update_after_exit)
+        with patch('estudio.version.VERSION', '1.5.0.dev0'):
+            integrations.request_update(controller)
+            controller.stopAndExit.assert_not_called()
+        with patch('estudio.version.VERSION', '1.4.0'):
+            integrations.request_update(controller)
+            controller.stopAndExit.assert_not_called()
+            controller._snapshot = {}
+            controller.session.automatic_summary_pending.return_value = False
+            integrations.request_update(controller)
+            controller.stopAndExit.assert_called_once()
+            self.assertTrue(controller.update_after_exit)
+
+    def test_development_manual_update_check_reports_disabled(self):
+        from estudio.infrastructure.system import updates
+        controller = Mock(busy=False)
+        controller._collect.return_value = {}
+        with patch('estudio.version.VERSION', '1.5.0.dev42'), patch.object(updates, 'buscar') as lookup:
+            integrations.check_updates(controller)
+            result = controller._submit.call_args.args[1]()
+            lookup.assert_not_called()
+            self.assertEqual(result['updateVersion'], '')
+            self.assertIn('1.5.0.dev42', controller._collect.call_args.kwargs['note'])
 
     @unittest.skipUnless(importlib.util.find_spec("PySide6"), "PySide6 not installed")
     def test_qt_metaobject_and_direct_delegation(self):

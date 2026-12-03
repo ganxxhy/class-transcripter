@@ -422,8 +422,9 @@ ColumnLayout {
     }
     Widgets.Card { themeWindow: prefs.windowContext; Layout.fillWidth: true
         Shared.Section { themeWindow: prefs.windowContext; symbol: "settings"; label: "Actualizaciones" }
+        Shared.Small { themeWindow: prefs.windowContext; Layout.fillWidth: true; objectName: "applicationBuildVersion"; visible: !!prefs.windowContext.cfg.appVersion; text: "Estudio " + (prefs.windowContext.cfg.appVersion || "") + (prefs.windowContext.cfg.stableBuild ? " · versión estable" : " · compilación de desarrollo") }
         Widgets.DesktopSwitch { themeWindow: prefs.windowContext; pageBackend: prefs.pageBackend; preference: "checkUpdates"; text: "Comprobar actualizaciones automáticamente"; checked: !!prefs.windowContext.desktopPrefs.checkUpdates; enabled: !prefs.pageBackend.busy }
-        Shared.Small { themeWindow: prefs.windowContext; Layout.fillWidth: true; text: "Al iniciar y cada seis horas. Las builds de prueba no se actualizan." }
+        Shared.Small { themeWindow: prefs.windowContext; Layout.fillWidth: true; text: prefs.windowContext.cfg.stableBuild ? "Al iniciar y cada seis horas." : "Las compilaciones de desarrollo no se actualizan desde el canal estable." }
         Widgets.DesktopSwitch { themeWindow: prefs.windowContext; pageBackend: prefs.pageBackend; preference: "update"; text: "Notificar nuevas versiones"; checked: !!prefs.windowContext.desktopPrefs.categories.update; enabled: !prefs.pageBackend.busy && !!prefs.windowContext.desktopPrefs.notifications }
         Widgets.DesktopSwitch { themeWindow: prefs.windowContext; pageBackend: prefs.pageBackend; preference: "downloadUpdates"; text: "Descargar actualizaciones automáticamente"; checked: !!prefs.windowContext.desktopPrefs.downloadUpdates; enabled: !prefs.pageBackend.busy && !!prefs.windowContext.desktopPrefs.checkUpdates }
         Shared.Small { themeWindow: prefs.windowContext; Layout.fillWidth: true; text: "La instalación requiere confirmación y que Estudio no tenga trabajos pendientes." }

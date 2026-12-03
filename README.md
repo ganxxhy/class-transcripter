@@ -7,7 +7,7 @@
 <p align="center"><strong>Tus clases grabadas, resumidas y en orden.</strong></p>
 <p align="center"><em>Graba en local. Organiza tus apuntes. Elige cómo resumirlos.</em></p>
 <p align="center">Escritorio nativo · Windows y Linux · Python y Qt Quick/QML</p>
-<p align="center">Última versión documentada: <strong>1.4.0</strong> · <a href="https://github.com/ganxxhy/class-transcripter/releases/latest">Releases</a> · Rama de desarrollo: arquitectura modular</p>
+<p align="center">Última versión documentada: <strong>1.4.0</strong> · <a href="https://github.com/ganxxhy/class-transcripter/releases/latest">Releases</a> · Desarrollo: <strong>1.5.0.dev0</strong> · Arquitectura modular</p>
 <p align="center">
   <a href="https://ganxxhy.github.io/class-transcripter/">Web</a> ·
   <a href="#descargar">Descargar</a> ·

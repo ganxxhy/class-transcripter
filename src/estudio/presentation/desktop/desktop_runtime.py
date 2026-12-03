@@ -9,11 +9,12 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QWindow
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
 from . import desktop_integration as integration
+from estudio.versioning import is_stable
 
 
 def available_update(*, download=False, report=lambda text: None, announce=lambda version: None, cancelled=lambda: False):
     from estudio.version import VERSION
-    if str(VERSION).endswith("-dev") or str(VERSION).startswith("0.0."):
+    if not is_stable(VERSION):
         return ""
     from estudio.infrastructure.system import updates as actualizacion
     info = actualizacion.buscar()
@@ -214,7 +215,7 @@ class DesktopRuntime(QObject):
         if not self._notes_started:
             self._notes_started = True
             from estudio.version import VERSION
-            if not VERSION.endswith("-dev") and not VERSION.startswith("0.0."):
+            if is_stable(VERSION):
                 cfg = self.controller.config.cargar()
                 previous = cfg["ajustes"].get("ultima_version_vista")
                 if previous != VERSION:

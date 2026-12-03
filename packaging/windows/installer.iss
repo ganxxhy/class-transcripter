@@ -3,7 +3,10 @@
 ; Espera el programa en dist\AgenteClases\ y las imágenes en packaging\build\
 
 #ifndef Version
-  #define Version "0.0.0"
+  #error Version must be supplied by the build
+#endif
+#ifndef NumericVersion
+  #define NumericVersion Version
 #endif
 #define Nombre "Estudio"
 #define Exe "AgenteClases.exe"
@@ -13,6 +16,9 @@
 AppId={{6E1C3A52-7B9D-4F0E-9C1A-AC1A5E5C1A55}
 AppName={#Nombre}
 AppVersion={#Version}
+VersionInfoVersion={#NumericVersion}
+VersionInfoProductVersion={#NumericVersion}
+VersionInfoProductTextVersion={#Version}
 AppVerName={#Nombre} {#Version}
 AppPublisher=ganxxhy
 AppPublisherURL=https://github.com/ganxxhy/class-transcripter

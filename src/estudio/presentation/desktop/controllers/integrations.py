@@ -3,6 +3,7 @@
 The controller supplies state and scheduling; operations do not own a QObject.
 """
 import os
+from estudio.versioning import is_stable
 
 
 def set_mcp_integration(controller, enabled):
@@ -76,6 +77,9 @@ def check_updates(controller):
     def collect_update():
         from estudio.infrastructure.system import updates as actualizacion
         from estudio.version import VERSION
+        if not is_stable(VERSION):
+            note = f"Compilación de desarrollo ({VERSION}). Actualizaciones estables desactivadas."
+            return {**controller._collect(full=True, note=note), "updateVersion": ""}
         info = actualizacion.buscar(forzar=True)
         actualizacion.revisar_panel(info)
         newer = info and actualizacion.es_mas_nueva(info["version"])
@@ -97,6 +101,10 @@ def request_setup(controller):
 
 
 def request_update(controller):
+    from estudio.version import VERSION
+    if not is_stable(VERSION):
+        controller.message.emit("Las compilaciones de desarrollo no se actualizan automáticamente.", True)
+        return
     if controller.busy or controller._snapshot.get("loading") or controller._snapshot.get("active") or controller._snapshot.get("draining") or controller._summary_running or getattr(controller.session, "automatic_summary_pending", lambda: False)():
         controller.message.emit("Espera a que terminen las grabaciones, transcripciones y resúmenes antes de actualizar.", True)
         return

@@ -11,6 +11,7 @@ Si cambia el panel `hub/mis-clases.html`, sube su `VERSION_PANEL` y cuenta lo nu
 - Controles Jornada, tormentas diferenciadas y estado de meteorología actual en la demostración web.
 
 ### Arquitectura y documentación
+- Versionado de desarrollo ligado al objetivo 1.5.0, coherente entre Python, CI y los instaladores; compilaciones no estables excluidas del actualizador estable.
 - Paquete Python canónico, casos de uso desacoplados, infraestructura modular, vistas y controles Qt Quick reutilizables, integración MCP y distribución organizadas por responsabilidad.
 - Documentación pública revisada y cielo de la web actualizado con efemérides aproximadas, fases lunares, halos y estrellas deterministas, manteniendo el diseño de la landing.
 

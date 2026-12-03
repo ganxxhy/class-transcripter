@@ -40,9 +40,13 @@ class UpdateBoundaryTests(unittest.TestCase):
             window.return_value = False
             self.assertFalse(updates.comprobar_y_avisar(forzar=True, show_window=window))
             browser.assert_called_once_with(info)
-        with patch.object(updates, 'VERSION', '0.0.0-dev'), patch.object(updates, 'buscar') as lookup:
-            self.assertFalse(updates.comprobar_y_avisar(show_window=window))
-            lookup.assert_not_called()
+        for version in ('0.0.0-dev', '0.0.123', '1.5.0.dev0', '1.5.0.dev123', '1.5.0a1', '1.5.0b1', '1.5.0rc1'):
+            with self.subTest(version=version), patch.object(updates, 'VERSION', version), \
+                    patch.object(updates, 'buscar') as lookup, patch.object(updates, '_ajuste') as setting:
+                self.assertFalse(updates.comprobar_y_avisar(forzar=True, show_window=window))
+                updates.novedades_si_toca(show_window=window)
+                lookup.assert_not_called()
+                setting.assert_not_called()
 
     def test_release_notes_only_once_and_not_on_first_install(self):
         info = {'version': '2.0.0', 'notas': 'Release notes'}

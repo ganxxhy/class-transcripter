@@ -18,6 +18,35 @@ class ActualizacionTests(unittest.TestCase):
             self.data[platform] = {"url": f"https://github.com/{a.REPO}/releases/download/v1.2.1/Estudio-1.2.1-{suffix}",
                                    "sha256": hashlib.sha256(b"abc").hexdigest(), "size": 3}
 
+    def test_stable_comparison_excludes_all_other_channels(self):
+        self.assertTrue(a.es_mas_nueva('v1.5.0', '1.4.0'))
+        self.assertTrue(a.es_mas_nueva('1.4.10', '1.4.9'))
+        self.assertFalse(a.es_mas_nueva('1.4.0', '1.4.0'))
+        self.assertFalse(a.es_mas_nueva('1.3.9', '1.4.0'))
+        for version in ('1.5.0.dev1', '1.5.0rc1', '1.5.0a1', '1.5.0b1', '0.0.123', '0.0.0-dev', 'bad', '1.5.0+local'):
+            with self.subTest(version=version):
+                self.assertFalse(a.es_mas_nueva('2.0.0', version))
+                self.assertFalse(a.es_mas_nueva(version, '1.4.0'))
+
+    def test_fallback_rejects_nonstable_metadata(self):
+        for release in ({'tag_name': 'v2.0.0rc1'}, {'tag_name': 'v2.0.0', 'prerelease': True},
+                        {'tag_name': 'v2.0.0', 'draft': True}):
+            with self.subTest(release=release), patch.object(a, '_registrar_error'), \
+                    patch.object(a, '_get', side_effect=[ValueError(), release]):
+                self.assertIsNone(a.buscar(forzar=True))
+
+    def test_version_derivation(self):
+        from estudio.versioning import ci_version, windows_version, is_stable
+        self.assertEqual(ci_version('1.5.0.dev0', 123), '1.5.0.dev123')
+        self.assertEqual(windows_version('1.5.0.dev123'), '1.5.0.0')
+        self.assertEqual(windows_version('1.5.0'), '1.5.0.0')
+        self.assertTrue(is_stable('1.5.0'))
+        for source, number in (('1.5.0', 1), ('0.0.0.dev0', 1), ('1.5.0.dev1', 1), ('1.5.0.dev0', 'bad'), ('1.5.0.dev0', 0)):
+            with self.subTest(source=source, number=number), self.assertRaises(ValueError):
+                ci_version(source, number)
+        with self.assertRaises(ValueError):
+            windows_version('65536.0.0')
+
     def test_manifest_and_cache(self):
         with patch.object(a, "_get", return_value=self.data) as get:
             self.assertEqual(a.buscar()["version"], "1.2.1")

@@ -9,6 +9,8 @@ from .. import profile
 from .. import diagnostics
 from .. import desktop_integration
 from estudio.application import transcripts as transcript_model
+from estudio.version import VERSION
+from estudio.versioning import is_stable
 from estudio.presentation.desktop.models import classes as classes_model
 from estudio.presentation.desktop.models import dashboard as dashboard_model
 from estudio.presentation.desktop.models import documents as documents_model
@@ -56,7 +58,7 @@ def read_settings(controller):
     isolated = bool(os.environ.get("AGENTE_CLASES_DATOS"))
     mcp = {"available": 0, "registered": 0, "matching": 0, "invalid": 0} if isolated else registrar_mcp.status()
     mcp["isolated"] = isolated
-    return {"storage": storage, "updateStorage": update_storage, "mcp": mcp, "hardware": hardware, "avatarUrl": QUrl.fromLocalFile(str(avatar.resolve())).toString() if avatar else "", "providerName": provider_name, "providerInfo": provider_info,
+    return {"appVersion": VERSION, "stableBuild": is_stable(VERSION), "storage": storage, "updateStorage": update_storage, "mcp": mcp, "hardware": hardware, "avatarUrl": QUrl.fromLocalFile(str(avatar.resolve())).toString() if avatar else "", "providerName": provider_name, "providerInfo": provider_info,
             "name": cfg.get("perfil", {}).get("nombre", ""), "studies": cfg.get("perfil", {}).get("estudios", ""),
             "model": a.get("modelo_whisper", "auto"), "device": a.get("dispositivo", "auto"), "saveAudio": bool(a.get("guardar_audio")),
             "provider": a.get("proveedor", "claude"), "mode": a.get("resumen_modo", ""), "chatModel": a.get("modelo_chatgpt", ""),

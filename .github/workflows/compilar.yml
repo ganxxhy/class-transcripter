@@ -94,11 +94,12 @@ jobs:
             tag="$GITHUB_REF_NAME"
           fi
           ref="$GITHUB_SHA"
-          version="0.0.$GITHUB_RUN_NUMBER"
           if [[ -n "$tag" ]]; then
             [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
             ref=$(git rev-parse --verify "refs/tags/$tag^{commit}")
             version="${tag#v}"
+          else
+            version=$(python tools/check_build_version.py --ci-version "$GITHUB_RUN_NUMBER")
           fi
           printf 'tag=%s\nref=%s\nversion=%s\n' "$tag" "$ref" "$version" >> "$GITHUB_OUTPUT"
 
@@ -322,7 +323,9 @@ jobs:
       - name: Instalador (Inno Setup)
         shell: pwsh
         run: |
-          & $env:ESTUDIO_ISCC /DVersion=${{ steps.version.outputs.v }} packaging\windows\installer.iss
+          $numericVersion = python tools/check_build_version.py --windows-version "${{ steps.version.outputs.v }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $env:ESTUDIO_ISCC "/DVersion=${{ steps.version.outputs.v }}" "/DNumericVersion=$numericVersion" packaging\windows\installer.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Test installed Windows application
