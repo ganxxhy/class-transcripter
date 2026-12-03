@@ -1,0 +1,81 @@
+"""Bounded dual-input mixer. System output is the master sample clock."""
+import threading
+import numpy as np
+
+RATE = 16000
+MAX_BUFFER = RATE
+TARGET_BUFFER = RATE // 10
+
+
+class DualInput:
+    def __init__(self, microphone, system):
+        self.microphone = microphone
+        self.system = system
+
+    def open(self, selection, callback, log):
+        mixer = Mixer(callback)
+        mic, mic_name = self.microphone.open(selection, mixer.feed_microphone, log)
+        try:
+            system, system_name = self.system.open(None, mixer.feed_system, log)
+        except Exception:
+            try:
+                mic.stop()
+            finally:
+                mic.close()
+            raise
+        return DualStream(mic, system), f"{mic_name} + {system_name}"
+
+
+def resample(rate, data):
+    from application.recording import _a_16k
+    return _a_16k(np.asarray(data, dtype=np.float32), rate)
+
+
+class Mixer:
+    def __init__(self, callback):
+        self.callback = callback
+        self.lock = threading.Lock()
+        self.pending = np.empty(0, dtype=np.float32)
+        self.primed = False
+
+    def feed_microphone(self, rate, data):
+        block = resample(rate, data)
+        with self.lock:
+            self.pending = np.concatenate((self.pending, block))[-MAX_BUFFER:]
+
+    def feed_system(self, rate, data):
+        block = resample(rate, data)
+        with self.lock:
+            # Allow a small jitter reserve before consuming microphone samples.
+            if not self.primed and len(self.pending) >= TARGET_BUFFER:
+                self.primed = True
+            count = min(len(block), len(self.pending)) if self.primed else 0
+            if self.primed and count < len(block):
+                self.primed = False
+            mic = self.pending[:count]
+            self.pending = self.pending[count:]
+        mixed = block.copy()
+        mixed[:count] += mic
+        self.callback(RATE, np.clip(mixed, -1, 1))
+
+
+class DualStream:
+    def __init__(self, microphone, system):
+        self.microphone = microphone
+        self.system = system
+
+    @property
+    def error(self):
+        return getattr(self.system, "error", None) or getattr(self.microphone, "error", None)
+
+    def stop(self):
+        try:
+            self.system.stop()
+        finally:
+            self.microphone.stop()
+
+    def close(self):
+        try:
+            self.system.close()
+        finally:
+            self.microphone.close()

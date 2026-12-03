@@ -7,11 +7,11 @@ ENGINE_INTERVAL = .25
 
 
 class AudioBatcher:
-    def __init__(self, rate, callback, meter_interval=METER_INTERVAL):
+    def __init__(self, rate, callback, meter_interval=METER_INTERVAL, engine_interval=ENGINE_INTERVAL):
         self.rate = rate
         self.callback = callback
         self.meter_interval = meter_interval
-        self.buffer = np.empty(max(1, int(rate * ENGINE_INTERVAL)), dtype=np.float32)
+        self.buffer = np.empty(max(1, int(rate * engine_interval)), dtype=np.float32)
         self.used = 0
         self.sample = (0.0, 0.0)
 
@@ -44,6 +44,10 @@ class _Stream:
     def __init__(self, stream, batcher):
         self.stream, self.batcher = stream, batcher
 
+    @property
+    def error(self):
+        return getattr(self.stream, "error", None)
+
     def stop(self):
         self.stream.stop()
         # PortAudio has stopped calling us; flush the last partial batch once.
@@ -57,8 +61,9 @@ class _Stream:
 
 
 class MeteredAudioInput:
-    def __init__(self):
+    def __init__(self, *, engine_interval=ENGINE_INTERVAL):
         self._batcher = None
+        self.engine_interval = engine_interval
 
     def level(self):
         return self._batcher.level() if self._batcher else 0.0
@@ -68,6 +73,21 @@ class MeteredAudioInput:
         return round(self._batcher.meter_interval * 1000) if self._batcher else 0
 
     def open(self, selection, callback, log):
+        if isinstance(selection, dict):
+            if selection.get("source") not in ("system", "both"):
+                raise ValueError("Fuente de audio no válida.")
+            from infrastructure.system_audio import SystemAudioInput
+            if selection["source"] == "both":
+                from infrastructure.dual_audio import DualInput, RATE
+                batcher = AudioBatcher(RATE, callback)
+                stream, name = DualInput(MeteredAudioInput(engine_interval=METER_INTERVAL), SystemAudioInput()).open(
+                    selection.get("microphone"), lambda rate, data: batcher.feed(data), log)
+                self._batcher = batcher
+                return _Stream(stream, batcher), "Micrófono + sistema · " + name
+            batcher = AudioBatcher(48000, callback)
+            stream, name = SystemAudioInput().open(None, lambda rate, data: batcher.feed(data), log)
+            self._batcher = batcher
+            return _Stream(stream, batcher), "Audio del sistema · " + name
         import sounddevice as sd
         from infrastructure.audio import buscar_microfono
         device = buscar_microfono(selection, log)
@@ -80,7 +100,7 @@ class MeteredAudioInput:
         # back to the original 250 ms path rather than losing recording.
         stream = None
         for interval in (METER_INTERVAL, ENGINE_INTERVAL):
-            batcher = AudioBatcher(rate, callback, interval)
+            batcher = AudioBatcher(rate, callback, interval, self.engine_interval)
             try:
                 stream = sd.InputStream(device=device, channels=1, samplerate=rate, dtype="float32",
                                         blocksize=max(1, round(rate * interval)), callback=on_audio)

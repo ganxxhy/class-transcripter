@@ -50,7 +50,7 @@ jobs:
       - name: Dependencias para las pruebas
         run: |
           sudo apt-get update
-          sudo apt-get install -y libportaudio2 libegl1 libgl1 libxkbcommon0 libxcb-cursor0 xvfb
+          sudo apt-get install -y libportaudio2 libpulse0 libegl1 libgl1 libxkbcommon0 libxcb-cursor0 xvfb
           python -m pip install --upgrade pip
           pip install -r agente/requirements.txt
       - name: Pruebas automatizadas
@@ -65,6 +65,7 @@ jobs:
           python tests/test_chatgpt.py
           python tests/test_local_panel.py
           python tests/test_recording_summary_contract.py
+          python tests/test_dual_audio.py
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
           python tests/test_qt_desktop.py
           python tests/test_native_entry.py
@@ -149,6 +150,7 @@ jobs:
           python tests/test_chatgpt.py
           python tests/test_local_panel.py
           python tests/test_recording_summary_contract.py
+          python tests/test_dual_audio.py
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
           python tests/test_qt_desktop.py
           python tests/test_native_entry.py
@@ -219,6 +221,7 @@ jobs:
           --add-data "agente/desktop_qt/assets;desktop_qt/assets"
           --add-data "agente/fonts;fonts"
           --add-data "agente/config.ejemplo.json;."
+          --collect-all soundcard
           --collect-data faster_whisper
           --collect-binaries ctranslate2
           --hidden-import PySide6.QtQuick
@@ -497,7 +500,7 @@ jobs:
       - name: Dependencias del sistema
         run: |
           sudo apt-get update
-          sudo apt-get install -y libportaudio2 xvfb libfuse2 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 \
+          sudo apt-get install -y libportaudio2 libpulse0 xvfb libfuse2 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 \
             libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libegl1 libnss3 \
             libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2 libxkbfile1 libgl1 libxkbcommon0 libdbus-1-3 libwayland-client0 libwayland-egl1 libvulkan-dev
 
@@ -521,6 +524,7 @@ jobs:
           python tests/test_chatgpt.py
           python tests/test_local_panel.py
           python tests/test_recording_summary_contract.py
+          python tests/test_dual_audio.py
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
           python tests/test_qt_desktop.py
           python tests/test_native_entry.py
@@ -583,6 +587,7 @@ jobs:
           --add-data "agente/fonts:fonts"
           --add-data "agente/config.ejemplo.json:."
           --add-binary "$(ldconfig -p | awk '/libportaudio.so.2 /{print $NF; exit}'):."
+          --collect-all soundcard
           --collect-data faster_whisper
           --collect-binaries ctranslate2
           --hidden-import PySide6.QtQuick

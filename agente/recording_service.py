@@ -85,14 +85,14 @@ class RecordingService:
             live_id, live_subject, segments = motor.live_transcript()
             from desktop_qt.data import transcription_segments
             return {"active": bool(motor.activo), "recording": bool(motor.activo and getattr(motor, "clase_id", None)),
-                    "draining": bool(motor.transcribiendo()), "status": motor.estado_texto,
+                    "draining": bool(motor.transcribiendo()), "status": motor.estado_texto, "audioSource": getattr(motor, "microfono_actual", ""),
                     "level": max(0, min(1, float(motor.nivel))), "liveClassId": live_id, "liveSubject": live_subject,
                     "liveSegments": transcription_segments({"segmentos": segments}),
                     "subject": motor.subject_name(motor.cfg, motor.clase_asig) if motor.clase_asig else None,
                     "seconds": motor.clase_muestras // 16000 if motor.clase_id else 0,
                     "pending": motor.pendientes(), "loading": bool(motor.cargando_modelo)}
 
-    def start_recording(self, mode, subject=None):
+    def start_recording(self, mode, subject=None, *, source="microphone"):
         with self._lock:
             self._require_available()
             motor = self.motor
@@ -110,7 +110,10 @@ class RecordingService:
             elif mode != "manual" or subject not in {item["id"] for item in config["asignaturas"]}:
                 raise ValueError("Selecciona una asignatura válida.")
             motor.cfg = config
-            motor.iniciar(mode, subject)
+            if source == "microphone":
+                motor.iniciar(mode, subject)
+            else:
+                motor.iniciar(mode, subject, source=source)
             return self.snapshot()
 
     def stop_recording(self):

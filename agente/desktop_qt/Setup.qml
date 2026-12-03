@@ -780,6 +780,7 @@ ApplicationWindow {
         ColumnLayout { spacing: win.cardSpacing
             Card { Layout.fillWidth: true
                 Section { symbol: "mic"; label: "Entrada de audio" }
+                Hint { text: "Para clases online, podrás elegir audio del sistema o micrófono + sistema al iniciar una grabación manual. La escucha automática utiliza el micrófono. No se activa la captura del sistema durante esta configuración." }
                 SkeletonBlock { objectName: "setupMicSkeleton"; lines: 2; visible: win.form.workerKind === "mics" && !win.form.micsChecked }
                 Choice { setting: "microphone"; model: win.form.microphones; selected: win.form.microphone; visible: !(win.form.workerKind === "mics" && !win.form.micsChecked); enabled: !win.form.micTesting }
                 RowLayout { Layout.fillWidth: true

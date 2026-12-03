@@ -99,7 +99,7 @@ class RecordingEngine:
         return True
 
     # ---------- control ----------
-    def iniciar(self, modo, asignatura=None):
+    def iniciar(self, modo, asignatura=None, *, source="microphone"):
         if self.activo:
             return
         if self.transcribiendo():
@@ -107,7 +107,9 @@ class RecordingEngine:
         self.cfg = self.load_config()
         self.modo, self.asig_manual = modo, asignatura
         self._capture_stopped.clear()
-        self._abrir_stream(self.cfg["ajustes"].get("microfono"))
+        if source not in ("microphone", "system", "both") or (source != "microphone" and modo != "manual"):
+            raise ValueError("Fuente de audio no válida para este modo.")
+        self._abrir_stream({"source": source, "microphone": self.cfg["ajustes"].get("microfono")} if source != "microphone" else self.cfg["ajustes"].get("microfono"))
         self._reset_live_transcript()
         self.transcription_failed = False
         self.activo = True
@@ -264,6 +266,9 @@ class RecordingEngine:
                 bloque = self.cola_audio.get(timeout=0.5)
             except queue.Empty:
                 bloque = None
+            error = getattr(self._stream, "error", None)
+            if error is not None:
+                raise RuntimeError("Se interrumpió la captura del audio del sistema.") from error
             ahora = time.time()
             if ahora - ultimo_chequeo > 2 or bloque is None:
                 ultimo_chequeo = ahora
