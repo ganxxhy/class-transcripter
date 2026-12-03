@@ -6,6 +6,10 @@ Si cambia el panel `hub/mis-clases.html`, sube su `VERSION_PANEL` y cuenta lo nu
 
 ## Sin publicar
 
+### Grabación
+
+- Selección de micrófono, audio del sistema o ambos al iniciar una grabación manual, para clases presenciales, online e híbridas.
+
 ### Web y distribución
 - Los botones de descarga de la web oficial enlazan directamente con el instalador Windows o el AppImage publicados en la última release estable; muestran versión, tamaño y arquitectura. Si GitHub no devuelve información válida, mantienen el enlace alternativo a Releases.
 
