@@ -217,6 +217,10 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .os .st.soon{background:rgba(255,179,122,.16);color:#FFC59A}
 .os .st.maybe{background:rgba(255,255,255,.1);color:#C9D4E4}
 .os .btn{margin-top:auto;align-self:flex-start}
+.os .download-meta{font-family:var(--mono);font-size:12.5px;color:var(--mute);min-height:1.55em}
+.os .download-alt{font-size:13px;color:var(--mute)}
+.os .download-alt a{color:var(--blue);text-underline-offset:3px}
+.os .download-alt a:hover{text-decoration-thickness:2px}
 
 /* Open source */
 .oss{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:center}
@@ -605,8 +609,8 @@ footer a{color:#fff}
         <h2 class="h2" id="dl-h">Descarga Estudio</h2>
         <p class="lead">Gratis, para Windows 10 y 11 de 64 bits y para Linux de 64 bits. Estamos valorando llevarla a macOS.</p>
         <div class="dl-grid">
-          <article class="os ready"><span class="st">Disponible</span><h3><i data-i="win"></i>Windows</h3><p>Instalador sin permisos de administrador. Conserva tus datos al actualizar. La instalación requiere confirmación. <span class="ver" id="ver"></span></p><a class="btn sun" href="https://github.com/ganxxhy/class-transcripter/releases/latest"><i data-i="down"></i>Descargar para Windows</a></article>
-          <article class="os ready"><span class="st">Disponible</span><h3><i data-i="linux"></i>Linux</h3><p>Un AppImage: descárgalo, hazlo ejecutable (<code>chmod +x</code>) y ábrelo. Las actualizaciones requieren confirmación.</p><a class="btn sun" href="https://github.com/ganxxhy/class-transcripter/releases/latest"><i data-i="down"></i>Descargar para Linux</a></article>
+          <article class="os ready"><span class="st">Disponible</span><h3><i data-i="win"></i>Windows</h3><p>Instalador sin permisos de administrador. Conserva tus datos al actualizar. La instalación requiere confirmación.</p><p class="download-meta" id="download-windows-meta" aria-live="polite">Windows 10/11 · x64</p><a class="btn sun" id="download-windows" rel="noopener" href="https://github.com/ganxxhy/class-transcripter/releases/latest"><i data-i="down"></i>Descargar para Windows</a><p class="download-alt"><a id="download-windows-release" href="https://github.com/ganxxhy/class-transcripter/releases/latest">Notas de la versión y otras descargas</a></p></article>
+          <article class="os ready"><span class="st">Disponible</span><h3><i data-i="linux"></i>Linux</h3><p>Un AppImage: descárgalo, hazlo ejecutable (<code>chmod +x</code>) y ábrelo. Las actualizaciones requieren confirmación.</p><p class="download-meta" id="download-linux-meta" aria-live="polite">Linux · x86_64</p><a class="btn sun" id="download-linux" rel="noopener" href="https://github.com/ganxxhy/class-transcripter/releases/latest"><i data-i="down"></i>Descargar para Linux</a><p class="download-alt"><a id="download-linux-release" href="https://github.com/ganxxhy/class-transcripter/releases/latest">Notas de la versión y otras descargas</a></p></article>
           <article class="os"><span class="st maybe">En estudio</span><h3><i data-i="apple"></i>macOS</h3><p>Estamos valorando una versión para Mac. Si la necesitas, <a href="https://github.com/ganxxhy/class-transcripter/issues">cuéntanoslo en GitHub</a>.</p></article>
         </div>
         <div class="notes">
@@ -649,6 +653,7 @@ footer a{color:#fff}
 <script src="celestial.js"></script>
 <script src="sky.js"></script>
 <script src="controls.js"></script>
+<script src="downloads.js"></script>
 <script>
 (function(){
 const P={
@@ -756,7 +761,7 @@ function onScroll(){
  else if(inSky||!manual){inSky=false;manual=false;const h=p>1?23.9:6;Sky.preview(h);range.value=h;clock(h)}
 }
 addEventListener('scroll',()=>{if(!ticking){ticking=true;requestAnimationFrame(onScroll)}},{passive:true});
-fetch('https://api.github.com/repos/ganxxhy/class-transcripter/releases/latest').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.tag_name)document.getElementById('ver').textContent='Última versión: '+j.tag_name}).catch(()=>{});
+EstudioDownloads.start(document, fetch);
 range.value=6;clock(6);Sky.preview(6);onScroll();
 })();
 </script>

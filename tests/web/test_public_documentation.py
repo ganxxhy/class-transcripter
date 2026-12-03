@@ -40,6 +40,9 @@ class DocumentationTests(unittest.TestCase):
         parser.feed(site.read_text(encoding='utf-8'))
         self.assertLess(parser.scripts.index('celestial.js'), parser.scripts.index('sky.js'))
         self.assertLess(parser.scripts.index('sky.js'), parser.scripts.index('controls.js'))
+        self.assertIn('downloads.js', parser.scripts)
+        for platform in ('windows', 'linux'):
+            self.assertTrue({f'download-{platform}', f'download-{platform}-meta', f'download-{platform}-release'} <= parser.ids)
         for link in parser.links:
             url = urlsplit(link)
             if url.scheme or url.netloc:
@@ -129,8 +132,11 @@ calls=[];c.paint(canvas,800,600,{sun,moon},'#060b1a',1,0);assert.equal(calls.fil
     def test_web_controls_with_mock_dom(self):
         subprocess.run(['node', str(ROOT / 'tests/fixtures/web_controls_smoke.cjs')], check=True)
 
+    def test_stable_release_downloads(self):
+        subprocess.run(['node', str(ROOT / 'tests/fixtures/web_downloads_smoke.cjs')], check=True)
+
     def test_script_syntax(self):
-        for file in ('celestial.js', 'sky.js', 'controls.js'):
+        for file in ('celestial.js', 'sky.js', 'controls.js', 'downloads.js'):
             subprocess.run(['node', '--check', str(ROOT / 'docs' / file)], check=True)
 
 

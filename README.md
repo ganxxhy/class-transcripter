@@ -7,7 +7,7 @@
 <p align="center"><strong>Tus clases grabadas, resumidas y en orden.</strong></p>
 <p align="center"><em>Graba en local. Organiza tus apuntes. Elige cómo resumirlos.</em></p>
 <p align="center">Escritorio nativo · Windows y Linux · Python y Qt Quick/QML</p>
-<p align="center">Última versión documentada: <strong>1.4.0</strong> · <a href="https://github.com/ganxxhy/class-transcripter/releases/latest">Releases</a> · Rama de desarrollo: refactorización arquitectónica en curso</p>
+<p align="center">Última versión documentada: <strong>1.4.0</strong> · <a href="https://github.com/ganxxhy/class-transcripter/releases/latest">Releases</a> · Rama de desarrollo: arquitectura modular</p>
 <p align="center">
   <a href="https://ganxxhy.github.io/class-transcripter/">Web</a> ·
   <a href="#descargar">Descargar</a> ·
@@ -37,7 +37,7 @@ La aplicación local utiliza Qt Quick/QML y SQLite. El panel externo de Claude y
 
 ## Descargar
 
-Desde [Releases](https://github.com/ganxxhy/class-transcripter/releases), descarga el artefacto oficial de tu plataforma. La web consulta la última versión publicada; las funcionalidades de la rama de desarrollo pueden no estar disponibles todavía en esa release.
+Desde [Releases](https://github.com/ganxxhy/class-transcripter/releases), descarga el artefacto oficial de tu plataforma. La web enlaza los instaladores de la última release estable mediante su manifiesto de descargas; las funcionalidades de la rama de desarrollo pueden no estar disponibles todavía en esa release.
 
 | Plataforma | Cómo empezar |
 | --- | --- |

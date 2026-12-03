@@ -14,14 +14,23 @@ on:
       - "packaging/**"
       - "tests/**"
       - "tools/**"
+      - "docs/**"
+      - "README.md"
+      - "CAMBIOS.md"
+      - ".github/workflows/website-downloads.yml"
       - ".github/workflows/compilar.yml"
   pull_request:
     paths:
+      - "hub/**"
       - "src/**"
       - "pyproject.toml"
       - "packaging/**"
       - "tests/**"
       - "tools/**"
+      - "docs/**"
+      - "README.md"
+      - "CAMBIOS.md"
+      - ".github/workflows/website-downloads.yml"
       - ".github/workflows/compilar.yml"
   workflow_dispatch:
     inputs:
@@ -59,6 +68,7 @@ jobs:
           pip install -e .
       - name: Pruebas automatizadas
         run: |
+          node --version
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
           python tools/run_tests.py
 
@@ -127,9 +137,15 @@ jobs:
           python -m pip list --format=json --disable-pip-version-check > build-dependencies.json
           python packaging/common/license_inventory.py build-license-evidence.zip
 
+      - name: Verify build version
+        env:
+          BUILD_VERSION: ${{ steps.version.outputs.v }}
+        run: python tools/check_build_version.py
+
       - name: Pruebas
         shell: bash
         run: |
+          node --version
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
           python tools/run_tests.py
 
@@ -476,8 +492,14 @@ jobs:
           python -m pip list --format=json --disable-pip-version-check > build-dependencies.json
           python packaging/common/license_inventory.py build-license-evidence.zip
 
+      - name: Verify build version
+        env:
+          BUILD_VERSION: ${{ steps.version.outputs.v }}
+        run: python tools/check_build_version.py
+
       - name: Pruebas
         run: |
+          node --version
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
           python tools/run_tests.py
 

@@ -74,7 +74,7 @@ El dominio no depende de la UI, infraestructura ni composición. La aplicación 
 
 ### Deuda arquitectónica y controles
 
-`python tools/check_architecture.py` analiza imports locales mediante AST, incluidos imports dentro de funciones y relativos, sin cargar módulos de Estudio. La referencia inicial contenía 78 módulos, 196 relaciones únicas, 19 excepciones explícitas y dos grupos de ciclos estáticos. El estado actual registra **119 módulos, 246 relaciones únicas, 0 excepciones y 0 grupos de ciclos conocidos**.
+`python tools/check_architecture.py` analiza imports locales mediante AST, incluidos imports dentro de funciones y relativos, sin cargar módulos de Estudio. La referencia inicial contenía 78 módulos, 196 relaciones únicas, 19 excepciones explícitas y dos grupos de ciclos estáticos. El estado actual registra **108 módulos, 216 relaciones únicas, 0 excepciones y 0 grupos de ciclos conocidos**.
 
 | Deuda | Relaciones | Destino de la corrección |
 | --- | ---: | --- |

@@ -18,4 +18,4 @@
 | Compilación y comprobaciones | [Distribución](REVISION_DISTRIBUCION.md) · [Seguridad](SEGURIDAD_DISTRIBUCION.md) |
 | Reglas del repositorio | [AGENTS.md](../AGENTS.md) |
 
-Las guías describen el código de la rama en la que se encuentran. Los binarios publicados se identifican mediante las etiquetas y notas de [Releases](https://github.com/ganxxhy/class-transcripter/releases); las funciones no publicadas se documentan aparte en [Cambios](../CAMBIOS.md). La web pública sigue servida desde `docs/index.html`; no se sustituye por este índice Markdown.
+Las guías describen el código de la rama en la que se encuentran. Los binarios publicados se identifican mediante las etiquetas y notas de [Releases](https://github.com/ganxxhy/class-transcripter/releases); las funciones no publicadas se documentan aparte en [Cambios](../CAMBIOS.md). La web pública sigue servida desde `docs/index.html`; no se sustituye por este índice Markdown. Se mantiene la raíz de publicación de GitHub Pages para conservar su URL y configuración. Los recursos de la landing son independientes de los de la aplicación.

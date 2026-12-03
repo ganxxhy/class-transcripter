@@ -6,6 +6,12 @@
 
 La [PR #41](https://github.com/ganxxhy/class-transcripter/pull/41) es la revisión histórica de la interfaz nativa. Este documento conserva sus comprobaciones técnicas y las adapta a la arquitectura actual de desarrollo, no constituye una certificación de los nuevos binarios. La refactorización del [issue #43](https://github.com/ganxxhy/class-transcripter/issues/43) utiliza `src/estudio/` y `packaging/` como ubicaciones canónicas. Los instaladores reales de esta rama requieren validación en CI antes de publicar.
 
+## Versionado y comprobación de compilación
+
+La versión de código fuente `0.0.0-dev` se normaliza a `0.0.0.dev0` en los metadatos del wheel (PEP 440). Es intencionada y no representa una release publicada. El workflow escribe `X.Y.Z` en `src/estudio/version.py` antes de instalar y empaquetar una etiqueta `vX.Y.Z`; los builds de prueba emplean `0.0.<número de ejecución>`. La comprobación de metadatos de CI compara la versión instalada, la versión de ejecución y la esperada por el workflow.
+
+La landing conserva el manifiesto `docs/downloads.json` de descargas estables y lo contrasta con la API de Releases, con un respaldo directo del manifiesto de `main` si falla la API. El workflow independiente actualiza el manifiesto tras publicaciones y periódicamente. No se generan releases desde una PR sin etiqueta.
+
 ## Motor de transcripción
 
 | Área | Comportamiento revisado | Pendiente de comprobación real |

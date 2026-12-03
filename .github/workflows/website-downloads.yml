@@ -1,0 +1,50 @@
+name: Refresh website downloads
+on:
+  workflow_run:
+    workflows: ["Compilar Estudio"]
+    types: [completed]
+  release:
+    types: [published]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: website-download-manifest
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Refresh stable release metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > release.json
+          python - <<'PY'
+          import json, re
+          from pathlib import Path
+          r = json.loads(Path("release.json").read_text())
+          tag = r["tag_name"]
+          if r["draft"] or r["prerelease"] or not re.fullmatch(r"v\d+\.\d+\.\d+", tag):
+              raise SystemExit("Not a stable release")
+          v = tag[1:]
+          names = {f"Estudio-{v}-instalador.exe", f"Estudio-{v}-x86_64.AppImage"}
+          assets = [{k: a[k] for k in ("name", "state", "size", "browser_download_url")}
+                    for a in r["assets"] if a["name"] in names and a["state"] == "uploaded" and a["size"] > 0]
+          if {a["name"] for a in assets} != names:
+              raise SystemExit("Missing installers")
+          Path("docs/downloads.json").write_text(json.dumps(dict(tag_name=tag, draft=False, prerelease=False, assets=assets), indent=2) + "\n")
+          PY
+          git add docs/downloads.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh stable website download manifest"
+          git pull --rebase origin main
+          git push origin HEAD:main
