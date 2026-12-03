@@ -266,6 +266,9 @@ class RecordingEngine:
                 bloque = self.cola_audio.get(timeout=0.5)
             except queue.Empty:
                 bloque = None
+            error = getattr(self._stream, "error", None)
+            if error is not None:
+                raise RuntimeError("Se interrumpió la captura del audio del sistema.") from error
             ahora = time.time()
             if ahora - ultimo_chequeo > 2 or bloque is None:
                 ultimo_chequeo = ahora
