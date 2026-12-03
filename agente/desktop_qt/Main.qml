@@ -2973,13 +2973,17 @@ ApplicationWindow {
         contentItem: ColumnLayout {
             spacing: 8
             Body { text: "Antes de grabar, asegúrate de tener permiso del profesorado y de cumplir las normas de tu universidad. Solo tú puedes confirmar que estás autorizado a grabar esta clase."; Layout.fillWidth: true }
+            Body { visible: recordingPermission.kind === "manual"; text: "Fuente de audio" }
+            JCombo { id: recordingSource; visible: recordingPermission.kind === "manual"; Layout.fillWidth: true; model: ["Micrófono", "Audio del sistema"] }
+            Small { visible: recordingPermission.kind === "manual" && recordingSource.currentIndex === 1; Layout.fillWidth: true; text: "Se capturará toda la salida de audio del ordenador, incluidas otras aplicaciones. Usa auriculares y cierra las aplicaciones que no quieras grabar." }
             Small { text: recordingPermission.kind === "change" ? "Si no tienes permiso para la nueva clase, pulsa Cancelar. No se cambiará la asignatura actual." : "Si no tienes permiso, pulsa Cancelar. El micrófono no se iniciará."; Layout.fillWidth: true }
         }
-        onOpened: { var ok=standardButton(Dialog.Ok); if(ok)ok.text="Aceptar" }
+        onOpened: { recordingSource.currentIndex=0; var ok=standardButton(Dialog.Ok); if(ok)ok.text="Aceptar" }
         onAccepted: {
             if (kind === "change") { if (rec.active) backend.changeSubject(subjectId) }
             else if (win.canStart) {
                 if (kind === "create") backend.createSubjectAndRecord(newName,newColor)
+                else if (recordingSource.currentIndex === 1) backend.startSystemRecording(subjectId)
                 else backend.startRecording(subjectId)
             }
         }
@@ -3020,7 +3024,7 @@ ApplicationWindow {
         id: stopDialog
         title: win.waitingSchedule ? "Desactivar escucha automática" : "Detener escucha"
         modal: true; anchors.centerIn: Overlay.overlay; width: 420; standardButtons: Dialog.Ok | Dialog.Cancel
-        contentItem: Body { text: "Se detendrá el micrófono. Estudio terminará de procesar los fragmentos de audio pendientes." }
+        contentItem: Body { text: "Se detendrá la captura de audio. Estudio terminará de procesar los fragmentos de audio pendientes." }
         onOpened: { var ok=standardButton(Dialog.Ok); if(ok)ok.text="Detener" }
         onAccepted: backend.stopRecording()
     }
