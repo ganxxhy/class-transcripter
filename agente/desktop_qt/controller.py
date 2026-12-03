@@ -610,7 +610,8 @@ class DesktopController(QObject):
         self._action(work)
 
     @Slot(str, str)
-    def createSubjectAndRecord(self, name, color):
+    @Slot(str, str, str)
+    def createSubjectAndRecord(self, name, color, source="microphone"):
         self._auto_pending = False
         def work():
             self._require_recording_ready()
@@ -620,7 +621,10 @@ class DesktopController(QObject):
                 subject_id = data.add_subject(cfg, name, color)
             self._edit_config(edit)
             try:
-                self.session.start_recording("manual", subject_id)
+                if source == "microphone":
+                    self.session.start_recording("manual", subject_id)
+                else:
+                    self.session.start_recording("manual", subject_id, source=source)
             except Exception as exc:
                 raise RuntimeError(f"Asignatura creada, pero no se pudo iniciar la grabación: {exc}") from exc
         self._action(work, note="Asignatura creada. Grabación iniciada.")
