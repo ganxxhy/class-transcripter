@@ -44,6 +44,10 @@ class _Stream:
     def __init__(self, stream, batcher):
         self.stream, self.batcher = stream, batcher
 
+    @property
+    def error(self):
+        return getattr(self.stream, "error", None)
+
     def stop(self):
         self.stream.stop()
         # PortAudio has stopped calling us; flush the last partial batch once.
