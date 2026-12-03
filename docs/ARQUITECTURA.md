@@ -1,6 +1,8 @@
 # Arquitectura modular de Estudio
 
-Estado de referencia: interfaz Qt nativa, paquete `src/estudio/` y separación incremental de servicios de grabación y reglas académicas, conforme al [issue #43](https://github.com/ganxxhy/class-transcripter/issues/43). Este documento distingue los módulos actuales del objetivo de la refactorización.
+[← Estudio](../README.md) · [Guías](README.md) · [Diseño Jornada](DISENO.md)
+
+Arquitectura de la rama de desarrollo: paquete Python canónico, servicios de aplicación, infraestructura modular, escritorio Qt Quick y distribución desacoplada. No debe confundirse con el contenido de una release anterior.
 
 ## Arquitectura actual
 
@@ -27,30 +29,24 @@ Estado de referencia: interfaz Qt nativa, paquete `src/estudio/` y separación i
 - La UI local es Qt Quick/QML nativa. El artefacto HTML de Claude sigue separado; no se reintroducen Tkinter ni pywebview.
 - Los paquetes de Windows y Linux incluyen recursos Qt, los trabajadores opcionales, manifiestos de compilación y pruebas de arranque. Los mecanismos de actualización, inicio de sesión, instancia única y desinstalación forman parte de los contratos de distribución. Véanse [REVISION_DISTRIBUCION.md](REVISION_DISTRIBUCION.md) y [SEGURIDAD_DISTRIBUCION.md](SEGURIDAD_DISTRIBUCION.md).
 
-## Arquitectura objetivo
-
-Se propone un paquete Python canónico `src/estudio/`, con imports inequívocos y puntos de entrada definidos, sin crear una segunda implementación de Estudio.
+## Estructura del repositorio
 
 ```text
 src/estudio/
-    domain/             # Modelos, reglas y contratos independientes
-    application/        # Casos de uso y coordinación
-    infrastructure/     # Adaptadores concretos
-    presentation/
-        desktop/        # Qt, QML, recursos y modelos de presentación
-    integrations/
-        mcp/            # Adaptador de protocolo y registro
-    config/             # Configuración, rutas y persistencia de ajustes
-    bootstrap.py        # Composición de dependencias
-    __main__.py         # Entrada del paquete
-hub/                    # Artefacto externo
-website/                # Web pública (requiere migración de Pages)
-packaging/              # Windows, Linux, código nativo y recursos comunes
-tests/                  # Unitarias, integración y end-to-end
-docs/                  # Documentación técnica y de usuario
+  domain/             # Reglas y contratos
+  application/        # Casos de uso
+  infrastructure/     # Adaptadores concretos
+  config/             # Configuración y rutas
+  presentation/desktop/ # Qt y recursos QML
+  integrations/mcp/   # Servidor y registro opcional
+  bootstrap.py        # Composición de dependencias
+  app.py, __main__.py # Puntos de entrada
+packaging/            # Compilación y distribución
+hub/                  # Artefacto externo Claude
+docs/                 # Web de GitHub Pages y documentación
+tests/, tools/        # Pruebas y validación
+agente/, src/estudio/nucleo/ # Compatibilidad temporal
 ```
-
-La división en subpaquetes se realizará cuando existan responsabilidades suficientes. No se introducirán directorios vacíos ni abstracciones sin consumidores. Los servicios de documentos, apuntes acumulativos y colaboración no forman parte de esta refactorización.
 
 ### Dirección de dependencias
 
@@ -70,7 +66,7 @@ El dominio no depende de la UI, infraestructura ni composición. La aplicación 
 
 ### Deuda arquitectónica y controles
 
-`python tools/check_architecture.py` analiza imports locales mediante AST, incluidos imports dentro de funciones y relativos, sin cargar módulos de Estudio. La referencia inicial contiene **78 módulos, 196 relaciones únicas, 19 excepciones explícitas de dependencias y dos grupos de ciclos estáticos**.
+`python tools/check_architecture.py` analiza imports locales mediante AST, incluidos imports dentro de funciones y relativos, sin cargar módulos de Estudio. La referencia inicial contenía 78 módulos, 196 relaciones únicas, 19 excepciones explícitas y dos grupos de ciclos estáticos. El estado actual registra **119 módulos, 246 relaciones únicas, 0 excepciones y 0 grupos de ciclos conocidos**.
 
 | Deuda | Relaciones | Destino de la corrección |
 | --- | ---: | --- |
@@ -81,28 +77,13 @@ El dominio no depende de la UI, infraestructura ni composición. La aplicación 
 
 Los dos grupos de ciclos originales están resueltos; el diálogo de actualización se inyecta desde la composición. El ciclo entre `infrastructure.transcription.models.model_download` e `infrastructure.transcription.models.model_storage` se ha resuelto extrayendo la propiedad y resolución de caché a `infrastructure/transcription/models/model_cache.py`. El análisis incluye imports diferidos y no implica que exista un fallo de inicialización en ejecución. Se registran como grupos exactos: un grupo nuevo o una excepción de ciclo ya resuelta hacen fallar el control.
 
-Las excepciones de `tools/check_architecture.py` se limitan a pares de módulos concretos y deben desaparecer cuando se resuelva su deuda. Una nueva dependencia prohibida, una excepción obsoleta o un módulo de primer nivel no clasificado hacen fallar el control. No se aceptará un aumento de excepciones para ocultar regresiones. Además, el dominio queda limitado a la biblioteca estándar y la aplicación a la biblioteca estándar y NumPy (utilizado por el motor de grabación); los SDK de infraestructura y Qt no se importan directamente desde estas capas. Las capas de presentación e integración todavía tienen accesos directos a adaptadores que se revisarán durante sus respectivas migraciones.
+Las excepciones de `tools/check_architecture.py` se limitan a pares de módulos concretos y deben desaparecer cuando se resuelva su deuda. Una nueva dependencia prohibida, una excepción obsoleta o un módulo de primer nivel no clasificado hacen fallar el control. No se aceptará un aumento de excepciones para ocultar regresiones. Además, el dominio queda limitado a la biblioteca estándar y la aplicación a la biblioteca estándar y NumPy (utilizado por el motor de grabación); los SDK de infraestructura y Qt no se importan directamente desde estas capas. Las capas de presentación e integración pueden consumir adaptadores concretos según las reglas vigentes; las dependencias dinámicas requieren revisión adicional.
 
 **Límites:** el control estático no cubre imports dinámicos por cadenas, dependencias externas transitivas, referencias QML ni dependencias mediante estado global; no sustituye pruebas de ejecución. El analizador reconoce el espacio de nombres `estudio` y rechaza imports locales absolutos sin calificar.
 
-## Migración incremental
+## Estado y alcance
 
-| Intervención | Alcance |
-| --- | --- |
-| 25 | Inventario, reglas de dependencias y descubrimiento de tests común para local y CI. |
-| 26 | Paquete Python, `pyproject.toml`, metadatos/dependencias, puntos de entrada y separación de rutas. |
-| 27 | Sesión de grabación: desacoplar adaptadores, política de resúmenes y lectura de transcripción. |
-| 27a | Completar el desacoplamiento de horario, contratos de resúmenes y lógica académica existente. |
-| 28 | Configuración canónica y separación de propiedad de caché de modelos de su descarga y mantenimiento. |
-| 28a | Separación de actualización, caché de instaladores y registro de inicio de sesión. |
-| 28b | Organización de adaptadores en subpaquetes de infraestructura y validación de imports canónicos. |
-| 29 | Presentación Python: responsabilidades de controladores y modelos de presentación. |
-| 30 | Presentación QML: vistas y componentes sin cambiar el diseño validado. |
-| 31 | Integraciones MCP, empaquetado y componentes nativos. |
-| 32 | Organización de pruebas, documentación y web; validar publicación de Pages. |
-| 33 | Auditoría final, pruebas de instalación, actualizaciones y PR. |
-
-La numeración es orientativa; cada intervención deberá dejar una aplicación ejecutable y pruebas coherentes. Al mover módulos se actualizarán en el mismo cambio imports, rutas, recursos, tests, scripts de instalación y workflows que dependan de ellos. `pyproject.toml` define las dependencias y los metadatos del paquete; `agente/requirements.txt` es una entrada de compatibilidad para instalar desde la raíz.
+El [issue #43](https://github.com/ganxxhy/class-transcripter/issues/43) organiza la refactorización. La separación de servicios, infraestructura, presentación Python/QML y distribución ya está implementada en la rama de desarrollo. Permanecen la retirada de fachadas y lanzadores históricos, la revisión de las rutas locales, la organización final de pruebas y la auditoría de paquetes. No se han añadido servicios de documentos acumulativos ni colaboración como parte de esta refactorización.
 
 ### Contratos de compatibilidad
 
@@ -124,7 +105,7 @@ python tools/run_tests.py
 
 El mismo ejecutor se usa en los tres trabajos de CI de tests: Linux en `main`, Windows y Linux en compilación. Descubre recursivamente `test_*.py`, conserva un proceso independiente por script, excluye `fixtures` y omite `test_linux.py` en plataformas no Linux. Una colección vacía o cualquier fallo devuelve un código distinto de cero. Las suites visuales se incluyen automáticamente; se conserva la comprobación previa de importación Qt en CI. Los tests específicos de instaladores y artefactos empaquetados permanecen como pasos independientes.
 
-Para validación manual ejecutar `python agente/app.py --data-dir <ruta-temporal>` con un perfil aislado. Cerrar la instancia antes de limpiar los datos privados de pruebas. No borrar cachés globales ni perfiles de usuario. Para la integración final se exige CI de Windows/Linux y comprobación real del instalador, actualizaciones y recursos empaquetados; las pruebas estáticas no son suficientes.
+Para validación manual ejecutar `python -m estudio --data-dir <ruta-temporal>` con un perfil aislado. Cerrar la instancia antes de limpiar los datos privados de pruebas. No borrar cachés globales ni perfiles de usuario. Para la integración final se exige CI de Windows/Linux y comprobación real del instalador, actualizaciones y recursos empaquetados; las pruebas estáticas no son suficientes.
 
 ## Paquete Python y arranque
 
@@ -153,7 +134,7 @@ El desacoplamiento de la sesión redujo las excepciones de 19 a 8 sin alterar lo
 - `domain/summary.py` define el esquema y la validación existente; `infrastructure/providers/summary_format.py` contiene las instrucciones y el análisis tolerante de respuestas JSON. Los proveedores reciben la configuración explícitamente y ya no dependen de `nucleo.formato_resumen`. No cambian el esquema ni las instrucciones enviadas.
 - `application/summaries.py` contiene la coordinación de trabajos, errores, reintentos y ejecución en segundo plano. `bootstrap.build_summary_service()` inyecta configuración y proveedor; el motor y la sesión utilizan sus operaciones canónicas. Las fachadas de compatibilidad delegan en la misma implementación, sin duplicar reglas.
 
-Quedan siete excepciones explícitas y dos grupos de ciclos. Los modelos de presentación de estadísticas, tareas y documentos permanecen en Qt hasta la intervención correspondiente; la gestión de configuración y las rutas se resolverán en infraestructura. No se añaden funcionalidades académicas ni se modifica el almacenamiento.
+Los modelos de presentación de estadísticas, tareas y documentos residen en los módulos específicos del escritorio. El esquema persistido se conserva.
 
 ### Configuración y caché de modelos
 
@@ -167,9 +148,9 @@ Quedan siete excepciones explícitas y dos grupos de ciclos. Los modelos de pres
 
 `infrastructure/system/login_registration.py` contiene el registro de inicio de sesión de Windows/Linux y la limpieza exclusiva de registros de pruebas. Los lanzadores Linux, la composición y las operaciones de mantenimiento consumen ese adaptador directamente; `presentation.desktop.desktop_integration` reexporta sus funciones para mantener los comandos de desarrollo existentes. Se conservan los nombres de registros, comandos y reglas de aislamiento.
 
-El analizador estático ya no registra excepciones de dependencia ni grupos de ciclos conocidos. Las reglas de análisis siguen siendo las mismas; este resultado no implica que todo acoplamiento dinámico esté descartado ni sustituye las comprobaciones de empaquetado. La organización física de adaptadores y la retirada de fachadas restantes siguen pendientes.
+El analizador estático ya no registra excepciones de dependencia ni grupos de ciclos conocidos. Las reglas de análisis siguen siendo las mismas; este resultado no implica que todo acoplamiento dinámico esté descartado ni sustituye las comprobaciones de empaquetado. La organización física de adaptadores ya está implementada; la retirada de fachadas restantes sigue pendiente.
 
-## Organización de infraestructura (28b)
+## Organización de infraestructura
 
 La infraestructura se divide en paquetes sin inicialización anticipada ni exportaciones duplicadas:
 
@@ -207,9 +188,9 @@ Los modelos no importan Qt ni adaptadores de almacenamiento. Los controladores y
 los tests consumen los módulos específicos, no una fachada `data.py`. La edición
 académica y la transformación de segmentos siguen en dominio y aplicación.
 El contrato de propiedades, señales y slots del controlador permanece intacto;
-su división y la modularización de QML se realizan en intervenciones posteriores.
+la implementación se divide en operaciones y vistas especializadas, descritas a continuación.
 
-### Controlador Qt y operaciones especializadas (29a)
+### Controlador Qt y operaciones especializadas
 
 `presentation/desktop/controller.py` sigue siendo el único `QObject` de esta
 frontera con QML. Conserva las señales, los decoradores `Property` y `Slot`,
@@ -232,10 +213,9 @@ Las operaciones siguen usando las mismas colas, restricciones y señales; los
 modelos de presentación y las reglas académicas siguen en sus capas respectivas.
 Esta división organiza la implementación, no constituye una nueva capa de
 aplicación ni elimina todas las dependencias dinámicas del estado de la UI.
-No se alteran los recursos QML. La siguiente intervención modularizará esos
-recursos conservando la frontera registrada por Qt.
+La frontera registrada por Qt se conserva al modularizar los recursos QML.
 
-### Componentes QML compartidos (fase 30)
+### Componentes QML compartidos
 
 Los controles visuales comunes a `Main.qml` y `Setup.qml` residen en
 `presentation/desktop/controls/`. Cada control recibe explícitamente `themeWindow`
@@ -244,16 +224,15 @@ además `headingFont`. Las declaraciones inline de ambos puntos de entrada son
 adaptadores finos que inyectan ese contexto, sin duplicar la implementación.
 `Section` compone los controles compartidos y `JCombo` reutiliza `Chevron.qml`.
 El conjunto se incluye en el wheel y en los empaquetados Windows y Linux.
-Las páginas, los diálogos y los controles con diferencias entre ventanas se
-mantienen en sus lugares originales hasta intervenciones posteriores.
+Las páginas y los controles específicos tienen sus propios módulos; las ventanas conservan la propiedad de los diálogos.
 
-### Vistas y componentes del escritorio (fase 30a)
+### Vistas y componentes del escritorio
 
 `presentation/desktop/widgets/` contiene los diez componentes de escritorio
 extraídos de `Main.qml`. Los adaptadores inline de la ventana conservan su
 contrato previo y proporcionan explícitamente el contexto de tema, fuentes y
 backend cuando corresponde. Los recursos de sombra conservan su ubicación
-física; el componente resuelve la nueva ruta relativa.
+física; la ventana resuelve la URL mediante `Qt.resolvedUrl` y el componente consume `cardShadowSource`.
 
 `presentation/desktop/pages/` contiene las vistas de carga inicial, tareas y
 exámenes, estadísticas y registro. El `Loader` de `Main.qml` conserva sus
@@ -262,12 +241,10 @@ identificadores de componentes y su política de navegación. Las vistas reciben
 vista de registro emite `reportRequested` con el borrador validado y la ventana
 principal conserva la propiedad del diálogo de revisión y publicación manual.
 Los recursos nuevos se incluyen en el wheel y en los empaquetados Windows y
-Linux. Las vistas más acopladas (inicio, grabación, biblioteca, horario y
-ajustes) y los diálogos restantes se mantienen temporalmente en `Main.qml`
-para extraerlos y validarlos en una intervención separada.
+Linux. Las demás vistas del escritorio también se encuentran en `pages/`, como se detalla a continuación.
 
 
-### Vistas académicas y de grabación (fase 30a2)
+### Vistas académicas y de grabación
 
 Las páginas `HomePage`, `RecordingPage`, `LibraryPage` y `SchedulePage`
 se extraen a `presentation/desktop/pages/`. Los seis componentes asociados
@@ -280,7 +257,7 @@ los diálogos, las comprobaciones y la propiedad del estado de navegación.
 El calendario, la biblioteca, la transcripción en directo y el arco horario
 mantienen sus bindings y estados locales.
 
-### Ajustes y confirmaciones del escritorio (fase 30a3)
+### Ajustes y confirmaciones del escritorio
 
 `pages/SettingsPage.qml` conserva el estado local de los campos, los indicadores
 de cambios pendientes, la navegación por secciones y la previsualización del
@@ -297,7 +274,7 @@ consulta de almacenamiento conserva su ciclo de carga y cancelación, y las
 operaciones sensibles conservan la confirmación previa. No se modifica la
 persistencia ni el comportamiento de los servicios Python.
 
-### Pasos del configurador inicial (fase 30b)
+### Pasos del configurador inicial
 
 Los nueve pasos de `Setup.qml` residen en `setup_pages/`; los diez controles
 específicos del asistente, en `setup_widgets/`. Los pasos reciben explícitamente

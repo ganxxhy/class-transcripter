@@ -6,6 +6,10 @@ Si cambia el panel `hub/mis-clases.html`, sube su `VERSION_PANEL` y cuenta lo nu
 
 ## Sin publicar
 
+### Arquitectura y documentación
+- Paquete Python canónico, casos de uso desacoplados, infraestructura modular, vistas y controles Qt Quick reutilizables, integración MCP y distribución organizadas por responsabilidad.
+- Documentación pública revisada y cielo de la web actualizado con efemérides aproximadas, fases lunares, halos y estrellas deterministas, manteniendo el diseño de la landing.
+
 ### Interfaz de escritorio
 - Desvanecimiento progresivo de los bordes del contenido desplazable mediante una máscara de transparencia reutilizable, tanto en la aplicación como en el configurador inicial.
 - Rediseño visual del sol y la luna, con mayor tamaño, halos luminosos, textura lunar y una proyección más amplia de sus trayectorias astronómicas.

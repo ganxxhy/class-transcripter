@@ -1,5 +1,7 @@
 # Sign in with ChatGPT
 
+[← Estudio](../README.md) · [Guides](README.md) · [Providers](PROVIDERS.md)
+
 Estudio implements the [official open-source ChatGPT plan usage flow](https://developers.openai.com/siwc/token-sharing-open-source), not an API-key provider, browser automation, session-cookie extraction or undocumented ChatGPT endpoints. Requests use the OAuth bearer token granted by the account owner. Eligibility, usage limits and credits are enforced by OpenAI. The project must satisfy the applicable open-source/locally hosted app requirements before release; the source snapshot did not include a LICENSE file. The maintainer should verify and select the project's license rather than assume that a public repository grants an open-source license.
 
 ## Architecture
@@ -7,7 +9,7 @@ Estudio implements the [official open-source ChatGPT plan usage flow](https://de
 - `infrastructure/providers/chatgpt.py`: registration, OAuth state/nonce/PKCE, signature and identity verification (PyJWT), protected local credential store, refresh and revocation, per-account model catalog and Responses SSE transport. The loopback server binds to `127.0.0.1`, uses a free port, and closes after success or a three-minute timeout.
 - `infrastructure/providers/clients.py`: `ChatGPTProvider` uses the existing summary prompt and schema, validates the completed response and retries invalid JSON once. It does not use or fall back to `OPENAI_API_KEY`.
 - `config/settings.py`: the `chatgpt` provider is separate from `openai`. The model, account ID and summary-mode selection are persisted in the existing configuration; no OAuth secrets are stored there.
-- `presentation/desktop/controller.py` and `presentation/desktop/Main.qml`: native provider settings, connection, account switching, model picker, revocation and manual resume. OAuth tokens remain outside QML.
+- `presentation/desktop/controllers/integrations.py`, `presentation/desktop/pages/SettingsPage.qml` and `presentation/desktop/setup_pages/ProviderPage.qml`: native provider settings, connection, account switching, model picker, revocation and manual resume. OAuth tokens remain outside QML.
 - `presentation/desktop/`: native class library, calendar, notes, searchable transcripts, task completion, statistics and local summary generation. The Claude artifact and MCP remain available; the local web host is retired.
 
 ## Credentials and limits
@@ -29,11 +31,11 @@ python tests/test_resumen.py
 python tests/test_interfaces.py
 ```
 
-The new offline tests use a real loopback HTTP callback with mocked authorization exchange, a generated RSA key for ID token validation, temporary credential storage, mocked catalog and SSE responses. No real account, network inference, API key or balance is used by these tests.
+The offline tests use a real loopback HTTP callback with mocked authorization exchange, a generated RSA key for ID token validation, temporary credential storage, mocked catalog and SSE responses. No real account, network inference, API key or balance is used by these tests.
 
 ### Manual acceptance checklist (requires a real eligible account)
 
-- [ ] Start `python agente/app.py --asistente` and choose ChatGPT at the summary step.
+- [ ] Start `python -m estudio --asistente` and choose ChatGPT at the summary step.
 - [ ] Complete authorization in the system browser; check the account and model catalog in Estudio. Denied consent must not permit inference.
 - [ ] Choose a model, save, record a short permitted test class and stop recording. Generate a summary manually or opt in to automatic summaries. Verify `estado_resumen=listo`, the actual model and the complete notes in the local viewer.
 - [ ] Close/reopen Estudio and verify the account persists. Test refresh with an expired access token and a valid refresh token.
