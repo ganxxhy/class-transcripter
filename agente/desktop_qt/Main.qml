@@ -2974,16 +2974,16 @@ ApplicationWindow {
         contentItem: ColumnLayout {
             spacing: 8
             Body { text: "Antes de grabar, asegúrate de tener permiso del profesorado y de cumplir las normas de tu universidad. Solo tú puedes confirmar que estás autorizado a grabar esta clase."; Layout.fillWidth: true }
-            Body { visible: recordingPermission.kind === "manual"; text: "Fuente de audio" }
-            JCombo { id: recordingSource; visible: recordingPermission.kind === "manual"; Layout.fillWidth: true; model: ["Micrófono", "Audio del sistema", "Micrófono + sistema"] }
-            Small { visible: recordingPermission.kind === "manual" && recordingSource.currentIndex > 0; Layout.fillWidth: true; text: "Se capturará toda la salida de audio del ordenador, incluidas otras aplicaciones. Usa auriculares y cierra las aplicaciones que no quieras grabar." }
+            Body { visible: recordingPermission.kind !== "change"; text: "Fuente de audio" }
+            JCombo { id: recordingSource; visible: recordingPermission.kind !== "change"; Layout.fillWidth: true; model: ["Micrófono", "Audio del sistema", "Micrófono + sistema"] }
+            Small { visible: recordingPermission.kind !== "change" && recordingSource.currentIndex > 0; Layout.fillWidth: true; text: "Se capturará toda la salida de audio del ordenador, incluidas otras aplicaciones. Usa auriculares y cierra las aplicaciones que no quieras grabar." }
             Small { text: recordingPermission.kind === "change" ? "Si no tienes permiso para la nueva clase, pulsa Cancelar. No se cambiará la asignatura actual." : "Si no tienes permiso, pulsa Cancelar. No se iniciará la captura de audio."; Layout.fillWidth: true }
         }
         onOpened: { recordingSource.currentIndex=0; var ok=standardButton(Dialog.Ok); if(ok)ok.text="Aceptar" }
         onAccepted: {
             if (kind === "change") { if (rec.active) backend.changeSubject(subjectId) }
             else if (win.canStart) {
-                if (kind === "create") backend.createSubjectAndRecord(newName,newColor)
+                if (kind === "create") backend.createSubjectAndRecord(newName,newColor,["microphone","system","both"][recordingSource.currentIndex])
                 else if (recordingSource.currentIndex > 0) backend.startSystemRecording(subjectId, recordingSource.currentIndex === 1 ? "system" : "both")
                 else backend.startRecording(subjectId)
             }
