@@ -672,6 +672,14 @@ class DesktopController(QObject):
             self.session.start_recording("manual" if subject else "auto", subject or None)
         self._action(work)
 
+    @Slot(str)
+    def startSystemRecording(self, subject):
+        self._auto_pending = False
+        def work():
+            self._require_recording_ready()
+            self.session.start_recording("manual", subject, source="system")
+        self._action(work)
+
     @Slot()
     def stopRecording(self):
         self._action(self.session.stop_recording)
