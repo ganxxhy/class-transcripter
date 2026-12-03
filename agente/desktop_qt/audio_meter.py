@@ -68,6 +68,14 @@ class MeteredAudioInput:
         return round(self._batcher.meter_interval * 1000) if self._batcher else 0
 
     def open(self, selection, callback, log):
+        if isinstance(selection, dict):
+            if selection.get("source") != "system":
+                raise ValueError("Fuente de audio no válida.")
+            from infrastructure.system_audio import SystemAudioInput
+            batcher = AudioBatcher(48000, callback)
+            stream, name = SystemAudioInput().open(None, lambda rate, data: batcher.feed(data), log)
+            self._batcher = batcher
+            return _Stream(stream, batcher), "Audio del sistema · " + name
         import sounddevice as sd
         from infrastructure.audio import buscar_microfono
         device = buscar_microfono(selection, log)
