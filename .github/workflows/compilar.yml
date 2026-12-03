@@ -65,6 +65,7 @@ jobs:
           python tests/test_chatgpt.py
           python tests/test_local_panel.py
           python tests/test_recording_summary_contract.py
+          python tests/test_dual_audio.py
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
           python tests/test_qt_desktop.py
           python tests/test_native_entry.py
@@ -149,6 +150,7 @@ jobs:
           python tests/test_chatgpt.py
           python tests/test_local_panel.py
           python tests/test_recording_summary_contract.py
+          python tests/test_dual_audio.py
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
           python tests/test_qt_desktop.py
           python tests/test_native_entry.py
@@ -522,6 +524,7 @@ jobs:
           python tests/test_chatgpt.py
           python tests/test_local_panel.py
           python tests/test_recording_summary_contract.py
+          python tests/test_dual_audio.py
           python -c "import PySide6.QtQuick, PySide6.QtQml, PySide6.QtWidgets"
           python tests/test_qt_desktop.py
           python tests/test_native_entry.py
