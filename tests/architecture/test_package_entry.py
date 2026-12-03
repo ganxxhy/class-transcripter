@@ -41,7 +41,10 @@ class PackageEntryTests(unittest.TestCase):
     def test_development_profile_preserves_legacy_data_and_cache_owner(self):
         from estudio.infrastructure.transcription.models import model_cache
         with tempfile.TemporaryDirectory() as home:
-            checkout = Path(home) / "checkout"
+            # Windows TEMP can use an NTFS short-name alias. Use canonical paths
+            # for the private cache, whose link checks intentionally reject aliases.
+            home = Path(home).resolve()
+            checkout = home / "checkout"
             package = checkout / "src/estudio"
             package.mkdir(parents=True)
             (checkout / "pyproject.toml").touch()
@@ -62,7 +65,7 @@ class PackageEntryTests(unittest.TestCase):
                 config = legacy / "config.json"
                 data = legacy / "datos"
                 data.mkdir()
-                cache_settings = {"whisper_cache_parent": str(Path(home) / "models")}
+                cache_settings = {"whisper_cache_parent": str(home / "models")}
                 config.write_text(json.dumps({"ajustes": cache_settings}), encoding="utf-8")
                 cache = model_cache.private_cache(data, cache_settings, create=True)
                 owner = (cache / model_cache.MARKER).read_bytes()

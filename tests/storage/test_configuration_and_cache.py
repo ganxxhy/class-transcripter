@@ -45,7 +45,8 @@ class ConfigurationTests(unittest.TestCase):
 class CacheTests(unittest.TestCase):
     def test_existing_cache_owner_and_maintenance_share_same_adapter(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            # Match the canonical temporary root used by the model storage tests.
+            root = Path(directory).resolve()
             data = root / 'profile' / 'datos'
             external = root / 'models'
             cfg = {'whisper_cache_parent': str(external)}
