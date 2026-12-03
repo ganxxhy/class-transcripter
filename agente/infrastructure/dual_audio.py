@@ -4,6 +4,7 @@ import numpy as np
 
 RATE = 16000
 MAX_BUFFER = RATE
+TARGET_BUFFER = RATE // 10
 
 
 class DualInput:
@@ -35,6 +36,7 @@ class Mixer:
         self.callback = callback
         self.lock = threading.Lock()
         self.pending = np.empty(0, dtype=np.float32)
+        self.primed = False
 
     def feed_microphone(self, rate, data):
         block = resample(rate, data)
@@ -44,7 +46,12 @@ class Mixer:
     def feed_system(self, rate, data):
         block = resample(rate, data)
         with self.lock:
-            count = min(len(block), len(self.pending))
+            # Allow a small jitter reserve before consuming microphone samples.
+            if not self.primed and len(self.pending) >= TARGET_BUFFER:
+                self.primed = True
+            count = min(len(block), len(self.pending)) if self.primed else 0
+            if self.primed and count < len(block):
+                self.primed = False
             mic = self.pending[:count]
             self.pending = self.pending[count:]
         mixed = block.copy()
