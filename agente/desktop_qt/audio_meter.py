@@ -73,9 +73,16 @@ class MeteredAudioInput:
 
     def open(self, selection, callback, log):
         if isinstance(selection, dict):
-            if selection.get("source") != "system":
+            if selection.get("source") not in ("system", "both"):
                 raise ValueError("Fuente de audio no válida.")
             from infrastructure.system_audio import SystemAudioInput
+            if selection["source"] == "both":
+                from infrastructure.dual_audio import DualInput, RATE
+                batcher = AudioBatcher(RATE, callback)
+                stream, name = DualInput(MeteredAudioInput(), SystemAudioInput()).open(
+                    selection.get("microphone"), lambda rate, data: batcher.feed(data), log)
+                self._batcher = batcher
+                return _Stream(stream, batcher), "Micrófono + sistema · " + name
             batcher = AudioBatcher(48000, callback)
             stream, name = SystemAudioInput().open(None, lambda rate, data: batcher.feed(data), log)
             self._batcher = batcher
