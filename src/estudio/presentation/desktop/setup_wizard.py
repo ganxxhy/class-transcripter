@@ -88,7 +88,7 @@ class SetupController(QObject):
         isolated = bool(os.environ.get("AGENTE_CLASES_DATOS") or getattr(self.registration, 'isolated', False))
         if isolated:
             return {'available': 0, 'registered': 0, 'invalid': 0, 'isolated': True}
-        from estudio import registrar_mcp
+        from estudio.integrations.mcp import registration as registrar_mcp
         return {**registrar_mcp.status(), 'isolated': False}
 
     def _apply_mcp(self):
@@ -100,7 +100,7 @@ class SetupController(QObject):
         status = self._mcp_status()
         if status['isolated'] or status['invalid'] or (not status['available'] and desired):
             raise ValueError('No se puede modificar la integración MCP de forma segura. Revisa las opciones de IA.')
-        from estudio import registrar_mcp
+        from estudio.integrations.mcp import registration as registrar_mcp
         registrar_mcp.registrar(log=lambda *_: None, quitar=not desired)
         self.mcp = self._mcp_status()
         if (desired and self.mcp['registered'] != self.mcp['available']) or (not desired and self.mcp['registered']):

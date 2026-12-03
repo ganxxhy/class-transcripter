@@ -37,17 +37,30 @@ class PackageEntryTests(unittest.TestCase):
             result = self.run_python(["-c", code], home, AGENTE_CLASES_DATOS=str(profile))
             self.assertEqual(list(map(Path, json.loads(result.stdout))), [profile, profile / "config.json", profile / "datos"])
 
-    def test_module_and_legacy_mcp_entry_points_share_protocol(self):
+    def test_module_and_packaging_mcp_entry_points_share_protocol(self):
         with tempfile.TemporaryDirectory() as home:
-            msg = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}})
+            requests = [
+                {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}},
+                {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+                {"jsonrpc": "2.0", "id": 3, "method": "ping"},
+            ]
+            messages = "".join(json.dumps(msg) + "\n" for msg in requests)
             replies = []
-            for i, args in enumerate((["-m", "estudio", "--mcp"], [str(ROOT / "agente/app.py"), "--mcp"], [str(ROOT / "agente/mcp_servidor.py")])):
+            entries = (["-m", "estudio", "--mcp"],
+                       [str(ROOT / "agente/app.py"), "--mcp"],
+                       [str(ROOT / "agente/mcp_servidor.py")],
+                       [str(ROOT / "packaging/entrypoints/desktop.py"), "--mcp"],
+                       [str(ROOT / "packaging/entrypoints/mcp.py")])
+            for i, args in enumerate(entries):
                 env = {**os.environ, "PYTHONPATH": str(SOURCE), "AGENTE_CLASES_DATOS": str(Path(home) / str(i))}
-                result = subprocess.run([sys.executable, *args], input=msg + "\n", cwd=home, env=env, capture_output=True, text=True, check=True, timeout=30)
-                replies.append(json.loads(result.stdout))
-            self.assertEqual(replies[0], replies[1])
-            self.assertEqual(replies[0], replies[2])
-            self.assertEqual(replies[0]["result"]["serverInfo"]["name"], "agente_clases")
+                result = subprocess.run([sys.executable, *args], input=messages, cwd=home, env=env, capture_output=True, text=True, check=True, timeout=30)
+                replies.append([json.loads(line) for line in result.stdout.splitlines()])
+            self.assertTrue(all(reply == replies[0] for reply in replies))
+            self.assertEqual(replies[0][0]["result"]["serverInfo"]["name"], "agente_clases")
+            tools = replies[0][1]["result"]["tools"]
+            self.assertEqual([tool["name"] for tool in tools], ["estado", "listar_clases", "leer_clase", "guardar_resumen", "marcar_estado_resumen", "mover_clase", "borrar_clase"])
+            self.assertTrue(tools[-1]["annotations"]["destructiveHint"])
+            self.assertEqual(replies[0][2]["result"], {})
 
     def test_installed_package_commands_and_resources(self):
         from estudio.presentation.desktop.desktop_integration import login_command

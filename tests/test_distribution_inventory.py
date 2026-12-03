@@ -10,7 +10,7 @@ import unittest
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = util.spec_from_file_location('license_inventory', ROOT / 'packaging/license_inventory.py')
+SPEC = util.spec_from_file_location('license_inventory', ROOT / 'packaging/common/license_inventory.py')
 MODULE = util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
@@ -50,7 +50,7 @@ class LicenseInventoryTests(unittest.TestCase):
 
     def test_ci_collects_evidence_on_both_platforms(self):
         workflow = (ROOT / '.github/workflows/compilar.yml').read_text(encoding='utf-8')
-        self.assertEqual(workflow.count('python packaging/license_inventory.py build-license-evidence.zip'), 2)
+        self.assertEqual(workflow.count('python packaging/common/license_inventory.py build-license-evidence.zip'), 2)
         self.assertEqual(workflow.count('python tools/run_tests.py'), 3)
         self.assertIn('tests/test_distribution_inventory.py', subprocess.check_output(
             [sys.executable, str(ROOT / 'tools/run_tests.py'), '--list'], cwd=ROOT, text=True).splitlines())

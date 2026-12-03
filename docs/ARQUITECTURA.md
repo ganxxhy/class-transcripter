@@ -14,7 +14,7 @@ Estado de referencia: interfaz Qt nativa, paquete `src/estudio/` y separación i
 | Escritorio | `src/estudio/presentation/desktop/` | Qt Quick/QML, controladores, modelos de presentación, configurador, cielo, bandeja y ejecución de la ventana. |
 | Servicio de sesión | `src/estudio/application/recording_service.py` | Ciclo de vida de grabación, resúmenes, estado de sesión y coordinación del mantenimiento mediante contratos inyectados. |
 | Composición | `src/estudio/app.py`, `src/estudio/bootstrap.py`, `src/estudio/presentation/desktop/launch.py` | Preparación del entorno, selección de modo de ejecución, construcción de servicios y arranque. |
-| Integraciones | `src/estudio/mcp_servidor.py`, `src/estudio/registrar_mcp.py`, `hub/` | Protocolo MCP, registro opcional y artefacto externo «Mis clases». |
+| Integraciones | `src/estudio/integrations/mcp/`, `hub/` | Protocolo MCP, registro opcional y artefacto externo «Mis clases». |
 | Distribución | `packaging/`, `.github/workflows/compilar.yml` | Instalador Windows, AppImage, trabajadores nativos, pruebas de paquetes, manifiestos y publicaciones. |
 
 ### Persistencia y ejecución
@@ -128,7 +128,7 @@ Para validación manual ejecutar `python agente/app.py --data-dir <ruta-temporal
 
 ## Paquete Python y arranque
 
-El código vive en `src/estudio/` y los imports internos utilizan el espacio de nombres `estudio`. Desde la raíz, instalar en el entorno de desarrollo con `python -m pip install -e .`. Arrancar mediante `python -m estudio` o `estudio`; los scripts `agente/app.py` y `agente/mcp_servidor.py` permanecen como lanzadores de compatibilidad, también utilizados por PyInstaller. No hay una segunda copia de la implementación.
+El código vive en `src/estudio/` y los imports internos utilizan el espacio de nombres `estudio`. Desde la raíz, instalar en el entorno de desarrollo con `python -m pip install -e .`. Arrancar mediante `python -m estudio` o `estudio`; los scripts `agente/app.py` y `agente/mcp_servidor.py` permanecen como lanzadores de compatibilidad para desarrollo; PyInstaller utiliza `packaging/entrypoints/`. No hay una segunda copia de la implementación.
 
 En una copia de desarrollo, las rutas de configuración y datos por defecto siguen siendo `agente/config.json` y `agente/datos/`. Una instalación del paquete fuera del repositorio utiliza las rutas estándar de usuario (Documentos/AgenteClases en Windows, XDG en Linux), nunca el directorio de instalación del paquete. `--data-dir` y `AGENTE_CLASES_DATOS` conservan prioridad. Los recursos Qt, fuentes y plantilla de configuración se distribuyen dentro del paquete. Las opciones de CLI, el protocolo MCP y los formatos de almacenamiento no cambian.
 
@@ -313,3 +313,7 @@ la consulta de ubicación y la instalación de aceleradores siguen condicionadas
 a la aceptación. No se modifican el borrador, la preparación de modelos ni el
 controlador Python. Los nuevos recursos se incluyen en el wheel y en los
 empaquetados Windows y Linux.
+
+## Integraciones y distribución
+
+El adaptador MCP vive en `integrations/mcp/server.py` y consume el caso de uso de clases construido por `bootstrap`. `registration.py` mantiene el registro opcional en Claude, sin cambiar el nombre `agente_clases`, los esquemas de las herramientas ni el consentimiento. Los puntos de entrada de PyInstaller en `packaging/entrypoints/` delegan en la aplicación o el servidor canónico. `packaging/common/` contiene la generación de imágenes, inventario de licencias y manifiestos; `packaging/windows/` contiene Inno Setup; `packaging/native/` agrupa el trabajador Vulkan y el lanzador Windows. Los nombres de binarios, rutas de instalación, recursos generados y artefactos publicados se conservan. Los lanzadores históricos y la ruta de datos de desarrollo se mantienen hasta la migración específica de esa estructura.

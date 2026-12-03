@@ -93,7 +93,7 @@ class UpdateBoundaryTests(unittest.TestCase):
 
     def test_linux_hidden_imports_use_canonical_package(self):
         workflow = (ROOT / '.github/workflows/compilar.yml').read_text(encoding='utf-8')
-        for module in ('mcp_servidor', 'infrastructure.system.linux_desktop', 'comprobar'):
+        for module in ('integrations.mcp.server', 'infrastructure.system.linux_desktop', 'comprobar'):
             self.assertIn(f'--hidden-import estudio.{module}\n', workflow)
             self.assertNotIn(f'--hidden-import {module}\n', workflow)
 

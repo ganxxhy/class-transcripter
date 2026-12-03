@@ -50,7 +50,7 @@ Estudio can use `whisper.cpp` with Vulkan on Windows and Linux. The worker looks
 2. From the repository root, build the optional worker.
 
    ```sh
-   cmake -S packaging/vulkan -B build/vulkan -DCMAKE_BUILD_TYPE=Release
+   cmake -S packaging/native/vulkan -B build/vulkan -DCMAKE_BUILD_TYPE=Release
    cmake --build build/vulkan --config Release --parallel
    ```
 
@@ -132,7 +132,7 @@ Antes de grabar una clase, asegúrate de tener permiso del profesorado y de cump
 - `agente/`: lanzadores de compatibilidad y ubicación de datos de desarrollo; tu `config.json` real nunca se sube.
 - `hub/`: el panel "Mis clases".
 - `docs/`: la web de la app (GitHub Pages), con la guía de diseño "Jornada" en `docs/DISENO.md`.
-- `packaging/`: icono, imágenes y script del instalador (Inno Setup), y `linux/install.sh` para instalar desde el código en Linux.
+- `packaging/`: puntos de entrada de compilación (`entrypoints/`), scripts comunes (`common/`), instaladores (`windows/`, `linux/`) y código C++ (`native/`).
 - `CAMBIOS.md`: novedades de cada versión (salen en Releases y en el aviso de actualización).
 - `tests/`: pruebas (`python tests/test_horario.py`, `python tests/test_linux.py` y `python tests/test_resumen.py` y `python tests/test_chatgpt.py`).
 

@@ -84,7 +84,7 @@ def main(args=None):
         from estudio.presentation.desktop.launch import migrate_sqlite
         return migrate_sqlite()
     if "--mcp" in args:
-        from estudio import mcp_servidor
+        from estudio.integrations.mcp import server as mcp_servidor
         mcp_servidor.main()
         return
     if "--integrar" in args or "--quitar-integracion" in args:
@@ -93,7 +93,7 @@ def main(args=None):
         from estudio.infrastructure.system import linux_desktop
         if "--quitar-integracion" in args:
             linux_desktop.uninstall()
-            from estudio import registrar_mcp
+            from estudio.integrations.mcp import registration as registrar_mcp
             registrar_mcp.registrar(quitar=True)
         else:
             linux_desktop.install(autostart=False)
@@ -111,7 +111,7 @@ def main(args=None):
     if "--registrar-mcp" in args or "--quitar-mcp" in args:
         if os.environ.get("AGENTE_CLASES_DATOS"):
             return 0
-        from estudio import registrar_mcp
+        from estudio.integrations.mcp import registration as registrar_mcp
         registrar_mcp.registrar(quitar="--quitar-mcp" in args)
         return
     if "--al-arrancar" in args or "--buscar-actualizacion" in args:

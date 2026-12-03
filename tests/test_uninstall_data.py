@@ -95,7 +95,7 @@ class UninstallTests(unittest.TestCase):
         self.assertTrue((self.data / 'class.txt').exists())
 
     def test_installer_preservation_contract(self):
-        installer = (ROOT / 'packaging/instalador.iss').read_text(encoding='utf-8')
+        installer = (ROOT / 'packaging/windows/installer.iss').read_text(encoding='utf-8')
         self.assertIn('CloseApplications=yes', installer)
         self.assertNotIn('taskkill.exe', installer)
         self.assertIn('or UninstallSilent or IsSmokeInstall()', installer)

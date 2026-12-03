@@ -1,5 +1,5 @@
 ; Instalador de Estudio (antes "Agente de clases"), con Inno Setup 6
-; Lo compila GitHub Actions: iscc /DVersion=1.0.0 packaging\instalador.iss
+; Lo compila GitHub Actions: iscc /DVersion=1.0.0 packaging\windows\installer.iss
 ; Espera el programa en dist\AgenteClases\ y las imágenes en packaging\build\
 
 #ifndef Version
@@ -7,7 +7,7 @@
 #endif
 #define Nombre "Estudio"
 #define Exe "AgenteClases.exe"
-#define Img "build\"
+#define Img "..\build\"
 
 [Setup]
 AppId={{6E1C3A52-7B9D-4F0E-9C1A-AC1A5E5C1A55}
@@ -26,7 +26,7 @@ DisableDirPage=auto
 DisableReadyPage=no
 UninstallDisplayIcon={app}\{#Exe}
 UninstallDisplayName={#Nombre}
-OutputDir=..\dist
+OutputDir=..\..\dist
 OutputBaseFilename=Estudio-{#Version}-instalador
 SetupIconFile={#Img}icono.ico
 WizardStyle=modern
@@ -59,7 +59,7 @@ es.InstallingLabel=Esto tarda un par de minutos.
 Name: "escritorio"; Description: "Crear un acceso directo en el escritorio"
 
 [Files]
-Source: "..\dist\AgenteClases\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\dist\AgenteClases\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [InstallDelete]
 Type: files; Name: "{userprograms}\Estudio Hub.lnk"

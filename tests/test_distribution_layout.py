@@ -1,0 +1,53 @@
+"""Verify relocated build entry points and resources without a native compiler."""
+from pathlib import Path, PureWindowsPath
+import re
+import runpy
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGING = ROOT / "packaging"
+
+
+class DistributionLayoutTests(unittest.TestCase):
+    def test_workflow_uses_existing_packaging_sources(self):
+        workflow = (ROOT / ".github/workflows/compilar.yml").read_text(encoding="utf-8")
+        paths = re.findall(r'packaging[/\\][\w/\\.-]+', workflow)
+        checked = set()
+        for path in paths:
+            relative = path.replace('\\', '/')
+            if relative.startswith('packaging/build/'):
+                continue  # Generated during the build.
+            self.assertTrue((ROOT / relative).exists(), relative)
+            checked.add(relative)
+        for path in ('entrypoints/desktop.py', 'entrypoints/mcp.py', 'windows/installer.iss',
+                     'windows/installer-probe.iss', 'native/vulkan', 'native/windows-launcher',
+                     'common/generate_images.py', 'common/build_manifest.py', 'common/license_inventory.py'):
+            self.assertIn('packaging/' + path, checked)
+        self.assertNotIn('agente/app.py', workflow)
+        self.assertNotIn('agente/mcp_servidor.py', workflow)
+        self.assertEqual(workflow.count('packaging/entrypoints/desktop.py'), 2)
+        self.assertEqual(workflow.count('packaging/entrypoints/mcp.py'), 1)
+
+    def test_installer_paths_resolve_to_existing_build_destinations(self):
+        installer = PACKAGING / 'windows/installer.iss'
+        text = installer.read_text(encoding='utf-8')
+        def resolve(relative):
+            return installer.parent.joinpath(*PureWindowsPath(relative).parts).resolve()
+        image_dir = re.search(r'^#define Img "([^"]+)"', text, re.M).group(1)
+        self.assertEqual(resolve(image_dir), PACKAGING / 'build')
+        output = re.search(r'^OutputDir=(.+)$', text, re.M).group(1)
+        self.assertEqual(resolve(output), ROOT / 'dist')
+        source = re.search(r'^Source: "([^"]+)"', text, re.M).group(1)
+        self.assertEqual(resolve(source).parent, ROOT / 'dist/AgenteClases')
+        generator = runpy.run_path(str(PACKAGING / 'common/generate_images.py'))
+        self.assertEqual(Path(generator['SALIDA']), PACKAGING / 'build')
+
+    def test_native_source_layout(self):
+        for folder, source in [('vulkan', 'worker.cpp'), ('windows-launcher', 'launcher.cpp')]:
+            path = PACKAGING / 'native' / folder
+            self.assertTrue((path / source).is_file())
+            self.assertIn(source, (path / 'CMakeLists.txt').read_text(encoding='utf-8'))
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

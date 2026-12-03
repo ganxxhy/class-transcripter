@@ -127,7 +127,7 @@ jobs:
           pip install -e . pyinstaller
           python -m pip check
           python -m pip list --format=json --disable-pip-version-check > build-dependencies.json
-          python packaging/license_inventory.py build-license-evidence.zip
+          python packaging/common/license_inventory.py build-license-evidence.zip
 
       - name: Pruebas
         shell: bash
@@ -136,7 +136,7 @@ jobs:
           python tools/run_tests.py
 
       - name: Icono e imágenes del instalador
-        run: python packaging/generar_imagenes.py
+        run: python packaging/common/generate_images.py
 
       - name: Build optional Vulkan worker (Windows)
         shell: pwsh
@@ -151,7 +151,7 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "Vulkan SDK installer failed: $($p.ExitCode)" }
           $env:VULKAN_SDK = $sdk
           $env:PATH = "$sdk\Bin;$env:PATH"
-          cmake -S packaging/vulkan -B build/vulkan -A x64
+          cmake -S packaging/native/vulkan -B build/vulkan -A x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build/vulkan --config Release --parallel 2 --target studio-whisper-vulkan
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -188,10 +188,10 @@ jobs:
           --hidden-import PySide6.QtSvg
           --hidden-import PySide6.QtPrintSupport
           --hidden-import PySide6.QtNetwork
-          --hidden-import estudio.registrar_mcp
+          --hidden-import estudio.integrations.mcp.registration
           --hidden-import estudio.infrastructure.system.updates
           --hidden-import estudio.version
-          agente/app.py
+          packaging/entrypoints/desktop.py
 
       - name: Compilar el servidor del hub (MCP)
         run: >
@@ -199,12 +199,12 @@ jobs:
           --name agente-mcp
           --icon packaging/build/icono.ico
           --paths src
-          agente/mcp_servidor.py
+          packaging/entrypoints/mcp.py
 
       - name: Compilar lanzador de escritorio Windows
         shell: pwsh
         run: |
-          cmake -S packaging/windows-launcher -B build/windows-launcher -A x64
+          cmake -S packaging/native/windows-launcher -B build/windows-launcher -A x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build/windows-launcher --config Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -308,7 +308,7 @@ jobs:
       - name: Instalador (Inno Setup)
         shell: pwsh
         run: |
-          & $env:ESTUDIO_ISCC /DVersion=${{ steps.version.outputs.v }} packaging\instalador.iss
+          & $env:ESTUDIO_ISCC /DVersion=${{ steps.version.outputs.v }} packaging\windows\installer.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Test installed Windows application
@@ -391,7 +391,7 @@ jobs:
           $probe = $env:ESTUDIO_INSTALLER_TEST_DIR
           New-Item -ItemType Directory -Force $probe | Out-Null
           Set-Content "$probe\probe.txt" "installer launch probe"
-          & $env:ESTUDIO_ISCC "/O$probe" "/DProbeDir=$probe" packaging\installer-probe.iss
+          & $env:ESTUDIO_ISCC "/O$probe" "/DProbeDir=$probe" packaging\windows\installer-probe.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $p = Start-Process dist\AgenteClases\AgenteClases.exe -ArgumentList "--test-installer-launch" -PassThru
           if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "Installer probe timed out" }
@@ -423,9 +423,9 @@ jobs:
           BUILD_SOURCE: ${{ needs.preparar.outputs.ref }}
           BUILD_VERSION: ${{ steps.version.outputs.v }}
         run: |
-          python packaging/build_manifest.py "dist/Estudio-$($env:BUILD_VERSION)-instalador.exe" --expected-source "$env:BUILD_SOURCE" --run-id "$env:GITHUB_RUN_ID" --run-attempt "$env:GITHUB_RUN_ATTEMPT"
+          python packaging/common/build_manifest.py "dist/Estudio-$($env:BUILD_VERSION)-instalador.exe" --expected-source "$env:BUILD_SOURCE" --run-id "$env:GITHUB_RUN_ID" --run-attempt "$env:GITHUB_RUN_ATTEMPT"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python packaging/build_manifest.py --verify "dist/Estudio-$($env:BUILD_VERSION)-instalador.exe" --expected-source "$env:BUILD_SOURCE" --run-id "$env:GITHUB_RUN_ID" --run-attempt "$env:GITHUB_RUN_ATTEMPT"
+          python packaging/common/build_manifest.py --verify "dist/Estudio-$($env:BUILD_VERSION)-instalador.exe" --expected-source "$env:BUILD_SOURCE" --run-id "$env:GITHUB_RUN_ID" --run-attempt "$env:GITHUB_RUN_ATTEMPT"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Move-Item -LiteralPath build-dependencies.json -Destination dist/build-dependencies.json -Force
           Move-Item -LiteralPath build-license-evidence.zip -Destination dist/build-license-evidence.zip -Force
@@ -476,7 +476,7 @@ jobs:
           pip install -e . pyinstaller
           python -m pip check
           python -m pip list --format=json --disable-pip-version-check > build-dependencies.json
-          python packaging/license_inventory.py build-license-evidence.zip
+          python packaging/common/license_inventory.py build-license-evidence.zip
 
       - name: Pruebas
         run: |
@@ -484,7 +484,7 @@ jobs:
           python tools/run_tests.py
 
       - name: Icono
-        run: python packaging/generar_imagenes.py
+        run: python packaging/common/generate_images.py
 
       - name: Build optional Vulkan worker (Linux)
         run: |
@@ -496,7 +496,7 @@ jobs:
           export VULKAN_SDK="$RUNNER_TEMP/$version/x86_64"
           export PATH="$VULKAN_SDK/bin:$PATH"
           export LD_LIBRARY_PATH="$VULKAN_SDK/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-          cmake -S packaging/vulkan -B build/vulkan -DCMAKE_BUILD_TYPE=Release -DCMAKE_SKIP_RPATH=ON \
+          cmake -S packaging/native/vulkan -B build/vulkan -DCMAKE_BUILD_TYPE=Release -DCMAKE_SKIP_RPATH=ON \
             -DVulkan_INCLUDE_DIR="$VULKAN_SDK/include" -DVulkan_LIBRARY=/usr/lib/x86_64-linux-gnu/libvulkan.so \
             -DVulkan_GLSLC_EXECUTABLE="$VULKAN_SDK/bin/glslc"
           cmake --build build/vulkan --parallel 2 --target studio-whisper-vulkan
@@ -532,13 +532,13 @@ jobs:
           --hidden-import PySide6.QtSvg
           --hidden-import PySide6.QtPrintSupport
           --hidden-import PySide6.QtNetwork
-          --hidden-import estudio.registrar_mcp
+          --hidden-import estudio.integrations.mcp.registration
           --hidden-import estudio.infrastructure.system.updates
           --hidden-import estudio.version
-          --hidden-import estudio.mcp_servidor
+          --hidden-import estudio.integrations.mcp.server
           --hidden-import estudio.infrastructure.system.linux_desktop
           --hidden-import estudio.comprobar
-          agente/app.py
+          packaging/entrypoints/desktop.py
 
       - name: Bundle Vulkan worker
         run: |
@@ -634,8 +634,8 @@ jobs:
           BUILD_SOURCE: ${{ needs.preparar.outputs.ref }}
           BUILD_VERSION: ${{ steps.version.outputs.v }}
         run: |
-          python packaging/build_manifest.py "Estudio-$BUILD_VERSION-x86_64.AppImage" --expected-source "$BUILD_SOURCE" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
-          python packaging/build_manifest.py --verify "Estudio-$BUILD_VERSION-x86_64.AppImage" --expected-source "$BUILD_SOURCE" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
+          python packaging/common/build_manifest.py "Estudio-$BUILD_VERSION-x86_64.AppImage" --expected-source "$BUILD_SOURCE" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
+          python packaging/common/build_manifest.py --verify "Estudio-$BUILD_VERSION-x86_64.AppImage" --expected-source "$BUILD_SOURCE" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -669,8 +669,8 @@ jobs:
           VERSION: ${{ needs.preparar.outputs.version }}
           BUILD_SOURCE: ${{ needs.preparar.outputs.ref }}
         run: |
-          python packaging/build_manifest.py --verify --allow-earlier-attempt "artefactos/Estudio-$VERSION-instalador/Estudio-$VERSION-instalador.exe" --expected-source "$BUILD_SOURCE" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
-          python packaging/build_manifest.py --verify --allow-earlier-attempt "artefactos/Estudio-$VERSION-appimage/Estudio-$VERSION-x86_64.AppImage" --expected-source "$BUILD_SOURCE" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
+          python packaging/common/build_manifest.py --verify --allow-earlier-attempt "artefactos/Estudio-$VERSION-instalador/Estudio-$VERSION-instalador.exe" --expected-source "$BUILD_SOURCE" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
+          python packaging/common/build_manifest.py --verify --allow-earlier-attempt "artefactos/Estudio-$VERSION-appimage/Estudio-$VERSION-x86_64.AppImage" --expected-source "$BUILD_SOURCE" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
           mkdir entrega
           cp "artefactos/Estudio-$VERSION-instalador/Estudio-$VERSION-instalador.exe" entrega/
           cp "artefactos/Estudio-$VERSION-appimage/Estudio-$VERSION-x86_64.AppImage" entrega/

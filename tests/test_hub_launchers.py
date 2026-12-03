@@ -55,7 +55,7 @@ class HubLauncherTests(unittest.TestCase):
             self.assertFalse(old.exists())
 
     def test_windows_shortcut_contract(self):
-        installer = (ROOT / "packaging" / "instalador.iss").read_text(encoding="utf-8")
+        installer = (ROOT / "packaging" / "windows" / "installer.iss").read_text(encoding="utf-8")
         icons = installer.split("[Icons]", 1)[1].split("[Run]", 1)[0]
         self.assertNotIn("Estudio Hub", icons)
         self.assertNotIn('Parameters: "--hub"', icons)

@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class InstallerLaunchContract(unittest.TestCase):
     def test_installer_preserves_guard_and_delegates_both_launches(self):
-        installer = (ROOT / "packaging/instalador.iss").read_text(encoding="utf-8")
+        installer = (ROOT / "packaging/windows/installer.iss").read_text(encoding="utf-8")
         self.assertIn("PrivilegesRequired=lowest", installer)
         self.assertIn("RedirectionGuard=yes", installer)
         run = installer.split("[Run]", 1)[1].split("[UninstallRun]", 1)[0]
@@ -20,7 +20,7 @@ class InstallerLaunchContract(unittest.TestCase):
         self.assertIn("WizardSilent and IsInstallerWhisperSmoke", entries[2])
 
     def test_broker_is_scoped_to_the_installed_app(self):
-        source = (ROOT / "packaging/windows-launcher/launcher.cpp").read_text(encoding="utf-8")
+        source = (ROOT / "packaging/native/windows-launcher/launcher.cpp").read_text(encoding="utf-8")
         for required in ("CLSID_ShellWindows", "SWC_DESKTOP", "SID_STopLevelBrowser",
                          "IShellDispatch2", "GetModuleFileNameW", "AgenteClases.exe"):
             self.assertIn(required, source)

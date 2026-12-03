@@ -39,14 +39,14 @@ def test_source_mode_unchanged():
 
 
 def test_mcp_entry_appimage():
-    r = _run("from estudio import registrar_mcp; print(__import__('json').dumps(registrar_mcp.entrada()))",
+    r = _run("from estudio.integrations.mcp import registration as registrar_mcp; print(__import__('json').dumps(registrar_mcp.entrada()))",
              APPIMAGE="/home/u/Estudio.AppImage")
     assert r == {"command": "/home/u/Estudio.AppImage", "args": ["--mcp"]}
 
 
 def test_claude_config_path_linux():
     with tempfile.TemporaryDirectory() as t:
-        r = _run("import sys; sys.platform = 'linux'; from estudio import registrar_mcp; "
+        r = _run("import sys; sys.platform = 'linux'; from estudio.integrations.mcp import registration as registrar_mcp; "
                  "print(__import__('json').dumps(registrar_mcp.configs_claude()))", XDG_CONFIG_HOME=t)
         assert os.path.join(t, "Claude", "claude_desktop_config.json") in r
 

@@ -3,14 +3,14 @@
 Diseño "Jornada" de Estudio: el arco del día con el sol sobre azul noche, y un cielo de atardecer
 en el panel lateral. Mismo dibujo que docs/assets/icon.svg.
 Salida en packaging/build/: icono.ico, asistente-*.bmp (panel izquierdo) y logo-*.bmp (esquina).
-Uso: python packaging/generar_imagenes.py
+Uso: python packaging/common/generate_images.py
 """
 import os
 
 from PIL import Image, ImageDraw, ImageFont
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
-SALIDA = os.path.join(AQUI, "build")
+SALIDA = os.path.join(os.path.dirname(AQUI), "build")
 TINTA = (13, 35, 64)          # #0D2340
 SOL = (255, 122, 47)          # #FF7A2F
 ARCO = (207, 230, 255)        # #CFE6FF

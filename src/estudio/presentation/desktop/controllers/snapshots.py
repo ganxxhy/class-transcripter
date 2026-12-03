@@ -52,7 +52,7 @@ def read_settings(controller):
         update_storage = update_cache.inventory(controller.config.RUTA_DATOS)
     except (OSError, ValueError) as error:
         update_storage = {"error": str(error)}
-    from estudio import registrar_mcp
+    from estudio.integrations.mcp import registration as registrar_mcp
     isolated = bool(os.environ.get("AGENTE_CLASES_DATOS"))
     mcp = {"available": 0, "registered": 0, "matching": 0, "invalid": 0} if isolated else registrar_mcp.status()
     mcp["isolated"] = isolated

@@ -7,8 +7,8 @@ import os
 import sys
 import traceback
 
-from estudio.nucleo.servicio_clases import MAX_SEGMENTOS
-from estudio.bootstrap import build_class_service  # noqa: E402
+from estudio.application.classes import MAX_SEGMENTOS
+from estudio.bootstrap import build_class_service
 
 NOMBRE = "agente_clases"
 VERSION = "1.0.0"

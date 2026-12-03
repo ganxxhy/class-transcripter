@@ -30,7 +30,7 @@ def layer(name: str) -> str:
         return "legacy"
     if head in {"app", "bootstrap", "__main__"}:
         return "composition"
-    if head in {"mcp_servidor", "registrar_mcp"}:
+    if head == "integrations":
         return "integration"
     if head in {"device_choices", "acceleration_advice", "version", "tema", "paths"}:
         return "shared"

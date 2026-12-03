@@ -7,7 +7,7 @@ import os
 
 def set_mcp_integration(controller, enabled):
     def work():
-        from estudio import registrar_mcp
+        from estudio.integrations.mcp import registration as registrar_mcp
         if os.environ.get("AGENTE_CLASES_DATOS"):
             raise RuntimeError("Integración externa desactivada en instancias aisladas.")
         before = registrar_mcp.status()

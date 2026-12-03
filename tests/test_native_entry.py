@@ -65,7 +65,7 @@ class NativeEntryTests(unittest.TestCase):
 
     def test_mcp_registration_is_opt_in_and_preserves_other_servers(self):
         import json
-        from estudio import registrar_mcp
+        from estudio.integrations.mcp import registration as registrar_mcp
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'claude_desktop_config.json'
             original = {'mcpServers': {'other': {'command': 'keep'}}, 'preferences': {'keep': True}}
@@ -83,7 +83,7 @@ class NativeEntryTests(unittest.TestCase):
                 self.assertEqual(path.read_text(encoding='utf-8'), 'invalid')
 
     def test_installer_and_first_run_never_register_mcp(self):
-        installer = (ROOT / 'packaging/instalador.iss').read_text(encoding='utf-8')
+        installer = (ROOT / 'packaging/windows/installer.iss').read_text(encoding='utf-8')
         linux = (ROOT / 'packaging/linux/install.sh').read_text(encoding='utf-8')
         launcher = (ROOT / 'src/estudio/presentation/desktop/launch.py').read_text(encoding='utf-8')
         self.assertNotIn('--registrar-mcp', installer)
@@ -92,7 +92,7 @@ class NativeEntryTests(unittest.TestCase):
         self.assertIn('--quitar-mcp', installer)
 
     def test_isolated_cli_cannot_modify_external_registrations(self):
-        from estudio import registrar_mcp
+        from estudio.integrations.mcp import registration as registrar_mcp
         from estudio.infrastructure.system import linux_desktop
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {'AGENTE_CLASES_DATOS': tmp}):
             with patch.object(registrar_mcp, 'registrar') as mcp, patch.object(linux_desktop, 'install') as install, patch.object(linux_desktop, 'uninstall') as uninstall, patch.object(desktop_integration.LoginRegistration, 'set') as login:
@@ -114,7 +114,7 @@ class NativeEntryTests(unittest.TestCase):
         import hashlib
         import json
         import runpy
-        manifest = runpy.run_path(str(ROOT / 'packaging/build_manifest.py'))
+        manifest = runpy.run_path(str(ROOT / 'packaging/common/build_manifest.py'))
         writer, verifier = manifest['write_manifest'], manifest['verify_manifest']
         with tempfile.TemporaryDirectory() as tmp:
             artifact = Path(tmp) / 'Estudio-test.exe'
@@ -144,8 +144,8 @@ class NativeEntryTests(unittest.TestCase):
         for path in ('src/estudio/presentation/desktop/Main.qml', 'src/estudio/presentation/desktop/Setup.qml', 'src/estudio/presentation/desktop/ActivityPanel.qml', 'src/estudio/presentation/desktop/SkyScene.qml', 'src/estudio/presentation/desktop/SkyPreferences.qml', 'src/estudio/presentation/desktop/Chevron.qml', 'src/estudio/presentation/desktop/icons', 'src/estudio/presentation/desktop/assets', 'src/estudio/fonts'):
             self.assertEqual(workflow.count(path), 2)
         self.assertEqual(workflow.count('--smoke-qt'), 3)
-        self.assertEqual(workflow.count('python packaging/build_manifest.py \"'), 2)
-        self.assertEqual(workflow.count('python packaging/build_manifest.py --verify'), 4)
+        self.assertEqual(workflow.count('python packaging/common/build_manifest.py \"'), 2)
+        self.assertEqual(workflow.count('python packaging/common/build_manifest.py --verify'), 4)
         self.assertIn('Test silent uninstall preserves data', workflow)
         self.assertIn('dist/Estudio-*-instalador.exe.build.json', workflow)
         self.assertIn('Estudio-*-x86_64.AppImage.build.json', workflow)
