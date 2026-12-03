@@ -99,7 +99,7 @@ class RecordingEngine:
         return True
 
     # ---------- control ----------
-    def iniciar(self, modo, asignatura=None):
+    def iniciar(self, modo, asignatura=None, *, source="microphone"):
         if self.activo:
             return
         if self.transcribiendo():
@@ -107,7 +107,9 @@ class RecordingEngine:
         self.cfg = self.load_config()
         self.modo, self.asig_manual = modo, asignatura
         self._capture_stopped.clear()
-        self._abrir_stream(self.cfg["ajustes"].get("microfono"))
+        if source not in ("microphone", "system") or (source == "system" and modo != "manual"):
+            raise ValueError("Fuente de audio no válida para este modo.")
+        self._abrir_stream({"source": "system"} if source == "system" else self.cfg["ajustes"].get("microfono"))
         self._reset_live_transcript()
         self.transcription_failed = False
         self.activo = True
