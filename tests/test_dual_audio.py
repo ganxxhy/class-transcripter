@@ -31,3 +31,7 @@ class DualAudioTests(unittest.TestCase):
         self.assertEqual(len(mixer.pending), MAX_BUFFER)
         mixer.feed_system(RATE, np.ones(400, dtype=np.float32))
         np.testing.assert_array_equal(chunks[0], np.ones(400))
+
+
+if __name__ == "__main__":
+    unittest.main()
