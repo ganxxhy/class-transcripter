@@ -116,10 +116,12 @@ src/estudio/    Paquete Python canónico y recursos de escritorio
 packaging/      Windows, Linux, código nativo y compilación
 hub/            Panel externo de Claude
 docs/           Guías y web pública de GitHub Pages
-tests/          Pruebas automatizadas
+tests/          Pruebas agrupadas por responsabilidad
 tools/          Validaciones y utilidades de desarrollo
-agente/         Lanzadores y rutas de desarrollo históricas, pendientes de retirada
+.estudio-data/  Perfil privado de desarrollo (no versionado)
 ```
+
+Los perfiles de desarrollo nuevos utilizan `.estudio-data/`; los perfiles anteriores de `agente/` se conservan sin mover sus datos. Los lanzadores históricos ya no se distribuyen. Consulta [las rutas de desarrollo](docs/ARQUITECTURA.md#paquete-python-y-arranque).
 
 Las reglas de dependencia estática no registran excepciones ni ciclos conocidos; esto no sustituye las pruebas de integración ni certifica los paquetes finales. El empaquetado usa GitHub Actions y `packaging/entrypoints/`. Para construir un wheel con aislamiento: `python -m pip wheel --no-deps --wheel-dir build/wheel .`.
 

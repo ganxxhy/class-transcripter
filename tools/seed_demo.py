@@ -118,7 +118,7 @@ def main():
     except (OSError, ValueError) as error:
         parser.exit(1, f'{error}\n')
     print(f'Perfil ficticio: {root}\n{count} clases; {completed} pendientes marcados como completados.')
-    print(f'python agente/app.py --data-dir "{root}"')
+    print(f'python -m estudio --data-dir "{root}"')
 
 
 if __name__ == '__main__':

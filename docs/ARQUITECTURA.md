@@ -12,7 +12,6 @@ Arquitectura de la rama de desarrollo: paquete Python canónico, servicios de ap
 | Aplicación | `src/estudio/application/` | Casos de uso de clases, generación de resúmenes y motor de grabación con dependencias inyectadas. |
 | Infraestructura | `src/estudio/infrastructure/` | Captura de audio, transcripción, proveedores de IA, almacenamiento, descargas y motores de aceleración. |
 | Configuración | `src/estudio/config/` | Adaptador de ajustes y resolución de rutas de datos; pertenece a infraestructura. |
-| Compatibilidad | `src/estudio/nucleo/` | Fachadas históricas; configuración, horario y formato de resumen delegan en módulos canónicos. |
 | Escritorio | `src/estudio/presentation/desktop/` | Qt Quick/QML, controladores, modelos de presentación, configurador, cielo, bandeja y ejecución de la ventana. |
 | Servicio de sesión | `src/estudio/application/recording_service.py` | Ciclo de vida de grabación, resúmenes, estado de sesión y coordinación del mantenimiento mediante contratos inyectados. |
 | Composición | `src/estudio/app.py`, `src/estudio/bootstrap.py`, `src/estudio/presentation/desktop/launch.py` | Preparación del entorno, selección de modo de ejecución, construcción de servicios y arranque. |
@@ -23,7 +22,7 @@ Arquitectura de la rama de desarrollo: paquete Python canónico, servicios de ap
 
 - `bootstrap.build_repository()` abre SQLite mediante `infrastructure.storage.storage_activation.ensure_sqlite()` y `SQLiteClassRepository`. La activación migra los datos JSON históricos; el almacén JSON mantiene funciones de compatibilidad y bloquea escrituras cuando SQLite está activo. No es el almacén principal de la aplicación actual.
 - `config.json` mantiene las claves persistidas existentes. `--data-dir` se procesa antes de importar la configuración. Los perfiles explícitos aíslan los datos, el puntero y la caché privada de modelos; no deben registrar automáticamente el arranque normal ni modificar registros MCP externos.
-- En Windows empaquetado se conserva `Documentos\AgenteClases`; en Linux empaquetado se conservan las ubicaciones XDG. En desarrollo sin ruta explícita se utiliza actualmente `agente/`. La migración del código deberá separar la raíz del código, los recursos y los datos sin cambiar accidentalmente las ubicaciones existentes.
+- En Windows empaquetado se conserva `Documentos\AgenteClases`; en Linux empaquetado se conservan las ubicaciones XDG. En desarrollo se utiliza `.estudio-data/`; si existe configuración, borrador o datos históricos en `agente/`, se mantienen allí sin moverlos.
 - La captura y la transcripción se ejecutan fuera del hilo de UI. El adaptador de audio, el motor de transcripción y el repositorio son dependencias del motor. El final de captura pertenece a la captura; los trabajos de resumen reclaman su estado de forma atómica cuando usan el repositorio SQLite.
 - Los proveedores locales o remotos se seleccionan por configuración. El contrato de resúmenes, las herramientas MCP y los nombres persistidos se mantienen. El adaptador de cuenta ChatGPT permanece en `infrastructure/providers/chatgpt.py`; los detalles están en [CHATGPT.md](CHATGPT.md).
 - La UI local es Qt Quick/QML nativa. El artefacto HTML de Claude sigue separado; no se reintroducen Tkinter ni pywebview.
@@ -44,8 +43,17 @@ src/estudio/
 packaging/            # Compilación y distribución
 hub/                  # Artefacto externo Claude
 docs/                 # Web de GitHub Pages y documentación
-tests/, tools/        # Pruebas y validación
-agente/, src/estudio/nucleo/ # Compatibilidad temporal
+tests/
+  architecture/       # Contratos, estructura y entradas del paquete
+  application/        # Casos de uso y reglas académicas
+  storage/            # Persistencia, perfiles y caché
+  transcription/      # Motores, modelos y aceleración
+  providers/          # IA y formato de resúmenes
+  desktop/            # Presentación, QML y cielo
+  distribution/       # Actualización, instaladores e integración del sistema
+  web/                # Documentación pública y comportamiento de la web
+  fixtures/           # Recursos de pruebas compartidos
+tools/                # Validación y utilidades
 ```
 
 ### Dirección de dependencias
@@ -88,7 +96,7 @@ El [issue #43](https://github.com/ganxxhy/class-transcripter/issues/43) organiza
 ### Contratos de compatibilidad
 
 - No cambiar claves persistidas, identificadores de clases, esquema SQLite, rutas de datos o nombres MCP sin una migración explícita y probada.
-- Preservar la ejecución de los comandos actuales, el aislamiento de `--data-dir`, el formato de actualización y la versión inyectada por CI. Mantener compatibilidad donde exista un consumidor real.
+- Preservar la ejecución de los comandos canónicos, el aislamiento de `--data-dir`, el formato de actualización y la versión inyectada por CI. Mantener compatibilidad donde exista un consumidor real.
 - Mantener la apariencia, el scroll, las animaciones, el cielo y las operaciones de grabación/resumen existentes. No mezclar cambios funcionales con movimientos de código.
 - No ejecutar migraciones destructivas de datos. Probar perfiles existentes y configuraciones de primer uso de forma separada.
 - Adoptar inglés para nuevos nombres, código, comentarios técnicos y tests según [AGENTS.md](../AGENTS.md); mantener las traducciones de usuario y contratos existentes.
@@ -109,9 +117,9 @@ Para validación manual ejecutar `python -m estudio --data-dir <ruta-temporal>` 
 
 ## Paquete Python y arranque
 
-El código vive en `src/estudio/` y los imports internos utilizan el espacio de nombres `estudio`. Desde la raíz, instalar en el entorno de desarrollo con `python -m pip install -e .`. Arrancar mediante `python -m estudio` o `estudio`; los scripts `agente/app.py` y `agente/mcp_servidor.py` permanecen como lanzadores de compatibilidad para desarrollo; PyInstaller utiliza `packaging/entrypoints/`. No hay una segunda copia de la implementación.
+El código vive en `src/estudio/` y los imports internos utilizan el espacio de nombres `estudio`. Desde la raíz, instalar en el entorno de desarrollo con `python -m pip install -e .`. Arrancar mediante `python -m estudio` o `estudio`; MCP se ejecuta mediante `python -m estudio --mcp`; PyInstaller utiliza `packaging/entrypoints/`. No hay una segunda copia de la implementación.
 
-En una copia de desarrollo, las rutas de configuración y datos por defecto siguen siendo `agente/config.json` y `agente/datos/`. Una instalación del paquete fuera del repositorio utiliza las rutas estándar de usuario (Documentos/AgenteClases en Windows, XDG en Linux), nunca el directorio de instalación del paquete. `--data-dir` y `AGENTE_CLASES_DATOS` conservan prioridad. Los recursos Qt, fuentes y plantilla de configuración se distribuyen dentro del paquete. Las opciones de CLI, el protocolo MCP y los formatos de almacenamiento no cambian.
+En una copia de desarrollo, las rutas de configuración y datos por defecto son `.estudio-data/config.json` y `.estudio-data/datos/`. Si existe un perfil histórico en `agente/`, se mantiene en su ubicación original, incluidas las cachés. No se mueve ni elimina automáticamente ningún dato. Si ambos perfiles contienen datos o configuración, se utiliza `.estudio-data/`; para abrir el otro perfil se puede indicar `--data-dir` explícitamente. Una instalación del paquete fuera del repositorio utiliza las rutas estándar de usuario (Documentos/AgenteClases en Windows, XDG en Linux), nunca el directorio de instalación del paquete. `--data-dir` y `AGENTE_CLASES_DATOS` conservan prioridad. Los recursos Qt, fuentes y plantilla de configuración se distribuyen dentro del paquete. Las opciones de CLI, el protocolo MCP y los formatos de almacenamiento no cambian.
 
 Para reconstruir una release histórica anterior a esta migración, utilizar el workflow de su propia referencia (por ejemplo, `gh workflow run compilar.yml --ref v1.4.0 -f release_tag=v1.4.0`), no el workflow nuevo contra una estructura antigua.
 
@@ -131,14 +139,14 @@ El desacoplamiento de la sesión redujo las excepciones de 19 a 8 sin alterar lo
 
 - `domain/academics.py` contiene identidad de asignaturas, normalización, validación de horarios, edición y restricciones de borrado. Los controladores y el configurador consumen estas reglas directamente, conservando las claves persistidas, los mensajes en español y las preferencias existentes.
 - `domain/scheduling.py` calcula las franjas efectivas de grabación; conserva márgenes, descansos y límites temporales. `application/academics.py` coordina la importación JSON sobre una copia de la configuración, valida todas las franjas y solo aplica el resultado completo si no hay errores. Se preservan identificadores históricos y la importación idempotente.
-- `domain/summary.py` define el esquema y la validación existente; `infrastructure/providers/summary_format.py` contiene las instrucciones y el análisis tolerante de respuestas JSON. Los proveedores reciben la configuración explícitamente y ya no dependen de `nucleo.formato_resumen`. No cambian el esquema ni las instrucciones enviadas.
-- `application/summaries.py` contiene la coordinación de trabajos, errores, reintentos y ejecución en segundo plano. `bootstrap.build_summary_service()` inyecta configuración y proveedor; el motor y la sesión utilizan sus operaciones canónicas. Las fachadas de compatibilidad delegan en la misma implementación, sin duplicar reglas.
+- `domain/summary.py` define el esquema y la validación existente; `infrastructure/providers/summary_format.py` contiene las instrucciones y el análisis tolerante de respuestas JSON. Los proveedores reciben la configuración explícitamente. No cambian el esquema ni las instrucciones enviadas.
+- `application/summaries.py` contiene la coordinación de trabajos, errores, reintentos y ejecución en segundo plano. `bootstrap.build_summary_service()` inyecta configuración y proveedor; el motor y la sesión utilizan sus operaciones canónicas.
 
 Los modelos de presentación de estadísticas, tareas y documentos residen en los módulos específicos del escritorio. El esquema persistido se conserva.
 
 ### Configuración y caché de modelos
 
-`config/settings.py` es el adaptador canónico de persistencia y rutas, clasificado como infraestructura. `nucleo.config` es únicamente un alias del mismo módulo, sin estado ni bloqueos duplicados. Se conservan las rutas, claves, valores predeterminados y escritura atómica existentes. La ubicación histórica de desarrollo sigue siendo `agente/` hasta su migración explícita.
+`config/settings.py` es el adaptador canónico de persistencia y rutas, clasificado como infraestructura. Se conservan las rutas, claves, valores predeterminados y escritura atómica existentes. Los perfiles históricos permanecen en su ubicación original; los nuevos utilizan `.estudio-data/`.
 
 `infrastructure/transcription/models/model_cache.py` resuelve la caché privada y verifica su identificador de propietario. Tanto la descarga como el mantenimiento reutilizan este módulo; la descarga no importa el mantenimiento. Se mantienen los nombres de caché, marcadores de propiedad y restricciones de borrado.
 
@@ -148,7 +156,7 @@ Los modelos de presentación de estadísticas, tareas y documentos residen en lo
 
 `infrastructure/system/login_registration.py` contiene el registro de inicio de sesión de Windows/Linux y la limpieza exclusiva de registros de pruebas. Los lanzadores Linux, la composición y las operaciones de mantenimiento consumen ese adaptador directamente; `presentation.desktop.desktop_integration` reexporta sus funciones para mantener los comandos de desarrollo existentes. Se conservan los nombres de registros, comandos y reglas de aislamiento.
 
-El analizador estático ya no registra excepciones de dependencia ni grupos de ciclos conocidos. Las reglas de análisis siguen siendo las mismas; este resultado no implica que todo acoplamiento dinámico esté descartado ni sustituye las comprobaciones de empaquetado. La organización física de adaptadores ya está implementada; la retirada de fachadas restantes sigue pendiente.
+El analizador estático ya no registra excepciones de dependencia ni grupos de ciclos conocidos. Las reglas de análisis siguen siendo las mismas; este resultado no implica que todo acoplamiento dinámico esté descartado ni sustituye las comprobaciones de empaquetado. La organización física de adaptadores y la retirada de fachadas internas ya están implementadas.
 
 ## Organización de infraestructura
 
@@ -161,7 +169,7 @@ La infraestructura se divide en paquetes sin inicialización anticipada ni expor
 - `system/`: actualizaciones, integración Linux, registro de sesión, diagnóstico de hardware y desinstalación.
 - `transcription/`: selección de motor, `models/` para gestión común de caché, y `whisper/`, `openvino/`, `vulkan/` para adaptadores concretos.
 
-Los imports internos y las referencias de PyInstaller utilizan las rutas canónicas. El analizador también rechaza módulos absolutos `estudio.*` inexistentes; no se considera suficiente resolver un prefijo de paquete. No se alteran los formatos de almacenamiento ni las rutas de recursos y datos. Las fachadas de `nucleo/` y los lanzadores de desarrollo existentes permanecen hasta su migración explícita.
+Los imports internos y las referencias de PyInstaller utilizan las rutas canónicas. El analizador también rechaza módulos absolutos `estudio.*` inexistentes; no se considera suficiente resolver un prefijo de paquete. No se alteran los formatos de almacenamiento, las rutas de recursos ni las rutas de los perfiles existentes. Los consumidores usan las implementaciones canónicas; no se distribuyen las antiguas fachadas ni los lanzadores históricos.
 
 Para limpiar registros de inicio de perfiles de pruebas, utilizar `python -c "from estudio.infrastructure.system.login_registration import cleanup_test_startups; print(cleanup_test_startups())"`.
 
@@ -293,4 +301,4 @@ empaquetados Windows y Linux.
 
 ## Integraciones y distribución
 
-El adaptador MCP vive en `integrations/mcp/server.py` y consume el caso de uso de clases construido por `bootstrap`. `registration.py` mantiene el registro opcional en Claude, sin cambiar el nombre `agente_clases`, los esquemas de las herramientas ni el consentimiento. Los puntos de entrada de PyInstaller en `packaging/entrypoints/` delegan en la aplicación o el servidor canónico. `packaging/common/` contiene la generación de imágenes, inventario de licencias y manifiestos; `packaging/windows/` contiene Inno Setup; `packaging/native/` agrupa el trabajador Vulkan y el lanzador Windows. Los nombres de binarios, rutas de instalación, recursos generados y artefactos publicados se conservan. Los lanzadores históricos y la ruta de datos de desarrollo se mantienen hasta la migración específica de esa estructura.
+El adaptador MCP vive en `integrations/mcp/server.py` y consume el caso de uso de clases construido por `bootstrap`. `registration.py` mantiene el registro opcional en Claude, sin cambiar el nombre `agente_clases`, los esquemas de las herramientas ni el consentimiento. Los puntos de entrada de PyInstaller en `packaging/entrypoints/` delegan en la aplicación o el servidor canónico. `packaging/common/` contiene la generación de imágenes, inventario de licencias y manifiestos; `packaging/windows/` contiene Inno Setup; `packaging/native/` agrupa el trabajador Vulkan y el lanzador Windows. Los nombres de binarios, rutas de instalación, recursos generados y artefactos publicados se conservan. Los lanzadores históricos se han retirado. Si un registro de inicio o de Claude de desarrollo apuntaba a ellos, volver a aplicar la preferencia de inicio o registrar MCP explícitamente desde Ajustes. En Linux se puede renovar el acceso del menú con `python -m estudio --integrar`. No activar MCP ni el inicio automático si estaban desactivados.

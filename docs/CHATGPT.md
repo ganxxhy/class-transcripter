@@ -26,9 +26,9 @@ Run from the root:
 
 ```sh
 python -m pip install -e .
-python tests/test_chatgpt.py
-python tests/test_resumen.py
-python tests/test_interfaces.py
+python tests/providers/test_chatgpt.py
+python tests/providers/test_resumen.py
+python tests/architecture/test_interfaces.py
 ```
 
 The offline tests use a real loopback HTTP callback with mocked authorization exchange, a generated RSA key for ID token validation, temporary credential storage, mocked catalog and SSE responses. No real account, network inference, API key or balance is used by these tests.

@@ -22,7 +22,7 @@ Estudio can use `whisper.cpp` with Vulkan on Windows and Linux. The worker looks
    cmake --build build/vulkan --config Release --parallel
    ```
 
-3. Put `studio-whisper-vulkan` (Linux) or `studio-whisper-vulkan.exe` (Windows, typically under `build/vulkan/Release`) in the `datos/vulkan` subdirectory of Estudio's data root. The default is `~/.local/share/estudio/datos/vulkan` for the AppImage and `Documents\AgenteClases\datos\vulkan` on Windows. When running from source it is `agente/datos/vulkan`. If you set `AGENTE_CLASES_DATOS`, use its `datos/vulkan` subdirectory.
+3. Put `studio-whisper-vulkan` (Linux) or `studio-whisper-vulkan.exe` (Windows, typically under `build/vulkan/Release`) in the `datos/vulkan` subdirectory of Estudio's data root. The default is `~/.local/share/estudio/datos/vulkan` for the AppImage and `Documents\AgenteClases\datos\vulkan` on Windows. When running from source it is `.estudio-data/datos/vulkan`, or `agente/datos/vulkan` for an existing legacy profile. If you set `AGENTE_CLASES_DATOS`, use its `datos/vulkan` subdirectory.
 4. Download the two GGML models into that directory. The simplest way is to let Estudio do it (it verifies size and SHA-256 of what it downloads, supports small, medium, large-v3 and large-v3-turbo, and keeps existing readable files of the expected size): `python -m estudio --descargar-modelo-vulkan` from source, or run the installed executable with the same argument. The manual alternative is:
 
    ```sh

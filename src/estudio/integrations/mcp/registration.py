@@ -10,7 +10,6 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
-from estudio.paths import source_checkout
 
 RAIZ = os.path.dirname(os.path.abspath(__file__))
 
@@ -24,14 +23,7 @@ def entrada():
         # App instalada: agente-mcp.exe va junto a AgenteClases.exe
         entry = {"command": os.path.join(os.path.dirname(sys.executable), "agente-mcp.exe"), "args": []}
     else:
-        sub = ("Scripts", "python.exe") if sys.platform == "win32" else ("bin", "python")
-        checkout = source_checkout()
-        if checkout:
-            legacy = checkout / "agente"
-            py = legacy.joinpath(".venv", *sub)
-            entry = {"command": str(py) if py.exists() else sys.executable, "args": [str(legacy / "mcp_servidor.py")]}
-        else:
-            entry = {"command": sys.executable, "args": ["-m", "estudio", "--mcp"]}
+        entry = {"command": sys.executable, "args": ["-m", "estudio", "--mcp"]}
     if os.environ.get("AGENTE_CLASES_DATOS"):
         entry["env"] = {"AGENTE_CLASES_DATOS": os.environ["AGENTE_CLASES_DATOS"]}
     return entry

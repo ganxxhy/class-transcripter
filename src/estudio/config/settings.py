@@ -3,7 +3,7 @@ import json
 import os
 import sys
 import threading
-from estudio.paths import source_checkout
+from estudio.paths import source_checkout, development_profile
 from estudio.domain.academics import subject_name as nombre_asignatura
 
 CONGELADA = bool(getattr(sys, "frozen", False))
@@ -44,7 +44,7 @@ elif ES_LINUX and (CONGELADA or source_checkout() is None):
     RUTA_CONFIG = os.path.join(_xdg("XDG_CONFIG_HOME", ".config"), "estudio", "config.json")
 else:
     checkout = source_checkout()
-    RAIZ = str(checkout / "agente") if checkout else os.path.join(_documentos(), "AgenteClases")
+    RAIZ = str(development_profile(checkout)) if checkout else os.path.join(_documentos(), "AgenteClases")
     RUTA_CONFIG = os.path.join(RAIZ, "config.json")
 RUTA_DATOS = os.path.join(RAIZ, "datos")
 

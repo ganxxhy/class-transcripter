@@ -26,8 +26,6 @@ def layer(name: str) -> str:
         return head
     if head == "presentation":
         return "composition" if name == "presentation.desktop.launch" else "presentation"
-    if head == "nucleo":
-        return "legacy"
     if head in {"app", "bootstrap", "__main__"}:
         return "composition"
     if head == "integrations":

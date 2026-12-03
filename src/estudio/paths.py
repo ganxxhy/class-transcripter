@@ -1,4 +1,4 @@
-"""Resolve development launchers independently from installed resources."""
+"""Resolve source checkouts and private development profiles."""
 from pathlib import Path
 import sys
 
@@ -10,19 +10,27 @@ def source_checkout():
     if getattr(sys, "frozen", False):
         return None
     parent = PACKAGE_ROOT.parent
-    if parent.name == "src" and (parent.parent / "pyproject.toml").is_file() and (parent.parent / "agente" / "app.py").is_file():
+    if parent.name == "src" and (parent.parent / "pyproject.toml").is_file():
         return parent.parent
     return None
 
 
+def development_profile(checkout):
+    """Keep existing private profiles in place, including cache ownership paths."""
+    canonical = checkout / ".estudio-data"
+    legacy = checkout / "agente"
+    profile_entries = ("config.json", "setup-draft.json", "datos")
+    if any((canonical / name).exists() for name in profile_entries):
+        return canonical
+    if any((legacy / name).exists() for name in profile_entries):
+        return legacy
+    return canonical
+
+
 def desktop_script():
-    """Retain the historical source launcher; installed wheels use a module."""
-    checkout = source_checkout()
-    return checkout / "agente" / "app.py" if checkout else PACKAGE_ROOT / "__main__.py"
+    """Identify the canonical module for login registration."""
+    return PACKAGE_ROOT / "__main__.py"
 
 
 def source_command():
-    checkout = source_checkout()
-    if checkout:
-        return [sys.executable, str(checkout / "agente" / "app.py")]
     return [sys.executable, "-m", "estudio"]

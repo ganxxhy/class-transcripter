@@ -339,7 +339,7 @@ class SetupController(QObject):
 
     @Slot()
     def detectMics(self):
-        from estudio.nucleo.motor import microfonos
+        from estudio.infrastructure.audio.capture import microfonos
         def apply(devices):
             self.mics, self.mics_checked = devices, True
             selected = self.a.get('microfono')
