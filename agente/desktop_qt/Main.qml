@@ -1490,6 +1490,7 @@ ApplicationWindow {
                         contentItem: Item { clip: true; Rectangle { width: meter.visualPosition*parent.width; height: parent.height; radius: 4; color: win.teal; Behavior on width { NumberAnimation { duration: 48; easing.type: Easing.Linear } } } }
                     }
                 }
+                Small { visible: !!rec.active && !!rec.audioSource; text: rec.audioSource || ""; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
                 Body { visible: !rec.loading; text: !rec.modelReady && !rec.active ? "No hay un modelo de voz listo. Consulta el registro o reintenta la carga." : rec.status; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; color: win.mute }
                 ColumnLayout {
                     visible: !!rec.loading; Layout.fillWidth: true; spacing: 9
@@ -2976,7 +2977,7 @@ ApplicationWindow {
             Body { visible: recordingPermission.kind === "manual"; text: "Fuente de audio" }
             JCombo { id: recordingSource; visible: recordingPermission.kind === "manual"; Layout.fillWidth: true; model: ["Micrófono", "Audio del sistema", "Micrófono + sistema"] }
             Small { visible: recordingPermission.kind === "manual" && recordingSource.currentIndex > 0; Layout.fillWidth: true; text: "Se capturará toda la salida de audio del ordenador, incluidas otras aplicaciones. Usa auriculares y cierra las aplicaciones que no quieras grabar." }
-            Small { text: recordingPermission.kind === "change" ? "Si no tienes permiso para la nueva clase, pulsa Cancelar. No se cambiará la asignatura actual." : "Si no tienes permiso, pulsa Cancelar. El micrófono no se iniciará."; Layout.fillWidth: true }
+            Small { text: recordingPermission.kind === "change" ? "Si no tienes permiso para la nueva clase, pulsa Cancelar. No se cambiará la asignatura actual." : "Si no tienes permiso, pulsa Cancelar. No se iniciará la captura de audio."; Layout.fillWidth: true }
         }
         onOpened: { recordingSource.currentIndex=0; var ok=standardButton(Dialog.Ok); if(ok)ok.text="Aceptar" }
         onAccepted: {
