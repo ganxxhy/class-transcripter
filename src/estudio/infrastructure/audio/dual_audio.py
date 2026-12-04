@@ -27,8 +27,11 @@ class DualInput:
 
 
 def resample(rate, data):
-    from estudio.application.recording import _a_16k
-    return _a_16k(np.asarray(data, dtype=np.float32), rate)
+    data = np.asarray(data, dtype=np.float32)
+    if rate == RATE or not len(data):
+        return data
+    count = round(len(data) * RATE / rate)
+    return np.interp(np.arange(count) * rate / RATE, np.arange(len(data)), data).astype(np.float32)
 
 
 class Mixer:
