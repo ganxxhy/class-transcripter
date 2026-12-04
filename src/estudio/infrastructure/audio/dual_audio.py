@@ -40,10 +40,13 @@ class Mixer:
         self.lock = threading.Lock()
         self.pending = np.empty(0, dtype=np.float32)
         self.primed = False
+        self.discarded_samples = 0
+        self.missing_samples = 0
 
     def feed_microphone(self, rate, data):
         block = resample(rate, data)
         with self.lock:
+            self.discarded_samples += max(0, len(self.pending) + len(block) - MAX_BUFFER)
             self.pending = np.concatenate((self.pending, block))[-MAX_BUFFER:]
 
     def feed_system(self, rate, data):
@@ -55,6 +58,7 @@ class Mixer:
             count = min(len(block), len(self.pending)) if self.primed else 0
             if self.primed and count < len(block):
                 self.primed = False
+            self.missing_samples += len(block) - count
             mic = self.pending[:count]
             self.pending = self.pending[count:]
         mixed = block.copy()
