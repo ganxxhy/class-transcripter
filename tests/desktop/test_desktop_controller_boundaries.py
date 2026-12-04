@@ -35,7 +35,7 @@ class ControllerBoundaryTests(unittest.TestCase):
         contract = [(node.name, ast_data(node.args), [ast_data(d) for d in node.decorator_list])
                     if isinstance(node, ast.FunctionDef) else ast_data(node) for node in cls.body]
         digest = hashlib.sha256(json.dumps(contract, ensure_ascii=True, separators=(",", ":")).encode()).hexdigest()
-        self.assertEqual(digest, "8f30c03fb34ebd73e94716e1be92dc175d31d6df1bef6b1280670f46098840d8")
+        self.assertEqual(digest, "a08975e466e1d0f241cb0bf7fa891ccfef82de5df4b74bee50e83277b2e2a69b")
 
     def test_all_delegates_have_unique_targets_and_forward_arguments(self):
         tree = ast.parse((DESKTOP / "controller.py").read_text(encoding="utf-8"))
@@ -103,6 +103,17 @@ class ControllerBoundaryTests(unittest.TestCase):
         work()
         controller.session.start_recording.assert_called_once_with("manual", "math")
 
+    def test_recording_source_forwarding(self):
+        for source in ("system", "both"):
+            controller = Mock()
+            recording.start_recording(controller, "math", source)
+            controller._action.call_args.args[0]()
+            controller.session.start_recording.assert_called_once_with("manual", "math", source=source)
+        controller = Mock()
+        recording.start_recording(controller, "")
+        controller._action.call_args.args[0]()
+        controller.session.start_recording.assert_called_once_with("auto", None)
+
     def test_summary_action_retains_job_ownership_and_busy_guard(self):
         controller = Mock(busy=False, _summary_running=False)
         library.generate_summary(controller, "class-1")
@@ -153,7 +164,7 @@ class ControllerBoundaryTests(unittest.TestCase):
         from estudio.presentation.desktop.controller import DesktopController
         from estudio.presentation.desktop.controllers import maintenance
         meta = DesktopController.staticMetaObject
-        for name in ("startRecording(QString)", "saveSubject(QString,QString,QString)", "installAcceleration()", "requestUpdate()"):
+        for name in ("startRecording(QString)", "startRecording(QString,QString)", "createSubjectAndRecord(QString,QString)", "createSubjectAndRecord(QString,QString,QString)", "saveSubject(QString,QString,QString)", "installAcceleration()", "requestUpdate()"):
             self.assertGreaterEqual(meta.indexOfMethod(name), 0, name)
         for name in ("state", "model", "settings", "detail", "busy", "appearance"):
             self.assertGreaterEqual(meta.indexOfProperty(name), 0, name)
