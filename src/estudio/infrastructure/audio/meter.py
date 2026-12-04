@@ -7,11 +7,11 @@ ENGINE_INTERVAL = .25
 
 
 class AudioBatcher:
-    def __init__(self, rate, callback, meter_interval=METER_INTERVAL):
+    def __init__(self, rate, callback, meter_interval=METER_INTERVAL, engine_interval=ENGINE_INTERVAL):
         self.rate = rate
         self.callback = callback
         self.meter_interval = meter_interval
-        self.buffer = np.empty(max(1, int(rate * ENGINE_INTERVAL)), dtype=np.float32)
+        self.buffer = np.empty(max(1, int(rate * engine_interval)), dtype=np.float32)
         self.used = 0
         self.sample = (0.0, 0.0)
 
@@ -61,7 +61,8 @@ class _Stream:
 
 
 class MeteredAudioInput:
-    def __init__(self):
+    def __init__(self, engine_interval=ENGINE_INTERVAL):
+        self.engine_interval = engine_interval
         self._batcher = None
 
     def level(self):
@@ -78,11 +79,11 @@ class MeteredAudioInput:
             source = selection.get("source")
             if source not in ("system", "both"):
                 raise ValueError("Fuente de audio no válida.")
-            adapter = SystemAudioInput() if source == "system" else DualInput(MeteredAudioInput(), SystemAudioInput())
+            adapter = SystemAudioInput() if source == "system" else DualInput(MeteredAudioInput(METER_INTERVAL), SystemAudioInput())
             batcher = AudioBatcher(48000 if source == "system" else 16000, callback)
             stream, name = adapter.open(selection.get("microphone"), lambda rate, data: batcher.feed(data), log)
             self._batcher = batcher
-            return _Stream(stream, batcher), name
+            return _Stream(stream, batcher), ("Audio del sistema: " if source == "system" else "Micrófono + sistema: ") + name
         import sounddevice as sd
         from estudio.infrastructure.audio.capture import buscar_microfono
         device = buscar_microfono(selection, log)
@@ -95,7 +96,7 @@ class MeteredAudioInput:
         # back to the original 250 ms path rather than losing recording.
         stream = None
         for interval in (METER_INTERVAL, ENGINE_INTERVAL):
-            batcher = AudioBatcher(rate, callback, interval)
+            batcher = AudioBatcher(rate, callback, interval, self.engine_interval)
             try:
                 stream = sd.InputStream(device=device, channels=1, samplerate=rate, dtype="float32",
                                         blocksize=max(1, round(rate * interval)), callback=on_audio)
