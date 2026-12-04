@@ -44,6 +44,10 @@ class _Stream:
     def __init__(self, stream, batcher):
         self.stream, self.batcher = stream, batcher
 
+    @property
+    def error(self):
+        return getattr(self.stream, "error", None)
+
     def stop(self):
         self.stream.stop()
         # PortAudio has stopped calling us; flush the last partial batch once.
@@ -68,6 +72,17 @@ class MeteredAudioInput:
         return round(self._batcher.meter_interval * 1000) if self._batcher else 0
 
     def open(self, selection, callback, log):
+        if isinstance(selection, dict):
+            from estudio.infrastructure.audio.system_audio import SystemAudioInput
+            from estudio.infrastructure.audio.dual_audio import DualInput
+            source = selection.get("source")
+            if source not in ("system", "both"):
+                raise ValueError("Fuente de audio no válida.")
+            adapter = SystemAudioInput() if source == "system" else DualInput(MeteredAudioInput(), SystemAudioInput())
+            batcher = AudioBatcher(48000 if source == "system" else 16000, callback)
+            stream, name = adapter.open(selection.get("microphone"), lambda rate, data: batcher.feed(data), log)
+            self._batcher = batcher
+            return _Stream(stream, batcher), name
         import sounddevice as sd
         from estudio.infrastructure.audio.capture import buscar_microfono
         device = buscar_microfono(selection, log)
