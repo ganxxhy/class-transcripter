@@ -20,7 +20,7 @@ def retry_model(controller):
     controller._action(work)
 
 
-def create_subject_and_record(controller, name, color):
+def create_subject_and_record(controller, name, color, source="microphone"):
     controller._auto_pending = False
     def work():
         controller._require_recording_ready()
@@ -30,17 +30,23 @@ def create_subject_and_record(controller, name, color):
             subject_id = academics.add_subject(cfg, name, color)
         controller._edit_config(edit)
         try:
-            controller.session.start_recording("manual", subject_id)
+            if source == "microphone":
+                controller.session.start_recording("manual", subject_id)
+            else:
+                controller.session.start_recording("manual", subject_id, source=source)
         except Exception as exc:
             raise RuntimeError(f"Asignatura creada, pero no se pudo iniciar la grabación: {exc}") from exc
     controller._action(work, note="Asignatura creada. Grabación iniciada.")
 
 
-def start_recording(controller, subject):
+def start_recording(controller, subject, source="microphone"):
     controller._auto_pending = False
     def work():
         controller._require_recording_ready()
-        controller.session.start_recording("manual" if subject else "auto", subject or None)
+        if source == "microphone":
+            controller.session.start_recording("manual" if subject else "auto", subject or None)
+        else:
+            controller.session.start_recording("manual", subject, source=source)
     controller._action(work)
 
 
