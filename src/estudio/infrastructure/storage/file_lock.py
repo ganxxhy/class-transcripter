@@ -20,10 +20,9 @@ class FileLock:
             with open(self.path, "a+b") as handle:
                 if os.name == "nt":
                     import msvcrt
-                    handle.seek(0, os.SEEK_END)
-                    if handle.tell() == 0:
-                        handle.write(b"0")
-                        handle.flush()
+                    # Windows permits locking a byte beyond EOF. Do not write
+                    # a sentinel before acquiring the lock: another process
+                    # may already own that byte.
                     handle.seek(0)
                     msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
                 else:
@@ -47,10 +46,7 @@ def try_file_lock(path):
     import errno
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "a+b") as handle:
-        handle.seek(0, os.SEEK_END)
-        if handle.tell() == 0:
-            handle.write(b"0")
-            handle.flush()
+        # Locking does not require a sentinel byte on either platform.
         handle.seek(0)
         try:
             if os.name == "nt":
