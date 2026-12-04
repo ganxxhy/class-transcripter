@@ -18,3 +18,12 @@ build/
 dist/
 *.spec
 Output/
+
+# Python package metadata
+*.egg-info/
+
+# Private development profiles (including retained historical data)
+/.estudio-data/
+/agente/
+.pytest_cache/
+.ruff_cache/

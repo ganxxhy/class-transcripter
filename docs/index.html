@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Estudio · tus clases grabadas y resumidas</title>
-<meta name="description" content="Estudio graba tus clases según tu horario, las transcribe en tu ordenador y te deja un resumen por temas con lo importante aparte. Gratis y de código abierto, para Windows y Linux.">
+<meta name="description" content="Estudio graba tus clases según tu horario, las transcribe en tu ordenador y te deja un resumen por temas con lo importante aparte. Gratis, con código público, para Windows y Linux.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..750&family=Figtree:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <style>
@@ -22,7 +22,6 @@
 html{background:var(--bg-c)}
 @media (prefers-reduced-motion: no-preference){html{scroll-behavior:smooth}}
 body{margin:0;font-family:var(--ui);font-size:16px;line-height:1.55;color:var(--ink);background:linear-gradient(180deg,var(--bg-a) 0,var(--bg-b) 55%,var(--bg-c) 100%) fixed}
-body::after{content:"";position:fixed;inset:0 0 45% 0;pointer-events:none;z-index:-1;opacity:var(--stars);transition:opacity .8s;background-image:radial-gradient(1.2px 1.2px at 12% 18%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 27% 8%,#fff 50%,transparent 51%),radial-gradient(1.4px 1.4px at 41% 26%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 58% 12%,#fff 50%,transparent 51%),radial-gradient(1.3px 1.3px at 73% 22%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 86% 6%,#fff 50%,transparent 51%),radial-gradient(1.1px 1.1px at 93% 30%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 5% 38%,#fff 50%,transparent 51%),radial-gradient(1.2px 1.2px at 35% 44%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 66% 40%,#fff 50%,transparent 51%)}
 ::selection{background:#FFD2A8;color:#0D2340}
 a{color:inherit}
 :focus-visible{outline:2px solid var(--blue);outline-offset:3px;border-radius:6px}
@@ -174,13 +173,11 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .skypin{position:sticky;top:0;height:100vh;display:grid;align-content:center;text-align:center;color:var(--on-sky)}
 .skypin .h2{margin:0 auto;font-size:clamp(36px,5.2vw,70px);max-width:16ch;color:var(--on-sky)}
 .skypin .lead{color:var(--on-sky-mute);margin-inline:auto}
+.skypin > :is(h2,p,.clock){text-shadow:0 1px 4px var(--bg-a),0 0 10px var(--bg-a)}
 .clock{font-family:var(--disp);font-weight:650;font-size:clamp(64px,10vw,140px);letter-spacing:-.05em;line-height:1;margin-top:26px;color:var(--on-sky);font-variant-numeric:tabular-nums}
 .phase{font-weight:600;color:var(--on-sky-mute);margin-top:4px}
 .dial{margin:24px auto 0;max-width:640px;width:100%;background:color-mix(in srgb,var(--card) 90%,transparent);border-radius:22px;padding:16px 20px;color:var(--ink);text-align:left}
-.dial input{width:100%;accent-color:var(--sun);height:26px}
 .ticks{display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;color:var(--mute)}
-.dial .foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;flex-wrap:wrap;font-size:13.5px;color:var(--mute)}
-.dial select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-height:44px;background:#fff;color:var(--ink)}
 
 /* Trio */
 .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:32px}
@@ -374,6 +371,7 @@ footer a{color:#fff}
  .stage-mobile{display:block}
 }
 </style>
+<link rel="stylesheet" href="controls.css">
 </head>
 <body>
 <div class="progress" id="progress" aria-hidden="true"></div>
@@ -393,13 +391,13 @@ footer a{color:#fff}
 <main>
   <section class="hero wrap" id="inicio" aria-label="Presentación">
     <div class="hero-copy">
-      <span class="tag"><i></i>Gratis · código abierto · hecho para la universidad</span>
+      <span class="tag"><i></i>Gratis · código público · hecho para la universidad</span>
       <h1>Tus clases grabadas, resumidas y en orden</h1>
-      <p class="lede">Estudio graba cada clase de tu horario, la transcribe en tu propio ordenador y te deja un resumen por temas, con los exámenes, entregas y avisos aparte.</p>
+      <p class="lede">Estudio graba tus clases de forma manual o según tu horario, las transcribe en tu propio ordenador y, con el proveedor de IA que elijas, organiza resúmenes, exámenes y entregas.</p>
       <div class="cta"><a class="btn sun" href="#descargar"><i data-i="down"></i>Descargar</a><a class="btn sec" href="#como">Cómo funciona<i data-i="arrow"></i></a></div>
       <p class="platforms"><span><b>Windows</b> disponible</span><span><b>Linux</b> disponible</span><span>macOS, en estudio</span></p>
     </div>
-    <div class="stage stage-desktop">
+    <div class="stage stage-desktop" aria-label="Vista ilustrativa de Estudio con datos ficticios">
       <div class="show-wing show-left" aria-hidden="true">
         <div class="frame-bar"><span class="d"></span><span class="d"></span><span class="d"></span></div>
         <div class="wing-body">
@@ -508,12 +506,12 @@ footer a{color:#fff}
     <section class="chap wrap" id="como" aria-labelledby="como-h">
       <div class="split">
         <div>
-          <h2 class="h2" id="como-h">De la clase al resumen, sin tocar nada</h2>
-          <p class="lead">Cuando empieza una clase de tu horario, Estudio la graba. Al terminar tienes toda la clase resumida en orden y, aparte, lo que no se te puede pasar.</p>
+          <h2 class="h2" id="como-h">De la clase al resumen, a tu ritmo</h2>
+          <p class="lead">Configura tu horario una vez y elige cuándo grabar. Con la transcripción lista, puedes pedir apuntes por temas y extraer lo importante.</p>
           <ol class="story-steps">
-            <li class="step on" data-step="0"><span class="n">1</span><div><h3>Graba la clase</h3><p>Empieza 5 minutos antes de cada clase, sigue en los descansos cortos y para al acabar. Fuera de horario no graba nada.</p></div></li>
-            <li class="step" data-step="1"><span class="n">2</span><div><h3>La transcribe en tu ordenador</h3><p>Usa Whisper en tu propio PC. El audio de la clase no se sube a ningún sitio.</p></div></li>
-            <li class="step" data-step="2"><span class="n">3</span><div><h3>Te deja el resumen</h3><p>Toda la clase en orden y por temas. Aparte, los exámenes, entregas, fechas y avisos del profesorado.</p></div></li>
+            <li class="step on" data-step="0"><span class="n">1</span><div><h3>Graba la clase</h3><p>Graba manualmente o activa la escucha por horario con tu permiso. Puedes ajustar los márgenes de inicio, descanso y fin.</p></div></li>
+            <li class="step" data-step="1"><span class="n">2</span><div><h3>La transcribe en tu ordenador</h3><p>Usa Whisper en tu propio PC, con CPU o aceleración compatible. Estudio no envía el audio a los proveedores de resúmenes.</p></div></li>
+            <li class="step" data-step="2"><span class="n">3</span><div><h3>Te deja el resumen</h3><p>Solicita un resumen manualmente o activa los automáticos con un proveedor configurado. Si es externo, recibe el texto, no el audio.</p></div></li>
           </ol>
         </div>
         <div class="sticky">
@@ -567,7 +565,7 @@ footer a{color:#fff}
   <section class="skyrun" id="cielo" aria-labelledby="cielo-h">
     <div class="skypin wrap">
       <h2 class="h2" id="cielo-h">Un cielo que sigue tu día</h2>
-      <p class="lead">Tu panel "Mis clases" cambia de fondo con la posición del sol donde estás. Sigue bajando y mira cómo pasa el día.</p>
+      <p class="lead">El cielo de Estudio sigue la posición aproximada del Sol y la Luna, con fases, halos, estrellas y nubes. Sigue bajando o elige una hora para explorar la escena.</p>
       <div class="clock" id="sky-clock">--:--</div>
       <p class="phase" data-sky-label></p>
       <div class="dial">
@@ -575,22 +573,33 @@ footer a{color:#fff}
         <input type="range" id="sky-range" data-sky-range min="0" max="23.99" step="0.25">
         <div class="ticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
         <div class="foot"><span data-sky-how></span><select id="sky-city" aria-label="Ubicación"></select></div>
+        <div class="weather-status-panel">
+          <div class="weather-status-content" role="status" aria-live="polite" aria-atomic="true">
+            <div class="weather-status-title" data-weather-status>Consultando meteorología…</div>
+            <div class="weather-status-detail" data-weather-detail></div>
+            <div class="weather-status-stamp" data-weather-stamp></div>
+          </div>
+          <button type="button" class="weather-refresh" data-weather-refresh aria-label="Actualizar meteorología" title="Actualizar meteorología">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-5L3 9m0 0V3m0 6h6M4 13a8 8 0 0 0 14 5l3-3m0 0v6m0-6h-6"/></svg>
+          </button>
+        </div>
+        <p data-weather-note style="font-size:12px;margin-top:8px">La web consulta las condiciones actuales de la ciudad aproximada en Open-Meteo, no una previsión de la hora simulada. Los modos manuales son ilustrativos; la meteorología real del escritorio sigue en desarrollo.</p>
       </div>
     </div>
   </section>
 
   <div class="band">
     <section class="chap wrap" id="resto" aria-labelledby="resto-h">
-      <h2 class="h2" id="resto-h">Tus resúmenes, en un panel que abres desde cualquier sitio</h2>
-      <p class="lead">Con Claude, puedes publicar tu panel "Mis clases" y abrirlo desde el móvil u otro ordenador. Con una cuenta compatible de ChatGPT, puedes generar apuntes con tu plan y consultarlos en el visor local de Estudio, sin clave API.</p>
+      <h2 class="h2" id="resto-h">Tus clases, resúmenes y tareas en un mismo lugar</h2>
+      <p class="lead">Estudio incluye una biblioteca local de clases, transcripciones, resúmenes, tareas, exámenes y estadísticas en su escritorio Qt Quick. Puedes usar una cuenta compatible de ChatGPT, proveedores con API o modelos locales. El panel externo de Claude es opcional; puedes consultarlo desde otros dispositivos mediante su integración.</p>
       <div class="trio">
         <article class="card"><div class="vis">
           <div class="task" role="checkbox" tabindex="0" aria-checked="false" style="--c:var(--c-eda)"><i></i><span>Práctica 3: árboles AVL</span></div>
           <div class="task" role="checkbox" tabindex="0" aria-checked="false" style="--c:var(--c-est)"><i></i><span>Parcial de los temas 1 a 5</span></div>
           <div class="task" role="checkbox" tabindex="0" aria-checked="false" style="--c:var(--c-calc)"><i></i><span>Entregar la hoja de problemas 6</span></div>
           <div class="task done" role="checkbox" tabindex="0" aria-checked="true" style="--c:var(--c-fis)"><i></i><span>Informe del laboratorio 2</span></div>
-        </div><h3>Tareas</h3><p>Las entregas y exámenes que se dicen en clase pasan solos a tu lista. Márcalos al terminar.</p></article>
-        <article class="card"><div class="vis"><div class="cal" id="cal"></div></div><h3>Calendario</h3><p>Tu horario semanal y las fechas que han salido en clase, con la hora actual marcada.</p></article>
+        </div><h3>Tareas</h3><p>Los resúmenes identifican entregas y exámenes. Consúltalos y organiza las tareas pendientes.</p></article>
+        <article class="card"><div class="vis"><div class="cal" id="cal"></div></div><h3>Calendario</h3><p>Tu horario semanal editable, con las franjas de clase y la hora actual marcada.</p></article>
         <article class="card" id="statcard"><div class="vis"><div class="bars" role="img" aria-label="Ejemplo: horas grabadas en las últimas siete semanas"><i style="--h:55%;--k:0"></i><i style="--h:70%;--k:1"></i><i style="--h:30%;--k:2"></i><i style="--h:62%;--k:3"></i><i style="--h:80%;--k:4"></i><i style="--h:42%;--k:5"></i><i class="now" style="--h:68%;--k:6"></i></div></div><h3>Estadísticas</h3><p>Cuántas horas de clase llevas grabadas cada semana y de qué asignatura.</p></article>
       </div>
     </section>
@@ -600,13 +609,13 @@ footer a{color:#fff}
         <h2 class="h2" id="dl-h">Descarga Estudio</h2>
         <p class="lead">Gratis, para Windows 10 y 11 de 64 bits y para Linux de 64 bits. Estamos valorando llevarla a macOS.</p>
         <div class="dl-grid">
-          <article class="os ready"><span class="st">Disponible</span><h3><i data-i="win"></i>Windows</h3><p>Instalador sin permisos de administrador. Si ya la tienes, solo se actualiza.</p><p class="download-meta" id="download-windows-meta" aria-live="polite">Windows 10/11 · x64</p><a class="btn sun" id="download-windows" href="https://github.com/ganxxhy/class-transcripter/releases/latest" rel="noopener"><i data-i="down"></i>Descargar para Windows</a><p class="download-alt"><a id="download-windows-release" href="https://github.com/ganxxhy/class-transcripter/releases/latest">Notas de la versión y otras descargas</a></p></article>
-          <article class="os ready"><span class="st">Disponible</span><h3><i data-i="linux"></i>Linux</h3><p>Un AppImage: descárgalo, hazlo ejecutable (<code>chmod +x</code>) y ábrelo. Se actualiza solo.</p><p class="download-meta" id="download-linux-meta" aria-live="polite">Linux · x86_64</p><a class="btn sun" id="download-linux" href="https://github.com/ganxxhy/class-transcripter/releases/latest" rel="noopener"><i data-i="down"></i>Descargar para Linux</a><p class="download-alt"><a id="download-linux-release" href="https://github.com/ganxxhy/class-transcripter/releases/latest">Notas de la versión y otras descargas</a></p></article>
+          <article class="os ready"><span class="st">Disponible</span><h3><i data-i="win"></i>Windows</h3><p>Instalador sin permisos de administrador. Conserva tus datos al actualizar. La instalación requiere confirmación.</p><p class="download-meta" id="download-windows-meta" aria-live="polite">Windows 10/11 · x64</p><a class="btn sun" id="download-windows" rel="noopener" href="https://github.com/ganxxhy/class-transcripter/releases/latest"><i data-i="down"></i>Descargar para Windows</a><p class="download-alt"><a id="download-windows-release" href="https://github.com/ganxxhy/class-transcripter/releases/latest">Notas de la versión y otras descargas</a></p></article>
+          <article class="os ready"><span class="st">Disponible</span><h3><i data-i="linux"></i>Linux</h3><p>Un AppImage: descárgalo, hazlo ejecutable (<code>chmod +x</code>) y ábrelo. Las actualizaciones requieren confirmación.</p><p class="download-meta" id="download-linux-meta" aria-live="polite">Linux · x86_64</p><a class="btn sun" id="download-linux" rel="noopener" href="https://github.com/ganxxhy/class-transcripter/releases/latest"><i data-i="down"></i>Descargar para Linux</a><p class="download-alt"><a id="download-linux-release" href="https://github.com/ganxxhy/class-transcripter/releases/latest">Notas de la versión y otras descargas</a></p></article>
           <article class="os"><span class="st maybe">En estudio</span><h3><i data-i="apple"></i>macOS</h3><p>Estamos valorando una versión para Mac. Si la necesitas, <a href="https://github.com/ganxxhy/class-transcripter/issues">cuéntanoslo en GitHub</a>.</p></article>
         </div>
         <div class="notes">
-          <section class="note"><h3>Qué necesitas</h3><ul><li>Windows 10 u 11 de 64 bits, o Linux de 64 bits</li><li>Un micrófono (el del portátil vale)</li><li>Hasta 1,6 GB libres para el modelo de transcripción</li><li>Una cuenta de Claude para su panel, una cuenta compatible de ChatGPT o un proveedor de resúmenes alternativo</li></ul></section>
-          <section class="note"><h3>"Windows protegió tu PC"</h3><p>La app no está firmada, así que Windows puede avisarte al abrir el instalador. Pulsa <b>Más información</b> y luego <b>Ejecutar de todas formas</b>. El código es público para que veas qué instalas.</p></section>
+          <section class="note"><h3>Qué necesitas</h3><ul><li>Windows 10 u 11 de 64 bits, o Linux de 64 bits con PipeWire o PulseAudio</li><li>Un micrófono (el del portátil vale)</li><li>Espacio libre según el modelo y los aceleradores opcionales (varios GB)</li><li>Para resumir, un proveedor de IA configurado; no hace falta para transcribir</li></ul></section>
+          <section class="note"><h3>"Windows protegió tu PC"</h3><p>El instalador aún no está firmado. Si Windows o el antivirus lo bloquean, no desactives la protección: verifica la procedencia y el hash, y consulta la <a href="https://github.com/ganxxhy/class-transcripter/blob/main/docs/SEGURIDAD_DISTRIBUCION.md">guía de seguridad</a>.</p></section>
           <section class="note"><h3>Antes de grabar</h3><p>Pide permiso al profesorado y comprueba las normas de tu universidad. Tú eres responsable del uso de las grabaciones. Tus datos se guardan en <code>Documentos\AgenteClases</code> (Windows) o en <code>~/.local/share/estudio</code> (Linux).</p></section>
         </div>
       </div>
@@ -621,6 +630,7 @@ footer a{color:#fff}
             <a href="https://github.com/ganxxhy/class-transcripter/issues"><span>Incidencias<small>Cuéntanos qué falla o qué echas de menos</small></span><i data-i="arrow"></i></a>
             <a href="https://github.com/ganxxhy/class-transcripter/releases"><span>Novedades<small>Lo que cambia en cada versión, sacado del repositorio</small></span><i data-i="arrow"></i></a>
             <a href="https://github.com/ganxxhy/class-transcripter"><span>Código<small>Todo el código de la app, el instalador y el panel</small></span><i data-i="arrow"></i></a>
+            <a href="https://github.com/ganxxhy/class-transcripter/blob/main/docs/ARQUITECTURA.md"><span>Documentación<small>Arquitectura, desarrollo y distribución</small></span><i data-i="arrow"></i></a>
           </div>
         </div>
         <pre aria-label="Clonar el repositorio"><span class="c"># Clona el repositorio</span>
@@ -633,14 +643,17 @@ footer a{color:#fff}
   </div>
 
   <section class="close wrap" aria-labelledby="close-h">
-    <h2 class="h2" id="close-h">Sal de clase con el resumen hecho</h2>
+    <h2 class="h2" id="close-h">Sal de clase con tus apuntes en orden</h2>
     <div class="cta"><a class="btn sun" href="#descargar"><i data-i="down"></i>Descargar</a><a class="btn sec" href="https://github.com/ganxxhy/class-transcripter"><i data-i="gh"></i>Ver en GitHub</a></div>
   </section>
 </main>
 
-<footer><div class="wrap"><span>Estudio · proyecto de código abierto para estudiantes universitarios</span><span><a href="https://github.com/ganxxhy/class-transcripter/issues">Ayuda</a> · <a href="https://github.com/ganxxhy/class-transcripter">GitHub</a></span></div></footer>
+<footer><div class="wrap"><span>Estudio · proyecto con código público para estudiantes universitarios</span><span><a href="https://github.com/ganxxhy/class-transcripter/issues">Ayuda</a> · <a href="https://github.com/ganxxhy/class-transcripter">GitHub</a></span></div></footer>
 
+<script src="celestial.js"></script>
 <script src="sky.js"></script>
+<script src="controls.js"></script>
+<script src="downloads.js"></script>
 <script>
 (function(){
 const P={
@@ -709,9 +722,10 @@ document.querySelectorAll('.task').forEach(t=>{const f=()=>{const on=!t.classLis
 const sel=document.getElementById('sky-city');
 sel.innerHTML=Sky.cities.map(x=>`<option value="${x}">${x==='auto'?'Ubicación automática':x}</option>`).join('');sel.value=Sky.city;
 sel.addEventListener('change',()=>Sky.setCity(sel.value));
+document.querySelectorAll('.dial select').forEach(JornadaControls.enhance);
 let manual=false;
 const clockEl=document.getElementById('sky-clock'),range=document.getElementById('sky-range');
-function clock(h){clockEl.textContent=String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(h%1*60)).padStart(2,'0')}
+function clock(h){JornadaControls.updateRange(range);clockEl.textContent=String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(h%1*60)).padStart(2,'0')}
 range.addEventListener('input',e=>{manual=true;Sky.preview(+e.target.value);clock(+e.target.value)});
 
 /* One-time reveals that belong to a section's own content */
@@ -747,34 +761,8 @@ function onScroll(){
  else if(inSky||!manual){inSky=false;manual=false;const h=p>1?23.9:6;Sky.preview(h);range.value=h;clock(h)}
 }
 addEventListener('scroll',()=>{if(!ticking){ticking=true;requestAnimationFrame(onScroll)}},{passive:true});
-/* Download only validated, published assets of the latest stable release.
-   If release metadata is unavailable or incomplete, keep the Releases page as fallback. */
-const downloadTargets={
- windows:{link:document.getElementById('download-windows'),meta:document.getElementById('download-windows-meta'),release:document.getElementById('download-windows-release'),filename:v=>`Estudio-${v}-instalador.exe`,platform:'Windows 10/11 · x64'},
- linux:{link:document.getElementById('download-linux'),meta:document.getElementById('download-linux-meta'),release:document.getElementById('download-linux-release'),filename:v=>`Estudio-${v}-x86_64.AppImage`,platform:'Linux · x86_64'}
-};
-function humanSize(bytes){return (bytes/(1024*1024)).toLocaleString('es-ES',{maximumFractionDigits:0})+' MiB'}
-function setReleaseDownloads(release){
- if(!release||release.draft||release.prerelease||!/^v\d+\.\d+\.\d+$/.test(release.tag_name)||!Array.isArray(release.assets))return;
- const version=release.tag_name.slice(1);
- const releaseUrl=`https://github.com/ganxxhy/class-transcripter/releases/tag/${release.tag_name}`;
- for(const target of Object.values(downloadTargets)){
-  target.release.href=releaseUrl;
-  const name=target.filename(version);
-  const asset=release.assets.find(a=>a.name===name&&a.state==='uploaded'&&Number.isFinite(a.size)&&a.size>0);
-  if(!asset||asset.browser_download_url!==`https://github.com/ganxxhy/class-transcripter/releases/download/${release.tag_name}/${name}`)continue;
-  target.link.href=asset.browser_download_url;
-  target.link.setAttribute('download',name);
-  target.meta.textContent=`v${version} · ${humanSize(asset.size)} · ${target.platform}`;
- }
-}
-setReleaseDownloads({"tag_name":"v1.4.0","draft":false,"prerelease":false,"assets":[{"name":"Estudio-1.4.0-instalador.exe","state":"uploaded","size":240505161,"browser_download_url":"https://github.com/ganxxhy/class-transcripter/releases/download/v1.4.0/Estudio-1.4.0-instalador.exe"},{"name":"Estudio-1.4.0-x86_64.AppImage","state":"uploaded","size":221506040,"browser_download_url":"https://github.com/ganxxhy/class-transcripter/releases/download/v1.4.0/Estudio-1.4.0-x86_64.AppImage"}]});
-fetch('https://api.github.com/repos/ganxxhy/class-transcripter/releases/latest',{headers:{Accept:'application/vnd.github+json'}})
- .then(r=>{if(!r.ok)throw Error('Release API unavailable');return r.json()}).then(setReleaseDownloads).catch(()=>{
-  return fetch('https://raw.githubusercontent.com/ganxxhy/class-transcripter/main/docs/downloads.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(setReleaseDownloads).catch(()=>{});
- });
-
-clock(6);range.value=6;Sky.preview(6);onScroll();
+EstudioDownloads.start(document, fetch);
+range.value=6;clock(6);Sky.preview(6);onScroll();
 })();
 </script>
 </body>

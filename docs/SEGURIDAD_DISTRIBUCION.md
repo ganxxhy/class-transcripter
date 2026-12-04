@@ -1,5 +1,7 @@
 # Verificación de instaladores y seguridad de distribución
 
+[← Estudio](../README.md) · [Guías](README.md) · [Distribución](REVISION_DISTRIBUCION.md)
+
 Los instaladores de prueba de GitHub Actions incluyen el ejecutable, su manifiesto `.build.json` y `build-dependencies.json`, el inventario de versiones de paquetes Python instalados al compilar. El inventario no es un SBOM completo: no enumera todas las bibliotecas nativas, ni acredita la procedencia de cada dependencia, ni es un análisis de vulnerabilidades.
 
 Los artefactos incluyen también `build-license-evidence.zip`, con los metadatos y avisos de licencia de los paquetes Python del entorno de compilación. No representa necesariamente los componentes redistribuidos. Consulta [la revisión de distribución](REVISION_DISTRIBUCION.md) para los requisitos y comprobaciones pendientes.

@@ -1,0 +1,78 @@
+/* Jornada desktop control palette. The sky chapter owns its simulated theme. */
+.dial {
+ --control-ink:#0D2340; --control-muted:#354760; --control-surface:#FFFFFF;
+ --control-fill:#E4EDF9; --control-hover:#DCE7F4; --control-pressed:#D3E2F2;
+ --control-menu:#D3E0F0; --control-selected:#C2D3E9; --control-menu-hover:#B7CCE6;
+ --control-line:#E1EAF4; --control-accent:#2563EB; --control-focus:#1748BA;
+ color:var(--control-ink);
+ background:color-mix(in srgb,var(--control-surface) 90%,transparent);
+}
+#cielo[data-sky="night"] .dial {
+ --control-ink:#F2F5FA; --control-muted:#D6E0EE; --control-surface:#18253A;
+ --control-fill:#3B4D65; --control-hover:#3E5069; --control-pressed:#40536D;
+ --control-menu:#26384F; --control-selected:#394B63; --control-menu-hover:#40536D;
+ --control-line:#33455E; --control-accent:#88A8FF; --control-focus:#CBD9FF;
+}
+#cielo[data-solar-accent="golden"] .dial {--control-accent:#F69A66;--control-focus:#88421E}
+#cielo[data-sky="night"][data-solar-accent="golden"] .dial {--control-focus:#FFD1B7}
+.dial .ticks,.dial .foot,.dial [data-weather-note]{color:var(--control-muted)}
+.dial .foot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin-top:10px;font-size:13.5px}
+.dial [data-sky-how]{grid-column:1/-1}
+.dial select,.j-combo{min-width:0;width:100%;font:inherit}
+.dial select,.j-combo-trigger{min-height:40px;padding:0 12px;border:0;border-radius:11px;background:var(--control-fill);color:var(--control-ink)}
+.dial select[hidden],.j-combo-list[hidden]{display:none}
+.j-combo{position:relative}
+.j-combo[data-open="true"]{z-index:5}
+.j-combo-trigger{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;outline:none;-webkit-tap-highlight-color:transparent}
+.j-combo-trigger span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.j-combo-trigger svg{flex:none;width:12px;height:8px;color:var(--control-muted);fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+@media (hover:hover){.j-combo-trigger:hover,.dial select:hover{background:var(--control-hover)}}
+.j-combo-trigger:active,.j-combo[data-open="true"] .j-combo-trigger{background:var(--control-pressed)}
+.j-combo-trigger:focus-visible,.dial select:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--control-focus)}
+.j-combo-trigger:disabled{opacity:.55;cursor:default}
+.j-combo-list{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:6;border:0;border-radius:13px;padding:4px;max-height:280px;overflow:auto;overscroll-behavior:contain;background:var(--control-menu);scrollbar-width:thin;scrollbar-color:var(--control-muted) transparent;box-shadow:0 10px 24px -16px #0d234080;touch-action:pan-y}
+.j-combo[data-placement="above"] .j-combo-list{top:auto;bottom:calc(100% + 4px)}
+.j-combo-option{display:flex;align-items:center;min-height:36px;padding:0 12px;cursor:pointer;color:var(--control-ink);overflow-wrap:anywhere;user-select:none;-webkit-tap-highlight-color:transparent}
+.j-combo-option:first-child{border-radius:9px 9px 0 0}
+.j-combo-option:last-child{border-radius:0 0 9px 9px}
+.j-combo-option:only-child{border-radius:9px}
+.j-combo-option[aria-selected="true"]{background:var(--control-selected)}
+.j-combo-option[data-highlighted="true"]{background:var(--control-menu-hover)}
+.j-combo-option[aria-disabled="true"]{opacity:.55;cursor:default;background:transparent}
+/* The native range retains its keyboard, pointer and touch semantics. */
+.dial input[type="range"]{appearance:none;-webkit-appearance:none;display:block;width:100%;height:34px;margin:0;padding:0;border:0;border-radius:10px;outline:none;background:transparent;cursor:pointer;--range-progress:0%;-webkit-tap-highlight-color:transparent}
+.dial input[type="range"]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--control-accent) 0 var(--range-progress),var(--control-line) var(--range-progress) 100%)}
+.dial input[type="range"]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--control-surface);background:var(--control-accent);margin-top:-7px}
+.dial input[type="range"]::-moz-range-track{height:6px;border-radius:3px;background:var(--control-line)}
+.dial input[type="range"]::-moz-range-progress{height:6px;border-radius:3px;background:var(--control-accent)}
+.dial input[type="range"]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;border:2px solid var(--control-surface);background:var(--control-accent)}
+.dial input[type="range"]:focus-visible::-webkit-slider-thumb,.dial input[type="range"]:active::-webkit-slider-thumb{border-color:var(--control-ink)}
+.dial input[type="range"]:focus-visible::-moz-range-thumb,.dial input[type="range"]:active::-moz-range-thumb{border-color:var(--control-ink)}
+.dial input[type="range"]:disabled{opacity:.55;cursor:default}
+/* Keep the landing CTAs and navigation; match the desktop checkbox sample. */
+.task{border-radius:9px;padding:6px 4px;outline:none;-webkit-tap-highlight-color:transparent}
+.task i{display:grid;place-items:center;flex:none;width:21px;height:21px;border-radius:7px;box-shadow:none;background:#fff;border:1px solid #BFCDDE}
+.task.done i{background:#2563EB;border-color:#2563EB}
+.task.done i::after{content:'✓';font-size:16px;font-weight:700;color:#fff;line-height:1}
+@media (hover:hover){.task:hover{background:#E9F1FC}}
+.task:focus-visible{outline:none}
+.task:focus-visible i{outline:2px solid #1748BA;outline-offset:1px}
+@media (max-width:380px){.dial .foot{grid-template-columns:minmax(0,1fr)}}
+@media (max-height:650px) and (prefers-reduced-motion:no-preference){.skypin{height:auto;min-height:100vh;padding-block:64px 32px}.skyrun{height:220vh}}
+
+/* Weather response is separate from the simulated clock and city. */
+.weather-status-panel{display:flex;align-items:center;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--control-line)}
+.weather-status-content{flex:1;min-width:0;font-size:12px;color:var(--control-muted);line-height:1.55}
+.weather-status-title{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;color:var(--control-ink)}
+.weather-status-title::before{content:'';flex:none;width:7px;height:7px;border-radius:50%;background:var(--control-accent)}
+.weather-status-title[data-state="current"]::before{background:#299A68}
+.weather-status-title[data-state="stale"]::before{background:#C78A34}
+.weather-status-title[data-state="unavailable"]::before,.weather-status-title[data-state="loading"]::before{background:var(--control-muted)}
+.weather-status-detail,.weather-status-stamp{overflow-wrap:anywhere}
+.weather-refresh{flex:none;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:11px;background:var(--control-fill);color:var(--control-ink);cursor:pointer}
+.weather-refresh[hidden]{display:none}
+.weather-refresh svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media (hover:hover){.weather-refresh:hover:not(:disabled){background:var(--control-hover)}}
+.weather-refresh:active:not(:disabled){background:var(--control-pressed)}
+.weather-refresh:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--control-focus)}
+.weather-refresh:disabled{opacity:.5;cursor:default}

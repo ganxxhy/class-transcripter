@@ -7,11 +7,11 @@ import random
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'agente'))
-from desktop_qt import data
-from infrastructure.sqlite_store import SQLiteClassRepository
-from infrastructure.storage_activation import DATABASE, MARKER
-from nucleo.config import vacia
+sys.path.insert(0, str(ROOT / 'src'))
+from estudio.domain import academics
+from estudio.infrastructure.storage.sqlite_store import SQLiteClassRepository
+from estudio.infrastructure.storage.storage_activation import DATABASE, MARKER
+from estudio.config.settings import vacia
 
 SUBJECTS = [
     ('prog', 'Programación concurrente', '#2563EB', ('Monitores y exclusión mutua', 'Semáforos y sincronización', 'Productor y consumidor')),
@@ -37,11 +37,11 @@ def build_demo(today, seed=42, weeks=7):
     # Busy schedule, including the current weekday (also useful on weekends).
     times = [('08:00','09:00'), ('09:00','10:00'), ('10:15','11:15'), ('11:15','12:15'),
              ('12:30','13:30'), ('15:00','16:00'), ('16:15','17:15'), ('17:30','19:00')]
-    for d, day in enumerate(data.DAYS):
+    for d, day in enumerate(academics.DAYS):
         if d >= 5 and d != today.weekday():
             continue
         for i, (start, end) in enumerate(times):
-            data.save_slot(cfg, -1, day, start, end, SUBJECTS[(i + d*2) % len(SUBJECTS)][0], f'Aula {101+i}')
+            academics.save_slot(cfg, -1, day, start, end, SUBJECTS[(i + d*2) % len(SUBJECTS)][0], f'Aula {101+i}')
     records, completed = [], []
     for days_ago in range(weeks*7, 0, -1):
         day = today - timedelta(days=days_ago)
@@ -118,7 +118,7 @@ def main():
     except (OSError, ValueError) as error:
         parser.exit(1, f'{error}\n')
     print(f'Perfil ficticio: {root}\n{count} clases; {completed} pendientes marcados como completados.')
-    print(f'python agente/app.py --data-dir "{root}"')
+    print(f'python -m estudio --data-dir "{root}"')
 
 
 if __name__ == '__main__':

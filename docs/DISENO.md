@@ -1,26 +1,25 @@
-> Guía del diseño "Jornada" que usan la web (`docs/`), el panel (`hub/mis-clases.html`), el asistente y la ventana de la app. El nombre de la app es **Estudio** y los enlaces reales están en la web.
+# Estudio · Guía de diseño «Jornada»
 
-# Estudio · Guía de diseño ("Jornada")
+[← Estudio](../README.md) · [Guías](README.md) · [Arquitectura](ARQUITECTURA.md)
 
-Esta guía describe el sistema visual de la web de presentación (`index.html`) y de la app (`app.html`). Úsala para construir bloques nuevos que parezcan parte del mismo producto.
+Jornada es la identidad visual de Estudio. La web pública conserva su diseño original: capítulos, demos ilustrativas, arco de horario, animaciones de desplazamiento y tarjetas. El escritorio utiliza Qt Quick/QML y no depende de la web.
 
-## 1. Archivos
+## 1. Archivos y superficies
 
-| Archivo | Qué es |
-|---|---|
-| `index.html` | Web de presentación del repositorio (landing). |
-| `app.html` | Prototipo navegable de la app ("hub"): Hoy, Asignaturas, Tareas, Calendario, Estadísticas. |
-| `sky.js` | Motor del cielo, compartido por las dos páginas. Debe ir junto a ellas. |
-| `DESIGN.md` | Esta guía. |
+| Archivo o directorio | Responsabilidad |
+| --- | --- |
+| `docs/index.html` | Landing pública estática, publicada desde GitHub Pages. |
+| `docs/celestial.js` y `docs/sky.js` | Efemérides decorativas y renderizado de cielo web y meteorología. |
+| `docs/controls.css` y `docs/controls.js` | Controles interactivos de las demostraciones, con la paleta y geometría de Qt. |
+| `docs/assets/` | Marca gráfica de la web y de la documentación. |
+| `src/estudio/presentation/desktop/` | Aplicación Qt Quick: ventanas, páginas, controles, `SkyScene.qml` y `sky.py`. |
+| `hub/mis-clases.html` | Panel externo de Claude, con ciclo de publicación propio. |
 
-Las páginas son HTML, CSS y JS sin dependencias ni compilación. Solo cargan tipografías de Google Fonts.
+La landing contiene datos de ejemplo, no capturas interactivas de la cuenta del visitante. Los enlaces de descarga apuntan a Releases; la versión visible se consulta dinámicamente. No necesita compilación ni dependencias JavaScript externas. Carga fuentes de Google Fonts y consulta Open-Meteo para la meteorología aproximada.
 
-### Antes de desplegar
-- **Enlaces de GitHub:** todos apuntan a `https://github.com`. Cámbialos por la URL del repositorio, y el botón de descarga de Windows por la página de la última versión (`/releases/latest`).
-- **Ejemplo de `git clone`:** sustituye `TU-USUARIO`.
-- **Pendiente de decidir:** el pie dice "Licencia por definir"; actualízalo cuando exista una licencia. El nombre "estudio" es provisional.
-- **Contenido:** todos los datos de la app (asignaturas, tareas, resúmenes) son de ejemplo.
-- **GitHub Pages:** sube los tres archivos a la raíz de la rama publicada (o a `/docs`). No hace falta configurar nada más.
+Para revisar la web localmente, desde la raíz: `python -m http.server 8080 --bind 127.0.0.1 --directory docs`. Abre `http://127.0.0.1:8080/`.
+
+Los selectores de ubicación y meteorología se muestran en una misma fila cuando hay espacio y conservan el valor nativo del formulario. El menú personalizado utiliza las superficies y estados del `JCombo` de escritorio: sin borde persistente, realce al pasar el puntero o abrir, selección y foco visible con teclado. Se puede navegar con flechas, buscar por texto, confirmar con Intro y cancelar con Escape; pulsar fuera o cambiar de foco cierra el menú. El deslizador de hora y las casillas de ejemplo reproducen la geometría de los controles Qt, con sus interacciones web nativas. La tarjeta del cielo y su acento siguen la hora simulada sin modificar la navegación ni los botones de descarga.
 
 ## 2. Idea del diseño
 
@@ -74,32 +73,30 @@ Los fondos de las píldoras y bloques se derivan del color: `color-mix(in srgb, 
 - **Brillos de colores** fuera del propio sol.
 - **Gris puro sin tinte azul.**
 
-## 4. El cielo (`sky.js`)
+## 4. El cielo
 
-`sky.js` calcula la altura del sol para la hora local y una ubicación aproximada. Luego escribe estas variables en `<html>`:
+La web utiliza el mismo cálculo decorativo de efemérides de baja precisión que `sky.py`: posición horizontal, proyección del arco visible, fase e iluminación lunar. Los discos tienen halos, iluminación ambiental, textura lunar y colores dependientes de altura solar. El campo estelar es determinista: 24–120 estrellas según superficie, tamaños y brillos variados; no se reordena ni parpadea aleatoriamente al refrescar. La escena se redibuja al cambiar hora, tamaño o meteorología. Se conserva la transición de gradientes y la adaptación del contraste.
 
 | Variable | Qué es |
 |---|---|
-| `--bg-a`, `--bg-b`, `--bg-c` | Las tres paradas del degradado del cielo (arriba, centro, abajo). |
-| `--on-sky`, `--on-sky-mute` | Color del texto que va directamente sobre el cielo. Oscuro de día, claro de noche. |
-| `--stars` | Opacidad de las estrellas: de 0 a 1. |
+| `--bg-a`, `--bg-b`, `--bg-c` | Paradas del gradiente atmosférico. |
+| `--on-sky`, `--on-sky-mute` | Color del texto según contraste con el cielo. |
+| `--stars` | Opacidad base nocturna, antes de la atenuación por nubes. |
 
-**Ubicación.** Una página web publicada no puede leer la ubicación sin permiso. Por eso se deduce de la zona horaria del dispositivo (`Europe/Madrid` → Madrid), y si no es conocida, del desfase UTC. El usuario puede elegir otra ciudad. La versión final de la app puede pedir la ubicación real.
+**Ubicación:** zona horaria aproximada o ciudad elegida. No se solicita GPS ni ubicación por IP en la web. El deslizador utiliza la hora civil del dispositivo y las coordenadas elegidas. Sol y Luna se ocultan bajo el horizonte con una breve transición alrededor de este; no es una herramienta astronómica de precisión.
 
-**API:**
+**Meteorología:** la web conserva la consulta de condiciones actuales de Open-Meteo (coordenadas aproximadas, no una previsión de la hora simulada). Los modos manuales de la demo (incluida tormenta con lluvia intensa, nubes oscuras, viento y relámpagos localizados de forma y posición variables, con intervalos aleatorios de 5–15 s (el primero tras 2–5 s), y lluvia más densa y rápida) solo modifican el capítulo del cielo. El desplazamiento y el deslizador adelantan o retroceden las nubes de la demo junto con la hora simulada (36 segundos de animación por hora ilustrativa), sin afectar al cielo en directo. Las consultas se actualizan cada 15 minutos; si fallan, se reintentan tras un minuto y se identifica el último dato disponible durante un máximo de una hora. La tarjeta muestra por separado el estado de consulta, las condiciones, nubosidad, viento y hora de recepción de los datos, con actualización manual. Si no hay datos, se indica y se utiliza una escena sin precipitación ni nubes. En el escritorio, la meteorología es una simulación local determinista; la opción de meteorología real está en desarrollo. La apariencia de nubes nocturnas y atenuación de estrellas se adapta a la cobertura; se conserva `prefers-reduced-motion`. Los relámpagos se desactivan fuera de la tormenta y con movimiento reducido; el brillo ambiental es localizado, no un destello de toda la pantalla.
+
+**Mejoras previstas para el escritorio (después de la refactorización):** trasladar la variación de forma, posición e intervalo entre relámpagos, su brillo localizado y una precipitación más intensa y rápida en tormenta que en lluvia normal. Mantener el control de permisos y movimiento reducido. La meteorología real del escritorio sigue siendo un trabajo independiente pendiente; estas mejoras todavía no están implementadas en Qt.
+
 ```js
-Sky.apply()          // recalcula con la hora actual
-Sky.preview(19.5)    // muestra el cielo de las 19:30 (sin cambiar la hora real)
-Sky.live()           // vuelve a la hora real
-Sky.setCity('Bilbao')// fija una ciudad ('auto' = por zona horaria)
-Sky.cities           // lista de ciudades disponibles
+Sky.apply()           // recalcula cielo actual y demostración
+Sky.preview(19.5)     // previsualiza las 19:30 sin modificar el cielo en directo
+Sky.setCity('Bilbao') // fija una ciudad ('auto' = zona horaria)
+Sky.cities           // ciudades disponibles
 ```
-Los elementos con `data-sky-label`, `data-sky-how` y `data-sky-range` se rellenan solos.
 
-**Reglas:**
-- **Texto sobre el cielo:** usa siempre `var(--on-sky)` y `var(--on-sky-mute)`, nunca colores fijos.
-- **Contenido largo:** va en bandas de papel (`.band`) o en tarjetas blancas, que se leen igual de día y de noche.
-- **Dónde se ve el cielo:** solo en la cabecera (hero), en el capítulo del cielo y en el cierre. Las bandas de contenido lo tapan.
+Los elementos decorativos no reciben eventos ni se anuncian al lector de pantalla. El texto sigue usando los tokens de contraste, y las bandas de contenido permanecen sobre tarjetas. Las capas de nubes y precipitación de la web conservan su implementación SVG; los cuerpos celestes y las estrellas usan Canvas 2D. La proyección es una adaptación web del escritorio, no una réplica píxel a píxel.
 
 ## 5. Tipografía
 

@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "estudio-class-transcripter"
+dynamic = ["version"]
+description = "Native desktop application for recording, transcribing and summarizing classes"
+readme = "README.md"
+requires-python = ">=3.10,<3.14"
+dependencies = [
+    "faster-whisper>=1.2",
+    "huggingface_hub>=1.0,<2",
+    "ctranslate2>=4.5,<5",
+    "sounddevice>=0.4.6",
+    "numpy<2.6",
+    "anthropic>=2.13",
+    "pillow",
+    "PyJWT[crypto]>=2.10,<3",
+    "PySide6-Essentials>=6.8,<7",
+]
+
+[project.scripts]
+estudio = "estudio.app:cli"
+
+[tool.setuptools.dynamic]
+version = {attr = "estudio.version.VERSION"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.setuptools.package-data]
+estudio = ["config.ejemplo.json", "fonts/*.ttf", "fonts/*.txt", "presentation/desktop/*.qml", "presentation/desktop/controls/*.qml", "presentation/desktop/widgets/*.qml", "presentation/desktop/pages/*.qml", "presentation/desktop/setup_pages/*.qml", "presentation/desktop/setup_widgets/*.qml", "presentation/desktop/icons/*.svg", "presentation/desktop/assets/*.png"]

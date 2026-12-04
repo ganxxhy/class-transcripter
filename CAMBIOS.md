@@ -7,7 +7,13 @@ Si cambia el panel `hub/mis-clases.html`, sube su `VERSION_PANEL` y cuenta lo nu
 ## Sin publicar
 
 ### Web y distribución
-- Los botones de descarga de la web oficial enlazan directamente con el instalador Windows o el AppImage publicados en la última release estable; muestran versión, tamaño y arquitectura. Si GitHub no devuelve información válida, mantienen el enlace alternativo a Releases.
+- Los botones de descarga de la web oficial enlazan directamente con el instalador Windows o el AppImage publicados en la última release estable; muestran versión, tamaño y arquitectura. Si GitHub no devuelve información válida, se conserva la última referencia estable verificada o el enlace alternativo a Releases.
+- Controles Jornada, tormentas diferenciadas y estado de meteorología actual en la demostración web.
+
+### Arquitectura y documentación
+- Versionado de desarrollo ligado al objetivo 1.5.0, coherente entre Python, CI y los instaladores; compilaciones no estables excluidas del actualizador estable.
+- Paquete Python canónico, casos de uso desacoplados, infraestructura modular, vistas y controles Qt Quick reutilizables, integración MCP y distribución organizadas por responsabilidad.
+- Documentación pública revisada y cielo de la web actualizado con efemérides aproximadas, fases lunares, halos y estrellas deterministas, manteniendo el diseño de la landing.
 
 ### Interfaz de escritorio
 - Desvanecimiento progresivo de los bordes del contenido desplazable mediante una máscara de transparencia reutilizable, tanto en la aplicación como en el configurador inicial.
