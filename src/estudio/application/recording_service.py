@@ -88,6 +88,7 @@ class RecordingService:
             live_id, live_subject, segments = motor.live_transcript()
             return {"active": bool(motor.activo), "recording": bool(motor.activo and getattr(motor, "clase_id", None)),
                     "draining": bool(motor.transcribiendo()), "status": motor.estado_texto,
+                    "audioSource": getattr(motor, "microfono_actual", "") if motor.activo else "",
                     "level": max(0, min(1, float(motor.nivel))), "liveClassId": live_id, "liveSubject": live_subject,
                     "liveSegments": transcription_segments({"segmentos": segments}),
                     "subject": motor.subject_name(motor.cfg, motor.clase_asig) if motor.clase_asig else None,
