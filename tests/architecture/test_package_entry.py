@@ -38,6 +38,27 @@ class PackageEntryTests(unittest.TestCase):
             result = self.run_python(["-c", code], home, AGENTE_CLASES_DATOS=str(profile))
             self.assertEqual(list(map(Path, json.loads(result.stdout))), [profile, profile / "config.json", profile / "datos"])
 
+    def test_cli_development_profile_is_persistent_by_default(self):
+        with tempfile.TemporaryDirectory() as home:
+            code = """import json, os
+from estudio.app import prepare_environment
+prepare_environment(['--weather', 'storm'])
+from estudio.config import settings as config
+print(json.dumps([config.RAIZ, config.RUTA_PUNTERO, os.environ['ESTUDIO_WEATHER_OVERRIDE']]))
+"""
+            for _ in range(2):
+                result = self.run_python(['-c', code], home, TEMP=home, TMP=home, TMPDIR=home)
+                root, pointer, forced = json.loads(result.stdout)
+                self.assertEqual(Path(root), paths.development_profile(ROOT))
+                self.assertEqual(Path(pointer), Path(home) / '.agente-clases.json')
+                self.assertEqual(forced, 'storm')
+            explicit = Path(home) / 'explicit'
+            result = self.run_python(['-c', code], home, AGENTE_CLASES_DATOS=str(explicit))
+            root, pointer, _ = json.loads(result.stdout)
+            self.assertEqual(Path(root), explicit)
+            self.assertEqual(Path(pointer), explicit / '.agente-clases.json')
+            self.assertFalse((Path(home) / '.agente-clases.json').exists())
+
     def test_development_profile_preserves_legacy_data_and_cache_owner(self):
         from estudio.infrastructure.transcription.models import model_cache
         with tempfile.TemporaryDirectory() as home:

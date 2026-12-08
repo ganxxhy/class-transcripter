@@ -82,7 +82,7 @@ COLORES = ["#2563EB", "#B45309", "#0E9F8E", "#D9468A", "#F08C00", "#BE185D", "#0
 
 # Archivo en la carpeta del usuario que dice dónde están los datos, para que el panel
 # "Mis clases" (instalado como app) encuentre la carpeta aunque Documentos esté en OneDrive.
-RUTA_PUNTERO = os.path.join(os.path.expanduser("~"), ".agente-clases.json")
+RUTA_PUNTERO = os.path.join(RAIZ if os.environ.get("AGENTE_CLASES_DATOS") else os.path.expanduser("~"), ".agente-clases.json")
 
 
 def escribir_puntero():

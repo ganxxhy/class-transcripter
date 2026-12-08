@@ -37,6 +37,15 @@ class NativeEntryTests(unittest.TestCase):
             # Windows may expand an 8.3 temporary-directory alias to its long name.
             self.assertTrue(configured.samefile(target))
 
+    def test_weather_flag_is_validated_without_persisting_preferences(self):
+        with patch.dict(os.environ):
+            os.environ.pop('ESTUDIO_WEATHER_OVERRIDE', None)
+            app.configure_weather(['--weather', 'storm'])
+            self.assertEqual(os.environ['ESTUDIO_WEATHER_OVERRIDE'], 'storm')
+            for args in (['--weather'], ['--weather', 'invalid'], ['--weather', '--setup']):
+                with self.assertRaises(ValueError):
+                    app.configure_weather(args)
+
     def test_official_entry_uses_existing_autostart(self):
         with tempfile.TemporaryDirectory() as tmp:
             registration = desktop_integration.LoginRegistration(ROOT / 'src/estudio/__main__.py', platform='linux', config_home=tmp)

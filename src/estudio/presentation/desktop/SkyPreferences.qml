@@ -194,7 +194,7 @@ ColumnLayout {
                 }
                 Hint { text: "El tiempo es decorativo y se simula sin Internet. No representa las condiciones reales de tu ubicación." }
                 Toggle { objectName: "skyMotionToggle"; text: "Animaciones atmosféricas"; checked: options.prefs.skyMotion !== false; onToggled: options.preferenceChanged("skyMotion",checked) }
-                Toggle { objectName: "skyLightningToggle"; text: "Efectos luminosos de tormenta (opcionales)"; checked: !!options.prefs.lightning; enabled: options.prefs.skyMotion !== false; onToggled: options.preferenceChanged("lightning",checked) }
+                Toggle { objectName: "skyLightningToggle"; text: "Efectos luminosos de tormenta (opcionales)"; checked: options.prefs.lightning !== false; enabled: options.prefs.skyMotion !== false; onToggled: options.preferenceChanged("lightning",checked) }
                 Hint { text: "Sin destellos de pantalla completa. Desactiva las animaciones para reducir movimiento y consumo de recursos." }
                 Button {
                     id: resetButton; text: "Restablecer ajustes del cielo y las tarjetas"
@@ -211,11 +211,12 @@ ColumnLayout {
     Item {
         id: preview
         objectName: "weatherAppearancePreview"
-        Layout.fillWidth: true; implicitHeight: 152; clip: true
+        Layout.fillWidth: true; implicitHeight: 192; clip: true
         SkyScene {
             id: demoSky; objectName: "weatherDemoSky"; anchors.fill: parent
             skyState: options.skyState; weatherOverride: options.previewWeather
-            motion: options.prefs.skyMotion !== false; lightning: !!options.prefs.lightning
+            compact: true
+            motion: options.prefs.skyMotion !== false; lightning: options.prefs.lightning !== false
             running: options.active && preview.visible
         }
         RowLayout {
@@ -225,7 +226,7 @@ ColumnLayout {
                 model: ["Tu jornada", "Mis clases"]
                 Rectangle {
                     required property string modelData
-                    Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignVCenter; implicitHeight: 84; radius: 12
+                    Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignBottom; implicitHeight: 84; radius: 12
                     objectName: "appearancePreviewCard-" + modelData
                     color: options.rgba(options.colors.surface,options.previewOpacity)
                     ColumnLayout {

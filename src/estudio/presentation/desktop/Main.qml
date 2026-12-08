@@ -530,7 +530,7 @@ ApplicationWindow {
             SkyScene {
                 objectName: "mainSkyScene"
                 anchors.fill: parent; skyState: dash.sky
-                motion: dash.appearance.skyMotion !== false; lightning: !!dash.appearance.lightning
+                motion: dash.appearance.skyMotion !== false; lightning: dash.appearance.lightning !== false
                 running: win.visible && win.visibility !== Window.Minimized
             }
             ColumnLayout {
