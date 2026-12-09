@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from functools import lru_cache
 import hashlib
+import os
 import random
 
 
@@ -31,7 +32,7 @@ CONDITIONS = {
     "partly_cloudy": Atmosphere("partly_cloudy", .4),
     "overcast": Atmosphere("overcast", .88),
     "rain": Atmosphere("rain", .85, "rain", .65, .75),
-    "storm": Atmosphere("storm", .98, "rain", .95, .6, .9, True),
+    "storm": Atmosphere("storm", .98, "rain", 1, .38, 1, True),
     "snow": Atmosphere("snow", .78, "snow", .6, .68, .25),
     "fog": Atmosphere("fog", .35, visibility=.24, wind=.15),
 }
@@ -112,6 +113,9 @@ def simulated(when: date, mode="procedural"):
     """
     day = when.date() if isinstance(when, datetime) else when
     slot = when.hour // 3 if isinstance(when, datetime) else 0
+    forced = os.environ.get("ESTUDIO_WEATHER_OVERRIDE")
+    if forced in CONDITIONS:
+        return preview_samples()[forced]
     return _simulated_slot(day, slot, mode)
 
 
@@ -122,4 +126,5 @@ simulated.cache_clear = _simulated_slot.cache_clear
 @lru_cache(maxsize=1)
 def preview_samples():
     """Stable visual examples, independent of the day's simulation."""
-    return {key: scene(value, _seed(f"preview:{key}")) for key, value in CONDITIONS.items()}
+    return {key: {**scene(value, _seed(f"preview:{key}")), "demoWind": True}
+            for key, value in CONDITIONS.items()}

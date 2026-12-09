@@ -17,7 +17,7 @@ from estudio import paths
 class PackageEntryTests(unittest.TestCase):
     def run_python(self, args, home, **environment):
         env = {k: v for k, v in os.environ.items() if k not in
-               {"AGENTE_CLASES_DATOS", "APPIMAGE", "XDG_CONFIG_HOME", "XDG_DATA_HOME"}}
+               {"AGENTE_CLASES_DATOS", "ESTUDIO_TEMP_SESSION", "APPIMAGE", "XDG_CONFIG_HOME", "XDG_DATA_HOME"}}
         env.update(HOME=str(home), USERPROFILE=str(home), PYTHONPATH=str(SOURCE))
         env.update(environment)
         return subprocess.run([sys.executable, *args], cwd=home, env=env,
@@ -37,6 +37,71 @@ class PackageEntryTests(unittest.TestCase):
             profile = Path(home) / "isolated profile"
             result = self.run_python(["-c", code], home, AGENTE_CLASES_DATOS=str(profile))
             self.assertEqual(list(map(Path, json.loads(result.stdout))), [profile, profile / "config.json", profile / "datos"])
+
+    def test_cli_development_profile_is_persistent_by_default(self):
+        with tempfile.TemporaryDirectory() as home:
+            code = """import json, os
+from estudio.app import prepare_environment
+prepare_environment(['--weather', 'storm'])
+from estudio.config import settings as config
+print(json.dumps([config.RAIZ, config.RUTA_PUNTERO, os.environ['ESTUDIO_WEATHER_OVERRIDE']]))
+"""
+            for _ in range(2):
+                result = self.run_python(['-c', code], home, TEMP=home, TMP=home, TMPDIR=home)
+                root, pointer, forced = json.loads(result.stdout)
+                self.assertEqual(Path(root), paths.development_profile(ROOT))
+                self.assertEqual(Path(pointer), Path(home) / '.agente-clases.json')
+                self.assertEqual(forced, 'storm')
+            explicit = Path(home) / 'explicit'
+            result = self.run_python(['-c', code], home, AGENTE_CLASES_DATOS=str(explicit))
+            root, pointer, _ = json.loads(result.stdout)
+            self.assertEqual(Path(root), explicit)
+            self.assertEqual(Path(pointer), Path(home) / '.agente-clases.json')
+            self.assertFalse((Path(home) / '.agente-clases.json').exists())
+
+    def test_persistent_override_preserves_historical_pointer(self):
+        with tempfile.TemporaryDirectory() as home:
+            pointer = Path(home) / '.agente-clases.json'
+            original = '{"carpeta": "legacy", "extra": "preserve"}'
+            pointer.write_text(original, encoding='utf-8')
+            code = """import os, sys
+from pathlib import Path
+from unittest.mock import patch
+with patch('tempfile.gettempdir', side_effect=FileNotFoundError('no TEMP')):
+    from estudio.config import settings
+    pointer = Path(settings.RUTA_PUNTERO)
+    assert pointer == Path.home() / '.agente-clases.json'
+    assert pointer.read_text(encoding='utf-8') == '{"carpeta": "legacy", "extra": "preserve"}'
+    assert 'estudio.infrastructure.system.temporary_profiles' not in sys.modules
+"""
+            self.run_python(['-c', code], home, AGENTE_CLASES_DATOS=str(Path(home) / 'persistent'))
+            self.assertEqual(pointer.read_text(encoding='utf-8'), original)
+
+    def test_normal_source_and_installed_launch_do_not_resolve_temp(self):
+        code = """import sys
+from unittest.mock import patch
+from estudio import app
+from estudio.runtime_contract import SETUP_RESTART_EXIT_CODE
+if sys.argv[1] == 'installed':
+    sys.frozen = True
+    sys._MEIPASS = str(__import__('pathlib').Path.home())
+with patch('tempfile.gettempdir', side_effect=FileNotFoundError('no TEMP')) as temp, \
+        patch('estudio.presentation.desktop.launch.run', return_value=0) as run:
+    assert app.main([]) == 0
+    run.assert_called_once_with([])
+    temp.assert_not_called()
+with patch('tempfile.gettempdir', side_effect=FileNotFoundError('no TEMP')) as temp, \
+        patch('estudio.presentation.desktop.launch.run', return_value=SETUP_RESTART_EXIT_CODE), \
+        patch('estudio.presentation.desktop.update_dialog.launch_app') as restart:
+    assert app.main([]) == 0
+    restart.assert_called_once_with('--setup')
+    temp.assert_not_called()
+assert 'estudio.infrastructure.system.temporary_profiles' not in sys.modules
+"""
+        with tempfile.TemporaryDirectory() as home:
+            for mode in ('source', 'installed'):
+                with self.subTest(mode=mode):
+                    self.run_python(['-c', code, mode], home)
 
     def test_development_profile_preserves_legacy_data_and_cache_owner(self):
         from estudio.infrastructure.transcription.models import model_cache

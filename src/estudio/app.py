@@ -3,7 +3,8 @@ import os
 import sys
 from datetime import datetime
 from pathlib import Path
-from estudio.paths import desktop_script
+from estudio.paths import desktop_script, source_checkout, source_command
+from estudio.runtime_contract import SETUP_RESTART_EXIT_CODE
 
 if sys.stdout is None:
     sys.stdout = open(os.devnull, "w", encoding="utf-8")
@@ -21,7 +22,19 @@ def configure_data_dir(args):
         os.environ["AGENTE_CLASES_DATOS"] = str(directory)
 
 
+def configure_weather(args):
+    """Apply a process-local override before any desktop state is built."""
+    if "--weather" not in args:
+        return
+    from estudio.presentation.desktop.weather import CONDITIONS
+    index = args.index("--weather")
+    if index + 1 >= len(args) or args[index + 1] not in CONDITIONS:
+        raise ValueError("--weather requires one of: " + ", ".join(CONDITIONS))
+    os.environ["ESTUDIO_WEATHER_OVERRIDE"] = args[index + 1]
+
+
 def prepare_environment(args):
+    configure_weather(args)
     configure_data_dir(args)
     from estudio.config.settings import RUTA_DATOS
     os.environ["HF_XET_CACHE"] = str(Path(RUTA_DATOS) / "hf-xet")
@@ -43,8 +56,106 @@ def run_offline_model_operation(operation):
         return operation()
 
 
+def _temporary_command(args):
+    """Parse only the optional development CLI; do not initialize settings or Qt."""
+    import argparse
+    import subprocess
+    parser = argparse.ArgumentParser(prog="python -m estudio", add_help=False, allow_abbrev=False)
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--temp-dir", action="store_true")
+    action.add_argument("--reuse-temp-dir", metavar="ID")
+    action.add_argument("--list-temp-dirs", action="store_true")
+    action.add_argument("--delete-temp-dir", metavar="ID")
+    action.add_argument("--delete-all-temp-dirs", action="store_true")
+    parser.add_argument("--keep-temp-dir", action="store_true")
+    options, remaining = parser.parse_known_args(args)
+    if source_checkout() is None:
+        parser.error("Los perfiles temporales solo están disponibles desde el código fuente.")
+    launch = options.temp_dir or options.reuse_temp_dir is not None
+    if not launch and (remaining or options.keep_temp_dir):
+        parser.error("Los comandos de administración no admiten opciones de arranque.")
+    if launch and any(arg == "--data-dir" or arg.startswith("--data-dir=") for arg in remaining):
+        parser.error("--data-dir no se puede combinar con un perfil temporal.")
+    if launch and any(arg in remaining for arg in ("--al-arrancar", "--buscar-actualizacion", "--reopen-after-update", "--test-installer-launch")):
+        parser.error("Las actualizaciones del programa no están disponibles en perfiles temporales.")
+    try:
+        from estudio.infrastructure.system import temporary_profiles as profiles
+        if launch and profiles.supervised_session():
+            parser.error("No se puede crear otro perfil desde una sesión temporal activa.")
+        if options.list_temp_dirs:
+            entries = profiles.list_profiles()
+            if not entries:
+                print("No hay perfiles temporales gestionados.")
+            for identifier, path, status in entries:
+                label = {"available": "disponible", "active": "activo", "invalid": "no válido"}[status]
+                print(f"{identifier}  [{label}]  {path}")
+            return 0
+        if not launch:
+            ids = ([item[0] for item in profiles.list_profiles()] if options.delete_all_temp_dirs
+                   else [options.delete_temp_dir])
+            failed = False
+            for identifier in ids:
+                try:
+                    profiles.delete_profile(identifier)
+                    print(f"Eliminado: {identifier}")
+                except (OSError, ValueError, RuntimeError) as error:
+                    print(f"No eliminado: {identifier}: {error}", file=sys.stderr)
+                    failed = True
+            if not ids:
+                print("No hay perfiles temporales gestionados.")
+            return int(failed)
+        configure_weather(remaining)
+        with profiles.profile_session(options.reuse_temp_dir) as directory:
+            print(f"Estudio · perfil temporal: {directory}", flush=True)
+            env = dict(os.environ, AGENTE_CLASES_DATOS=str(directory), **{profiles.SESSION_ENV: directory.name})
+            # The supervisor keeps the lease until the desktop process (including
+            # Qt, worker threads and any supervised restart) has actually exited.
+            child_args = remaining
+            while True:
+                result = subprocess.run(source_command() + child_args, env=env, check=False).returncode
+                if result != SETUP_RESTART_EXIT_CODE:
+                    break
+                # The desktop requests a setup restart. Start a fresh Qt process
+                # under the same lease instead of stacking waiting child processes.
+                child_args = ["--setup"]
+        if result == 0 and not options.keep_temp_dir:
+            profiles.delete_profile(directory.name)
+            print(f"Perfil temporal eliminado: {directory}")
+        else:
+            print(f"Perfil temporal conservado: {directory}")
+        return result
+    except (OSError, ValueError, RuntimeError) as error:
+        print(f"Estudio · perfiles temporales: {error}", file=sys.stderr)
+        return 1
+
+
+_TEMP_FLAGS = frozenset(("--temp-dir", "--reuse-temp-dir", "--keep-temp-dir",
+                         "--list-temp-dirs", "--delete-temp-dir", "--delete-all-temp-dirs"))
+
+
 def main(args=None):
     args = sys.argv[1:] if args is None else list(args)
+    if any(arg.split("=", 1)[0] in _TEMP_FLAGS for arg in args):
+        return _temporary_command(args)
+    # Resolve the temporary registry only for an explicitly selected data path.
+    # Normal source and installed launches must not depend on a working TEMP.
+    supervised = False
+    data_path = os.environ.get("AGENTE_CLASES_DATOS")
+    if "--data-dir" in args:
+        index = args.index("--data-dir")
+        data_path = args[index + 1] if index + 1 < len(args) else None
+    if data_path:
+        from estudio.infrastructure.system import temporary_profiles as profiles
+        try:
+            supervised = "--data-dir" not in args and profiles.supervised_session()
+            if not supervised and profiles.is_managed_path(data_path):
+                print("Usa --reuse-temp-dir ID para abrir un perfil temporal gestionado.", file=sys.stderr)
+                return 2
+        except (OSError, ValueError, RuntimeError) as error:
+            # Fail closed for explicit paths: do not bypass the managed-profile
+            # lease protection if the registry cannot be resolved.
+            print(f"Estudio · no se pudo comprobar el perfil: {error}", file=sys.stderr)
+            return 2
     prepare_environment(args)
     if any(flag in args for flag in ("--check-uninstall-ready", "--purge-installed-data", "--purge-installed-models")):
         # Only the installed Windows application may run this maintenance.
@@ -188,11 +299,16 @@ def main(args=None):
         return 0
     from estudio.presentation.desktop.launch import run
     result = run(args)
-    if result == 76:
+    if result == SETUP_RESTART_EXIT_CODE:
+        if supervised:
+            return SETUP_RESTART_EXIT_CODE
         from estudio.presentation.desktop.update_dialog import launch_app
         launch_app("--setup")
         return 0
     if result == 75:
+        if supervised:
+            print("Las actualizaciones no están disponibles en perfiles temporales.", file=sys.stderr)
+            return 1
         from estudio.presentation.desktop.update_dialog import launch_app
         launch_app("--buscar-actualizacion", "--forzar", "--reopen-after-update")
         return 0
@@ -217,7 +333,11 @@ def cli():
     try:
         return main() or 0
     except Exception:
-        _registrar_error()
+        # Preserve regular runtime diagnostics without creating a source profile
+        # merely because an argument was invalid before configuration was loaded.
+        if (os.environ.get("AGENTE_CLASES_DATOS") or source_checkout() is None
+                or "estudio.config.settings" in sys.modules):
+            _registrar_error()
         raise
 
 

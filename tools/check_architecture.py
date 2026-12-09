@@ -30,7 +30,7 @@ def layer(name: str) -> str:
         return "composition"
     if head == "integrations":
         return "integration"
-    if head in {"device_choices", "acceleration_advice", "version", "versioning", "tema", "paths"}:
+    if head in {"device_choices", "acceleration_advice", "version", "versioning", "tema", "paths", "runtime_contract"}:
         return "shared"
     if head == "comprobar":
         return "diagnostics"

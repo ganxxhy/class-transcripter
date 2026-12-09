@@ -6,7 +6,7 @@ ACCENTS = ("system", "jornada", "solar")
 STATUS_PANELS = ("quick", "compact")
 WEATHER_MODES = ("procedural", "clear")
 SKY_DEFAULTS = {"cardOpacity": 87, "cardSpacing": 20, "weatherMode": "procedural",
-                "skyMotion": True, "lightning": False}
+                "skyMotion": True, "lightning": True}
 SKY_KEYS = {"cardOpacity": "jornada_card_opacity", "cardSpacing": "jornada_card_spacing",
             "weatherMode": "jornada_weather_mode", "skyMotion": "jornada_sky_motion",
             "lightning": "jornada_sky_lightning"}

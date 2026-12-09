@@ -118,10 +118,21 @@ hub/            Panel externo de Claude
 docs/           Guías y web pública de GitHub Pages
 tests/          Pruebas agrupadas por responsabilidad
 tools/          Validaciones y utilidades de desarrollo
-.estudio-data/  Perfil privado de desarrollo (no versionado)
+.estudio-data/  Perfil histórico de desarrollo (no versionado)
 ```
 
-Los perfiles de desarrollo nuevos utilizan `.estudio-data/`; los perfiles anteriores de `agente/` se conservan sin mover sus datos. Los lanzadores históricos ya no se distribuyen. Consulta [las rutas de desarrollo](docs/ARQUITECTURA.md#paquete-python-y-arranque).
+Al ejecutar `python -m estudio` desde el código fuente se reutiliza el perfil `.estudio-data/` (o `agente/` si contiene un perfil histórico y no existe el canónico). `--data-dir RUTA` conserva su comportamiento de perfil explícito. Para pruebas desechables, `--temp-dir` crea un perfil aislado y lo elimina después de una salida correcta del proceso; `--keep-temp-dir` lo conserva. Los cierres fallidos conservan los datos para diagnóstico.
+
+```powershell
+python -m estudio --temp-dir --weather storm
+python -m estudio --temp-dir --keep-temp-dir --weather storm
+python -m estudio --list-temp-dirs
+python -m estudio --reuse-temp-dir ID --keep-temp-dir
+python -m estudio --delete-temp-dir ID
+python -m estudio --delete-all-temp-dirs
+```
+
+Sustituye `ID` por el identificador de la lista. Reutilizar un perfil también lo elimina al cerrar correctamente, salvo `--keep-temp-dir`. Los comandos solo gestionan perfiles creados por este mecanismo; el borrado excluye perfiles activos, históricos, instalados y rutas arbitrarias. `--weather` fuerza una condición decorativa sin guardar preferencias (`clear`, `partly_cloudy`, `overcast`, `rain`, `storm`, `snow`, `fog`). Los lanzadores históricos ya no se distribuyen. Consulta [las rutas de desarrollo](docs/ARQUITECTURA.md#paquete-python-y-arranque).
 
 Las reglas de dependencia estática no registran excepciones ni ciclos conocidos; esto no sustituye las pruebas de integración ni certifica los paquetes finales. El empaquetado usa GitHub Actions y `packaging/entrypoints/`. Para construir un wheel con aislamiento: `python -m pip wheel --no-deps --wheel-dir build/wheel .`.
 

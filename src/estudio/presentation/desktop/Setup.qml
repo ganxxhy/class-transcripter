@@ -166,7 +166,7 @@ ApplicationWindow {
     SkyScene {
         objectName: "setupSkyScene"
         anchors.fill: parent; skyState: win.solar
-        motion: win.form.skyMotion !== false; lightning: !!win.form.lightning
+        motion: win.form.skyMotion !== false; lightning: win.form.lightning !== false
         running: win.visible && win.visibility !== Window.Minimized
         weatherOverride: win.form.step === 6 && pageLoader.item ? pageLoader.item.weatherPreview : null
     }
