@@ -12,6 +12,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'src'))
 from estudio import app
+from estudio.runtime_contract import SETUP_RESTART_EXIT_CODE
 from estudio.infrastructure.system import temporary_profiles as profiles
 from estudio.infrastructure.storage.file_lock import try_file_lock
 
@@ -131,17 +132,56 @@ class TemporaryProfileTests(unittest.TestCase):
         with profiles.profile_session() as directory:
             with patch.dict(os.environ, {'AGENTE_CLASES_DATOS': str(directory), profiles.SESSION_ENV: directory.name}), \
                     patch.object(app, 'prepare_environment'), \
-                    patch('estudio.presentation.desktop.launch.run', return_value=76), \
+                    patch('estudio.presentation.desktop.launch.run', return_value=SETUP_RESTART_EXIT_CODE), \
                     patch('estudio.presentation.desktop.update_dialog.launch_app') as restart:
-                self.assertEqual(app.main([]), 76)
+                self.assertEqual(app.main([]), SETUP_RESTART_EXIT_CODE)
                 restart.assert_not_called()
         profiles.delete_profile(directory.name)
         code = ("import os,pathlib,sys; p=pathlib.Path(os.environ['AGENTE_CLASES_DATOS']); "
                 "assert os.environ['ESTUDIO_WEATHER_OVERRIDE']=='storm'; "
                 "sys.exit(0) if '--setup' in sys.argv and (p/'restarting').is_file() "
-                "else ((p/'restarting').write_text('ok'), sys.exit(76))")
+                f"else ((p/'restarting').write_text('ok'), sys.exit({SETUP_RESTART_EXIT_CODE}))")
         self.assertEqual(self.run_child(['--temp-dir', '--weather', 'storm'], code), 0)
         self.assertEqual(profiles.list_profiles(), [])
+
+    def test_managed_pointer_is_isolated_before_desktop_import(self):
+        home = self.temp / 'home'
+        home.mkdir()
+        original = '{"carpeta": "legacy", "extra": "preserve"}'
+        pointer = home / '.agente-clases.json'
+        pointer.write_text(original, encoding='utf-8')
+        code = """import os, sys
+from pathlib import Path
+from estudio import app
+from estudio.config import settings
+profile = Path(os.environ['AGENTE_CLASES_DATOS'])
+assert Path(settings.RUTA_PUNTERO) == profile / '.agente-clases.json'
+assert 'PySide6' not in sys.modules
+settings.guardar(settings.vacia())
+assert Path(settings.RUTA_PUNTERO).is_file()
+"""
+        # Use the actual registry location in both subprocesses, not a mock.
+        supervisor = ('from unittest.mock import patch; import sys; from estudio import app; '
+                      f'cmd=[sys.executable,"-c",{code!r}]; '
+                      'p=patch.object(app,"source_command",return_value=cmd); p.start(); '
+                      'raise SystemExit(app.main(["--temp-dir"]))')
+        env = dict(os.environ, PYTHONPATH=str(ROOT/'src'), HOME=str(home), USERPROFILE=str(home),
+                   TEMP=str(self.temp), TMP=str(self.temp), TMPDIR=str(self.temp))
+        result = subprocess.run([sys.executable, '-c', supervisor], env=env,
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('eliminado', result.stdout)
+        self.assertEqual(pointer.read_text(encoding='utf-8'), original)
+
+    def test_registry_failure_does_not_bypass_explicit_profile_guard(self):
+        with patch.object(profiles, 'registry_path', side_effect=FileNotFoundError('no TEMP')), \
+                patch.object(app, 'prepare_environment') as prepare:
+            self.assertEqual(app.main(['--data-dir', str(self.temp / 'explicit')]), 2)
+            with patch.dict(os.environ, {'AGENTE_CLASES_DATOS': str(self.temp / 'explicit')}):
+                self.assertEqual(app.main([]), 2)
+            self.assertEqual(app.main(['--list-temp-dirs']), 1)
+            prepare.assert_not_called()
+        self.assertIn('no TEMP', self.err.getvalue())
 
     def test_active_profile_protected_across_real_processes(self):
         import time

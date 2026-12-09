@@ -4,6 +4,7 @@ import os
 import sys
 import threading
 from estudio.paths import source_checkout, development_profile
+from estudio.runtime_contract import TEMP_SESSION_ENV
 from estudio.domain.academics import subject_name as nombre_asignatura
 
 CONGELADA = bool(getattr(sys, "frozen", False))
@@ -82,7 +83,13 @@ COLORES = ["#2563EB", "#B45309", "#0E9F8E", "#D9468A", "#F08C00", "#BE185D", "#0
 
 # Archivo en la carpeta del usuario que dice dónde están los datos, para que el panel
 # "Mis clases" (instalado como app) encuentre la carpeta aunque Documentos esté en OneDrive.
-RUTA_PUNTERO = os.path.join(RAIZ if os.environ.get("AGENTE_CLASES_DATOS") else os.path.expanduser("~"), ".agente-clases.json")
+RUTA_PUNTERO = os.path.join(os.path.expanduser("~"), ".agente-clases.json")
+# Preserve the historical global pointer for non-supervised configuration users.
+# Only a managed child needs isolation before the desktop launcher runs.
+if os.environ.get(TEMP_SESSION_ENV):
+    from estudio.infrastructure.system.temporary_profiles import supervised_session
+    if supervised_session():
+        RUTA_PUNTERO = os.path.join(RAIZ, ".agente-clases.json")
 
 
 def escribir_puntero():

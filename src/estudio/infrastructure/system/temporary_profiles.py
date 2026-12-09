@@ -9,11 +9,12 @@ from pathlib import Path
 from uuid import uuid4
 
 from estudio.infrastructure.storage.file_lock import FileLock, try_file_lock
+from estudio.runtime_contract import TEMP_SESSION_ENV
 
 PREFIX = 'estudio-dev-'
 MARKER = 'estudio-temporary-profile-v1\n'
 ID_PATTERN = re.compile(r'estudio-dev-[0-9a-f]{32}\Z')
-SESSION_ENV = 'ESTUDIO_TEMP_SESSION'
+SESSION_ENV = TEMP_SESSION_ENV
 
 
 def registry_path():

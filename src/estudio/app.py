@@ -4,6 +4,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 from estudio.paths import desktop_script, source_checkout, source_command
+from estudio.runtime_contract import SETUP_RESTART_EXIT_CODE
 
 if sys.stdout is None:
     sys.stdout = open(os.devnull, "w", encoding="utf-8")
@@ -59,8 +60,6 @@ def _temporary_command(args):
     """Parse only the optional development CLI; do not initialize settings or Qt."""
     import argparse
     import subprocess
-    from estudio.infrastructure.system import temporary_profiles as profiles
-
     parser = argparse.ArgumentParser(prog="python -m estudio", add_help=False, allow_abbrev=False)
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--temp-dir", action="store_true")
@@ -77,11 +76,12 @@ def _temporary_command(args):
         parser.error("Los comandos de administración no admiten opciones de arranque.")
     if launch and any(arg == "--data-dir" or arg.startswith("--data-dir=") for arg in remaining):
         parser.error("--data-dir no se puede combinar con un perfil temporal.")
-    if launch and profiles.supervised_session():
-        parser.error("No se puede crear otro perfil desde una sesión temporal activa.")
     if launch and any(arg in remaining for arg in ("--al-arrancar", "--buscar-actualizacion", "--reopen-after-update", "--test-installer-launch")):
         parser.error("Las actualizaciones del programa no están disponibles en perfiles temporales.")
     try:
+        from estudio.infrastructure.system import temporary_profiles as profiles
+        if launch and profiles.supervised_session():
+            parser.error("No se puede crear otro perfil desde una sesión temporal activa.")
         if options.list_temp_dirs:
             entries = profiles.list_profiles()
             if not entries:
@@ -113,7 +113,7 @@ def _temporary_command(args):
             child_args = remaining
             while True:
                 result = subprocess.run(source_command() + child_args, env=env, check=False).returncode
-                if result != 76:
+                if result != SETUP_RESTART_EXIT_CODE:
                     break
                 # The desktop requests a setup restart. Start a fresh Qt process
                 # under the same lease instead of stacking waiting child processes.
@@ -137,17 +137,25 @@ def main(args=None):
     args = sys.argv[1:] if args is None else list(args)
     if any(arg.split("=", 1)[0] in _TEMP_FLAGS for arg in args):
         return _temporary_command(args)
-    # A retained managed directory must be opened through the supervisor so a
-    # concurrent administrative deletion cannot race a new desktop launch.
-    from estudio.infrastructure.system import temporary_profiles as profiles
+    # Resolve the temporary registry only for an explicitly selected data path.
+    # Normal source and installed launches must not depend on a working TEMP.
+    supervised = False
+    data_path = os.environ.get("AGENTE_CLASES_DATOS")
     if "--data-dir" in args:
         index = args.index("--data-dir")
-        if index + 1 < len(args) and profiles.is_managed_path(args[index + 1]):
-            print("Usa --reuse-temp-dir ID para abrir un perfil temporal gestionado.", file=sys.stderr)
+        data_path = args[index + 1] if index + 1 < len(args) else None
+    if data_path:
+        from estudio.infrastructure.system import temporary_profiles as profiles
+        try:
+            supervised = "--data-dir" not in args and profiles.supervised_session()
+            if not supervised and profiles.is_managed_path(data_path):
+                print("Usa --reuse-temp-dir ID para abrir un perfil temporal gestionado.", file=sys.stderr)
+                return 2
+        except (OSError, ValueError, RuntimeError) as error:
+            # Fail closed for explicit paths: do not bypass the managed-profile
+            # lease protection if the registry cannot be resolved.
+            print(f"Estudio · no se pudo comprobar el perfil: {error}", file=sys.stderr)
             return 2
-    elif os.environ.get("AGENTE_CLASES_DATOS") and profiles.is_managed_path(os.environ["AGENTE_CLASES_DATOS"]) and not profiles.supervised_session():
-        print("Usa --reuse-temp-dir ID para abrir un perfil temporal gestionado.", file=sys.stderr)
-        return 2
     prepare_environment(args)
     if any(flag in args for flag in ("--check-uninstall-ready", "--purge-installed-data", "--purge-installed-models")):
         # Only the installed Windows application may run this maintenance.
@@ -291,14 +299,14 @@ def main(args=None):
         return 0
     from estudio.presentation.desktop.launch import run
     result = run(args)
-    if result == 76:
-        if profiles.supervised_session():
-            return 76
+    if result == SETUP_RESTART_EXIT_CODE:
+        if supervised:
+            return SETUP_RESTART_EXIT_CODE
         from estudio.presentation.desktop.update_dialog import launch_app
         launch_app("--setup")
         return 0
     if result == 75:
-        if profiles.supervised_session():
+        if supervised:
             print("Las actualizaciones no están disponibles en perfiles temporales.", file=sys.stderr)
             return 1
         from estudio.presentation.desktop.update_dialog import launch_app

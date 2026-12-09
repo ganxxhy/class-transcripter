@@ -3,6 +3,7 @@ import os
 import sys
 from pathlib import Path
 from estudio.paths import desktop_script
+from estudio.runtime_contract import SETUP_RESTART_EXIT_CODE
 
 
 def requested_page(args):
@@ -190,7 +191,7 @@ def _run_primary(app, args, data_dir, smoke, config, router):
         controller.start()
         router.attach_main(route)
         code = app.exec()
-        return 75 if controller.update_after_exit else 76 if controller.setup_after_exit else code
+        return 75 if controller.update_after_exit else SETUP_RESTART_EXIT_CODE if controller.setup_after_exit else code
     finally:
         router.detach_main()
         if desktop is not None:
