@@ -452,8 +452,9 @@ class DesktopController(QObject):
         return recording_actions.retry_model(self)
 
     @Slot(str, str)
-    def createSubjectAndRecord(self, name, color):
-        return recording_actions.create_subject_and_record(self, name, color)
+    @Slot(str, str, str)
+    def createSubjectAndRecord(self, name, color, source="microphone"):
+        return recording_actions.create_subject_and_record(self, name, color, source)
 
     @Slot()
     def chooseAvatar(self):
@@ -464,8 +465,9 @@ class DesktopController(QObject):
         return preferences_actions.remove_avatar(self)
 
     @Slot(str)
-    def startRecording(self, subject):
-        return recording_actions.start_recording(self, subject)
+    @Slot(str, str)
+    def startRecording(self, subject, source="microphone"):
+        return recording_actions.start_recording(self, subject, source)
 
     @Slot()
     def stopRecording(self):

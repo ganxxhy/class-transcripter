@@ -69,7 +69,7 @@ ApplicationWindow {
     readonly property var modelPreparation: rec.modelPreparation || ({})
     readonly property string preparationLabel: modelPreparation.phase === "downloading" ? "Descargando modelo" : modelPreparation.phase === "checking" ? "Comprobando modelo" : "Cargando modelo"
     property string recordingLabel: rec.status === "Error de inicio" ? "Error de inicio" : activelyRecording ? "Grabando" : waitingSchedule ? "Automático en espera" : rec.active ? "Iniciando captura" : rec.draining ? "Transcribiendo" : rec.loading ? preparationLabel : !rec.modelReady ? "Modelo no disponible" : "En espera"
-    property string recordingDetail: activelyRecording ? (rec.subject || "Clase activa")+" · "+clock(rec.seconds) : waitingSchedule ? "Se iniciará al llegar una clase" : rec.draining ? "Procesando audio pendiente" : rec.loading ? "Cargando Whisper" : !rec.modelReady ? "Revisa el registro o reintenta" : "Micrófono inactivo"
+    property string recordingDetail: activelyRecording ? (rec.subject || "Clase activa")+" · "+clock(rec.seconds)+(rec.audioSource ? " · "+rec.audioSource : "") : waitingSchedule ? "Se iniciará al llegar una clase" : rec.draining ? "Procesando audio pendiente" : rec.loading ? "Cargando Whisper" : !rec.modelReady ? "Revisa el registro o reintenta" : "Micrófono inactivo"
     readonly property var cardPreview: win.page === "Ajustes" && pageLoader.item ? pageLoader.item.cardPreview : null
     readonly property int cardSpacing: cardPreview ? cardPreview.previewSpacing : (dash.appearance.cardSpacing || 20)
     readonly property real effectiveCardOpacity: cardPreview ? cardPreview.previewOpacity : (win.theme.cardOpacity || 87)/100
@@ -793,14 +793,18 @@ ApplicationWindow {
         contentItem: ColumnLayout {
             spacing: 8
             Body { text: "Antes de grabar, asegúrate de tener permiso del profesorado y de cumplir las normas de tu universidad. Solo tú puedes confirmar que estás autorizado a grabar esta clase."; Layout.fillWidth: true }
-            Small { text: recordingPermission.kind === "change" ? "Si no tienes permiso para la nueva clase, pulsa Cancelar. No se cambiará la asignatura actual." : "Si no tienes permiso, pulsa Cancelar. El micrófono no se iniciará."; Layout.fillWidth: true }
+            Body { visible: recordingPermission.kind !== "change"; text: "Fuente de audio" }
+            JCombo { id: recordingSource; visible: recordingPermission.kind !== "change"; Layout.fillWidth: true; model: ["Micrófono", "Audio del sistema", "Micrófono + sistema"] }
+            Small { visible: recordingPermission.kind !== "change" && recordingSource.currentIndex > 0; Layout.fillWidth: true; text: "Se capturará todo el audio de salida, incluidas otras aplicaciones y notificaciones. Usa auriculares si combinas ambas fuentes para evitar eco." }
+            Small { text: recordingPermission.kind === "change" ? "Si no tienes permiso para la nueva clase, pulsa Cancelar. No se cambiará la asignatura actual." : "Si no tienes permiso, pulsa Cancelar. No se iniciará la captura de audio."; Layout.fillWidth: true }
         }
-        onOpened: { var ok=standardButton(Dialog.Ok); if(ok)ok.text="Aceptar" }
+        onOpened: { recordingSource.currentIndex=0; var ok=standardButton(Dialog.Ok); if(ok)ok.text="Aceptar" }
         onAccepted: {
             if (kind === "change") { if (rec.active) backend.changeSubject(subjectId) }
             else if (win.canStart) {
-                if (kind === "create") backend.createSubjectAndRecord(newName,newColor)
-                else backend.startRecording(subjectId)
+                var source = ["microphone", "system", "both"][recordingSource.currentIndex]
+                if (kind === "create") backend.createSubjectAndRecord(newName,newColor,source)
+                else backend.startRecording(subjectId,source)
             }
         }
     }
@@ -840,7 +844,7 @@ ApplicationWindow {
         id: stopDialog
         title: win.waitingSchedule ? "Desactivar escucha automática" : "Detener escucha"
         modal: true; anchors.centerIn: Overlay.overlay; width: 420; standardButtons: Dialog.Ok | Dialog.Cancel
-        message: "Se detendrá el micrófono. Estudio terminará de procesar los fragmentos de audio pendientes."
+        message: "Se detendrá la captura de audio. Estudio terminará de procesar los fragmentos de audio pendientes."
         onOpened: { var ok=standardButton(Dialog.Ok); if(ok)ok.text="Detener" }
         onAccepted: backend.stopRecording()
     }
